@@ -55,7 +55,11 @@ src/
 │     └─ types.ts          ← data types for the feature
 ├─ router.tsx        ← every route, in one place
 ├─ components/
-│  ├─ DataGrid.tsx       ← the one table for every list: search, sorting, pagination, actions
+│  ├─ DataGrid.tsx       ← the one table for every list loaded whole: search, sorting, pagination, actions
+│  ├─ PagedList.tsx      ← the table for a list searched and paged on the server (the overviews)
+│  ├─ Pagination.tsx     ← the footer of DataGrid and PagedList
+│  ├─ LifecycleBar.tsx   ← a record's whole life as steps: a bar (detail page) or step columns (table)
+│  ├─ DocumentLink.tsx   ← a document's number on another screen: a link if the user may open it
 │  ├─ TopBarActions.tsx  ← put page buttons/search in the top bar
 │  ├─ TopBarButton.tsx   ← BackButton, TopBarButton, PdfButtons: every button in the top bar
 │  ├─ SearchInput.tsx    ← search box bound to ?q= in the URL
@@ -72,6 +76,7 @@ src/
 ├─ themes/           ← one small CSS file per colour theme (palette inputs only)
 └─ lib/
    ├─ http.ts        ← axios instance `http`, `ApiError`, `fetchAll` for paginated lists
+   ├─ listParams.ts  ← `useListParams()`: a server-paged list's search, page, size and filters in the URL
    └─ utils.ts       ← `cn()` class-name helper
 ```
 
@@ -95,6 +100,9 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | A document's PDF (quotation, invoice, IR, PO, GRN) | `<PdfButtons fileName document={() => import("./XDocument").then((m) => <m.XDocument … />)} />` in the top bar: Preview PDF (a dialog) and Download PDF; the PDF file and library load only on click. No embedded viewer on the page | `components/TopBarButton.tsx` |
 | Search box | `<SearchInput />` (reads/writes `?q=`) | `components/SearchInput.tsx` |
 | Table / list | `<DataGrid columns query label rowHref? rowActions? />` | `components/DataGrid.tsx` |
+| List searched and paged on the server (too big to load whole) | `const list = useListParams()` (search debounced, `page`, `limit`, filters with `list.choice(name, labels, fallback)` / `list.set`, all in the URL), a query with `placeholderData: keepPreviousData`, then `<PagedList query params={list} columns label rowHref />` (columns: `{ id, header, cell, className? }`, built in `useMemo`). Looks like `DataGrid`. See `SalesOverviewPage.tsx` | `components/PagedList.tsx`, `lib/listParams.ts` |
+| A record's whole life as steps | Detail page: `<LifecycleBar steps label />`. Table: `<LifecycleHeader slots />` as a column header, `<LifecycleTrack steps slots />` in its cells and `<LifecycleStage steps label />` for the stage in words; `slots` are every step of the lifecycle, so the dots line up in every row. The server works out each step's state (`done` / `current` / `stopped` / `pending`), the page only words it | `components/LifecycleBar.tsx` |
+| A document's number on another screen | `<DocumentLink permission to note? />`: a link for users with the document's VIEW, plain text for the others | `components/DocumentLink.tsx` |
 | Choose a product, customer or supplier on a form | `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`), `CustomerPicker` (`pages/Customers/CustomerPicker.tsx`), `SupplierPicker` (`pages/Suppliers/SupplierPicker.tsx`): a searchable grid over the cached list; never a dropdown of master data. Built on `PickerDialog` / `PickerField` | `components/PickerDialog.tsx` |
 | Load / save data | TanStack Query hooks | `pages/<Feature>/api.ts` |
 | Live updates | automatic: one server-sent events stream for the whole app (`GET /events`, opened in AppLayout); each part kept live is a `LiveHandler` (its events, what to reload when the stream (re)opens or sends `resync`) added in `useLiveEvents` | `app/liveEvents.ts` |
@@ -212,7 +220,8 @@ Small components are the React standard and cost almost nothing at runtime; the 
 - **No new dependencies** without the user's approval.
 - **Cheap visuals:** no `backdrop-filter`/blur, no stacked heavy shadows, animate only `opacity`, `transform` and
   colours. Background images live in the theme's fixed `--app-bg` layer, not on scrolling elements.
-- **Data:** load only what the page shows, in parallel (TanStack Query); lists go through `DataGrid` (paginated). Keep
+- **Data:** load only what the page shows, in parallel (TanStack Query); lists go through `DataGrid` (paginated), or
+  `PagedList` when the server must search and page them (the overviews). Keep
   state as low in the tree as possible, so typing or opening a dialog doesn't re-render the whole page.
 
 ## Current pages
@@ -248,6 +257,8 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/invoices/:id/edit` | `pages/Invoices/EditInvoicePage.tsx` (edit form; drafts only) |
 | `/delivery-notes` | `pages/DeliveryNotes/DeliveryNotesPage.tsx` (DataGrid, live (`live.ts`); notes are made by "Finalize & create delivery note" on a sales or warranty invoice, so no Create button) |
 | `/delivery-notes/:id` | `pages/DeliveryNotes/DeliveryNotePage.tsx` (detail and the invoice's products; on a draft: add/change the item verifier, then add the item issuer (a different user), which issues it. Both lists come from Admin → Dropdowns) |
+| `/sales-overview` | `pages/SalesOverview/SalesOverviewPage.tsx` (`SALES_OVERVIEW.VIEW`, first in Sales: every sales order (`GPSO-…`, made with its quotation or direct invoice), newest first; `PagedList` over `GET /sales-orders`: the server searches any document number, customer, sales manager, cheque details, a day, a month or an amount; sort by order / quotation / invoice / delivery note date; show all / invoiced / with delivery note. A table: order, customer, quotation, invoice, delivery note (links with the document's VIEW), invoiced date, amount (invoice total, else the quotation's, greyed), the steps as columns and the stage in words. Refreshed by the quotation, invoice and delivery note events, `live.ts`) |
+| `/sales-overview/:id` | `pages/SalesOverview/SalesOrderPage.tsx` (one order: profile, the full `LifecycleBar` with dates and people, quotation, invoice (and cancelled earlier ones), delivery note, products, customer and payment. Read only. Payment proof documents aren't built yet) |
 | `/internal-requisitions` | `pages/InternalRequisitions/InternalRequisitionsPage.tsx` (DataGrid, live (`live.ts`); sidebar section Procurement) |
 | `/internal-requisitions/create` | `pages/InternalRequisitions/CreateInternalRequisitionPage.tsx` (form; also exports `InternalRequisitionForm`: supplier, ETA, international, product lines from `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`) with order qty and the product's stock in hand and minimum stock) |
 | `/internal-requisitions/:id` | `pages/InternalRequisitions/InternalRequisitionPage.tsx` (detail, lines, approval history; a local IR's "Approve & create purchase order" (or "Create purchase order" once approved without one) opens the PO form, an international one has Approve; reject (with reason), cancel (with reason; cancels its PO too), edit while pending or rejected ("Edit & resubmit"); its purchase order; the printed IR from `InternalRequisitionDocument.tsx` (react-pdf, the old system's layout), lazy-loaded, any status) |
@@ -260,6 +271,8 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/goods-received-notes/create` | `pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage.tsx` (`?internalRequisitionId=`; records a delivery: the first makes the order's GRN, later ones are added to it. Date (today by default), supplier invoice no., remarks, one line per order line with received now (0…outstanding) and remarks. Counted goods go into stock on save) |
 | `/goods-received-notes/:id` | `pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx` (detail: every order line with received / outstanding and serials entered, the deliveries; Record delivery, Add serial numbers; no approval, edit or cancel; the printed GRN from `GoodsReceivedNoteDocument.tsx`, lazy-loaded) |
 | `/goods-received-notes/:id/serials` | `pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage.tsx` (mobile-first, for the TC21: pick a serial line, scan each unit and its accessories with `UnitsEditor`, save; each saved unit goes into stock; `GOODS_RECEIVED_NOTES.ADD_SERIALS`) |
+| `/purchase-overview` | `pages/PurchaseOverview/PurchaseOverviewPage.tsx` (`PURCHASE_OVERVIEW.VIEW`, first in Procurement: every internal requisition with its purchase order and GRN, newest first; `PagedList` over `GET /procurement-orders`: searches any number, supplier, supplier invoice no., a day, a month or a PO total; sort by requisition / PO date / last received; show all / with PO / goods received. Refreshed by the IR, PO and GRN events, `live.ts`) |
+| `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` (one order, by the IR's id: the full `LifecycleBar`, requisition, purchase order, goods received with every delivery, lines with ordered / received, approvals. Read only) |
 | `/reports` | `pages/Reports/ReportPage.tsx` (placeholder) |
 | `/admin` | `pages/Admin/AdminPage.tsx` (each card with its own VIEW: users (`USERS.VIEW`), roles with their managing role (`ROLES.VIEW`), company settings incl. VAT (`SETTINGS.VIEW`), dropdowns (`DropdownsCard`, `DROPDOWNS.VIEW`), which screens need approval (`ApprovalsCard`, `APPROVALS.VIEW`); create dialogs; Edit only on the users and roles the user manages) |
 | `/admin/users/:id/edit` | `pages/Admin/EditUserPage.tsx` (edit user form; own account: name, email and password only) |

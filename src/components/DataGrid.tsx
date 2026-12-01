@@ -18,21 +18,14 @@ import {
   type TableOptions,
   type Updater,
 } from "@tanstack/react-table"
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-} from "lucide-react"
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
 import { useDeferredValue, useMemo, type ReactNode } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
+import { Pagination } from "@/components/Pagination"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { pageSizes } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 // The whole list is loaded once; searching, sorting and paging all run in the browser on every row.
@@ -51,7 +44,6 @@ const gridFeatures = tableFeatures({
 // Pages build columns with `createColumnHelper<GridFeatures, Row>()`.
 export type GridFeatures = typeof gridFeatures
 
-const pageSizes = [25, 50, 100]
 const noRows: never[] = []
 
 interface DataGridProps<T extends RowData> {
@@ -163,9 +155,6 @@ export function DataGrid<T extends RowData>({
   }
 
   const rows = table.getRowModel().rows
-  const pageCount = Math.max(table.getPageCount(), 1)
-  const from = Math.min(pageIndex * pageSize + 1, matchCount)
-  const to = Math.min((pageIndex + 1) * pageSize, matchCount)
 
   return (
     <div className="space-y-4">
@@ -231,77 +220,15 @@ export function DataGrid<T extends RowData>({
         </TableBody>
       </Table>
 
-      {rows.length === 0 ? (
-        <Button variant="outline" size="sm" onClick={() => table.firstPage()}>
-          Go to the first page
-        </Button>
-      ) : (
-        <nav
-          aria-label="Pagination"
-          className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
-        >
-          <span>
-            {from.toLocaleString()}–{to.toLocaleString()} of {matchCount.toLocaleString()} {label}
-            {search && ` (filtered from ${data.length.toLocaleString()})`}
-          </span>
-          {matchCount > pageSizes[0] && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>Rows per page</span>
-              <Select value={String(pageSize)} onValueChange={(value) => table.setPageSize(Number(value))}>
-                <SelectTrigger size="sm" aria-label="Rows per page">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {pageSizes.map((size) => (
-                    <SelectItem key={size} value={String(size)}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <span>
-                Page {pageIndex + 1} of {pageCount}
-              </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="First page"
-                onClick={() => table.firstPage()}
-                disabled={!table.getCanPreviousPage()}
-              >
-                <ChevronsLeftIcon />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Previous page"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-              >
-                <ChevronLeftIcon />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Next page"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-              >
-                <ChevronRightIcon />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Last page"
-                onClick={() => table.lastPage()}
-                disabled={!table.getCanNextPage()}
-              >
-                <ChevronsRightIcon />
-              </Button>
-            </div>
-          )}
-        </nav>
-      )}
+      <Pagination
+        page={pageIndex + 1}
+        pageSize={pageSize}
+        total={matchCount}
+        label={label}
+        note={search ? `filtered from ${data.length.toLocaleString()}` : undefined}
+        onPageChange={(page) => table.setPageIndex(page - 1)}
+        onPageSizeChange={(size) => table.setPageSize(size)}
+      />
     </div>
   )
 }

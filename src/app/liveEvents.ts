@@ -12,6 +12,8 @@ import { liveCustomers } from "@/pages/Customers/live"
 import { liveProducts } from "@/pages/Products/live"
 import { liveQuotations } from "@/pages/Quotations/live"
 import { liveSuppliers } from "@/pages/Suppliers/live"
+import { liveSalesOrders } from "@/pages/SalesOverview/live"
+import { liveProcurementOrders } from "@/pages/PurchaseOverview/live"
 
 // The app's one live stream (GET /events, server-sent events): the server pushes what changed, each event only to users
 // allowed to see it. One connection for the whole app, since browsers allow only about six per site.
@@ -42,6 +44,8 @@ export function useLiveEvents() {
   const goodsReceivedNotes = can("GOODS_RECEIVED_NOTES.VIEW")
   const customers = can("CUSTOMERS.VIEW")
   const suppliers = can("SUPPLIERS.VIEW")
+  const salesOverview = can("SALES_OVERVIEW.VIEW")
+  const purchaseOverview = can("PURCHASE_OVERVIEW.VIEW")
   useEffect(() => {
     const handlers = [
       ...(stock ? [liveStock(queryClient), liveProducts(queryClient)] : []),
@@ -53,10 +57,27 @@ export function useLiveEvents() {
       ...(internalRequisitions ? [liveInternalRequisitions(queryClient)] : []),
       ...(purchaseOrders ? [livePurchaseOrders(queryClient)] : []),
       ...(goodsReceivedNotes ? [liveGoodsReceivedNotes(queryClient)] : []),
+      // The overviews refresh on their documents' events, which the server sends only to users who may view those
+      // documents; for the others they refresh when the window regains focus.
+      ...(salesOverview ? [liveSalesOrders(queryClient)] : []),
+      ...(purchaseOverview ? [liveProcurementOrders(queryClient)] : []),
     ]
     if (handlers.length === 0) return
     return connect(queryClient, handlers)
-  }, [queryClient, stock, invoices, quotations, deliveryNotes, internalRequisitions, purchaseOrders, goodsReceivedNotes, customers, suppliers])
+  }, [
+    queryClient,
+    stock,
+    invoices,
+    quotations,
+    deliveryNotes,
+    internalRequisitions,
+    purchaseOrders,
+    goodsReceivedNotes,
+    customers,
+    suppliers,
+    salesOverview,
+    purchaseOverview,
+  ])
 }
 
 // Opens the stream and keeps it open until the returned function is called.

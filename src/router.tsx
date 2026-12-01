@@ -37,6 +37,10 @@ const CreateGoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNote
 const GoodsReceivedNoteSerialsPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage").then((m) => ({ default: m.GoodsReceivedNoteSerialsPage })))
 const GoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotePage").then((m) => ({ default: m.GoodsReceivedNotePage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
+const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
+const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
+const PurchaseOverviewPage = lazy(() => import("@/pages/PurchaseOverview/PurchaseOverviewPage").then((m) => ({ default: m.PurchaseOverviewPage })))
+const ProcurementOrderPage = lazy(() => import("@/pages/PurchaseOverview/ProcurementOrderPage").then((m) => ({ default: m.ProcurementOrderPage })))
 const CreateProductPage = lazy(() => import("@/pages/Products/CreateProductPage").then((m) => ({ default: m.CreateProductPage })))
 const EditProductPage = lazy(() => import("@/pages/Products/EditProductPage").then((m) => ({ default: m.EditProductPage })))
 const ProductPage = lazy(() => import("@/pages/Products/ProductPage").then((m) => ({ default: m.ProductPage })))
@@ -285,6 +289,22 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "sales-overview",
+        element: (
+          <RequirePermission permission="SALES_OVERVIEW.VIEW">
+            <SalesOverviewPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "sales-overview/:id",
+        element: (
+          <RequirePermission permission="SALES_OVERVIEW.VIEW">
+            <SalesOrderPage />
+          </RequirePermission>
+        ),
+      },
+      {
         path: "internal-requisitions",
         element: (
           <RequirePermission permission="INTERNAL_REQUISITIONS.VIEW">
@@ -377,6 +397,22 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="GOODS_RECEIVED_NOTES.ADD_SERIALS">
             <GoodsReceivedNoteSerialsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "purchase-overview",
+        element: (
+          <RequirePermission permission="PURCHASE_OVERVIEW.VIEW">
+            <PurchaseOverviewPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "purchase-overview/:id",
+        element: (
+          <RequirePermission permission="PURCHASE_OVERVIEW.VIEW">
+            <ProcurementOrderPage />
           </RequirePermission>
         ),
       },

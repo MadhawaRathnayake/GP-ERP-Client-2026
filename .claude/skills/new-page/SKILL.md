@@ -73,6 +73,9 @@ They then appear in the role editor automatically. Super Admin has them at once;
 ## Content building blocks
 
 - **List / table:** `DataGrid` — see the example below. Never write a table component per page.
+- **List searched and paged on the server** (too big to load whole): `useListParams()` + `<PagedList columns />`, a
+  table like `DataGrid`, as in `pages/SalesOverview/SalesOverviewPage.tsx`; the endpoint takes `q`, `page`, `limit`
+  and the page's filters and returns `{ data, total }`.
 - **Top bar buttons or search:** use the `top-bar-actions` skill.
 - **Data from the API:** use the `add-feature-data` skill. Never call axios from a page.
 - **Full-page form:** copy `src/pages/Products/CreateProductPage.tsx`.

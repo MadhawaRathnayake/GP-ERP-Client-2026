@@ -1,0 +1,72 @@
+import { useEffect, useState } from "react"
+import { useSearchParams } from "react-router-dom"
+
+// What a list keeps in the URL, so a view can be shared and the back button restores it: ?q= (set by <SearchInput />),
+// ?page= and ?size=, and a page's own filters. DataGrid pages in the browser; a list searched and paged on the server
+// (<PagedList />) reads the same params with useListParams().
+
+const DEFAULT_LIMIT = 25
+export const pageSizes = [DEFAULT_LIMIT, 50, 100]
+
+// Typing sends one request when the user pauses, not one per key.
+const SEARCH_DELAY_MS = 300
+
+export interface ListParams {
+  // The search text, trimmed, once the user has stopped typing.
+  search: string
+  // 1-based.
+  page: number
+  limit: number
+  setPage(page: number): void
+  setLimit(limit: number): void
+  // A page's own filter, e.g. ?sort=invoice: one of `choices` (an object keyed by the allowed values, such as a labels
+  // record), else `fallback`, so a mistyped link still works. Setting one goes back to the first page; setting the
+  // fallback removes it from the URL.
+  choice<K extends string>(name: string, choices: Record<K, unknown>, fallback: K): K
+  set(name: string, value: string | undefined): void
+}
+
+export function useListParams(defaultLimit = DEFAULT_LIMIT): ListParams {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const search = useDebounced((searchParams.get("q") ?? "").trim(), SEARCH_DELAY_MS)
+  const sizeParam = Number(searchParams.get("size"))
+  const limit = pageSizes.includes(sizeParam) ? sizeParam : defaultLimit
+  const page = Math.max(Number.parseInt(searchParams.get("page") ?? "1", 10) || 1, 1)
+
+  const update = (changes: Record<string, string | undefined>) => {
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params)
+        for (const [name, value] of Object.entries(changes)) {
+          if (value) next.set(name, value)
+          else next.delete(name)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  return {
+    search,
+    page,
+    limit,
+    setPage: (next) => update({ page: next > 1 ? String(next) : undefined }),
+    setLimit: (next) => update({ size: next !== defaultLimit ? String(next) : undefined, page: undefined }),
+    choice: <K extends string>(name: string, choices: Record<K, unknown>, fallback: K) => {
+      const value = searchParams.get(name)
+      return value !== null && Object.hasOwn(choices, value) ? (value as K) : fallback
+    },
+    set: (name, value) => update({ [name]: value, page: undefined }),
+  }
+}
+
+// The value once it has stopped changing for `delayMs`. Starts with the value itself, so a shared link searches at once.
+function useDebounced<T>(value: T, delayMs: number) {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return settled
+}
