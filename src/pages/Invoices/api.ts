@@ -3,20 +3,23 @@ import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
+import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { SalesManager } from "@/pages/Quotations/types"
 
 import {
   invoiceNumberOf,
   type Invoice,
+  type InvoiceStatus,
   type InvoiceSummary,
   type InvoiceUpdate,
   type NewDirectInvoice,
   type NewInvoice,
 } from "./types"
 
-// Every invoice, without lines, so the grid can search, sort and page them in the browser.
+// The list's window, without lines: the invoices made in the last 3 months and every older draft, so the grid can
+// search, sort and page them in the browser. Older ones are found with searchInvoices.
 export function fetchInvoices(): Promise<InvoiceSummary[]> {
-  return fetchAll<InvoiceSummary>("/invoices")
+  return fetchAll<InvoiceSummary>("/invoices", { since: listSince })
 }
 
 export async function fetchInvoice(id: string): Promise<Invoice> {
@@ -80,23 +83,49 @@ export async function fetchRecentInvoices(): Promise<InvoiceSummary[]> {
   return data.data
 }
 
+// The server's search over every invoice, of any age (Advanced search, the old-invoice picker): the newest `limit`
+// matches (at most 100) and how many there are. `q` needs at least 3 characters.
+export async function searchInvoices(params: { q: string; status?: InvoiceStatus; limit?: number }) {
+  const { data } = await http.get<{ data: InvoiceSummary[]; total: number }>("/invoices", { params: { limit: 100, ...params } })
+  return data
+}
+
+// How many invoices there are in all (not deleted), for "1,318 of 28,585 invoices".
+export async function fetchInvoiceCount(): Promise<number> {
+  const { data } = await http.get<{ total: number }>("/invoices", { params: { limit: 1 } })
+  return data.total
+}
+
 // The rows of the invoices a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchInvoicesByIds(ids: number[]): Promise<InvoiceSummary[]> {
   const { data } = await http.get<InvoiceSummary[]>("/invoices/by-ids", { params: { ids: ids.join(",") } })
   return data
 }
 
-// Every invoice (about 28,000), loaded once per session and then kept up to date by the live stream (./live.ts), so it
-// never goes stale. The newest are read again at the end, so a change made while the pages loaded isn't lost.
-// `enabled` lets a search box load them only once something is typed.
-export function useInvoices(enabled = true) {
+// The list's window (the last 3 months and every older draft), loaded once per session and then kept up to date by the
+// live stream (./live.ts), so it never goes stale. The newest are read again at the end, so a change made while the
+// pages loaded isn't lost.
+export function useInvoices() {
   return useQuery({
     queryKey: ["invoices", "list"],
-    queryFn: async () => mergeRows(await fetchInvoices(), await fetchRecentInvoices()),
-    enabled,
+    queryFn: async () => mergeRows(await fetchInvoices(), await fetchRecentInvoices(), madeSinceWindow),
     staleTime: Infinity,
     gcTime: Infinity,
   })
+}
+
+// Advanced search and the old-invoice picker. Kept fresh by the live stream (./live.ts); "" doesn't search.
+export function useInvoiceSearch(q: string, filters: { status?: InvoiceStatus; limit?: number } = {}) {
+  return useQuery({
+    queryKey: ["invoices", "search", q, filters],
+    queryFn: () => searchInvoices({ q, ...filters }),
+    enabled: q.length > 0,
+  })
+}
+
+// Kept fresh by the live stream (./live.ts).
+export function useInvoiceCount() {
+  return useQuery({ queryKey: ["invoices", "count"], queryFn: fetchInvoiceCount })
 }
 
 export function useInvoice(id: string) {
@@ -110,7 +139,7 @@ export function useCreateInvoice() {
   return useMutation({
     mutationFn: createInvoice,
     onSuccess: (invoice) => {
-      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice]))
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
@@ -128,7 +157,7 @@ export function useCreateDirectInvoice() {
   return useMutation({
     mutationFn: createDirectInvoice,
     onSuccess: (invoice) => {
-      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice]))
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
@@ -146,7 +175,7 @@ export function useUpdateInvoice() {
   return useMutation({
     mutationFn: updateInvoice,
     onSuccess: (invoice) => {
-      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice]))
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
@@ -164,7 +193,7 @@ export function useFinalizeInvoice() {
   return useMutation({
     mutationFn: finalizeInvoice,
     onSuccess: (invoice) => {
-      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice]))
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
@@ -182,7 +211,7 @@ export function useCancelInvoice() {
   return useMutation({
     mutationFn: cancelInvoice,
     onSuccess: (invoice) => {
-      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice]))
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })

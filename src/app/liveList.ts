@@ -29,16 +29,18 @@ export interface LiveListOptions<T extends LiveRow> {
   fetchRecent?: () => Promise<T[]>
   // Other queries that show these documents, refreshed after every batch of changes.
   alsoRefresh?: QueryKey[]
+  // A list that holds a window (the last 3 months): whether a row it doesn't hold yet joins it (`mergeRows`).
+  inList?: (row: T) => boolean
 }
 
-export function liveList<T extends LiveRow>({ key, event, fetchByIds, fetchRecent, alsoRefresh = [] }: LiveListOptions<T>) {
+export function liveList<T extends LiveRow>({ key, event, fetchByIds, fetchRecent, alsoRefresh = [], inList }: LiveListOptions<T>) {
   return (queryClient: QueryClient): LiveHandler => {
     const listKey = [key, "list"]
     let changed = new Set<T["id"]>()
     let batchTimer: ReturnType<typeof setTimeout> | undefined
 
     const isLoaded = () => queryClient.getQueryData(listKey) !== undefined
-    const merge = (rows: T[]) => queryClient.setQueryData<T[]>(listKey, (list) => list && mergeRows(list, rows))
+    const merge = (rows: T[]) => queryClient.setQueryData<T[]>(listKey, (list) => list && mergeRows(list, rows, inList))
 
     const applyBatch = async () => {
       batchTimer = undefined
@@ -81,9 +83,10 @@ export function liveList<T extends LiveRow>({ key, event, fetchByIds, fetchRecen
 }
 
 // The list with these rows put in: a known document is replaced, a new one goes first (newest first, like the server),
-// and a deleted one is taken out (lists hold only documents that aren't deleted). The same array when nothing changed,
-// so the grid doesn't re-render for nothing.
-export function mergeRows<T extends LiveRow>(list: T[], rows: T[]): T[] {
+// and a deleted one is taken out (lists hold only documents that aren't deleted). A list holding a window passes
+// `inList`, so an old document that changed (opened from Advanced search) doesn't join it. The same array when nothing
+// changed, so the grid doesn't re-render for nothing.
+export function mergeRows<T extends LiveRow>(list: T[], rows: T[], inList: (row: T) => boolean = () => true): T[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
   let changed = false
   const merged: T[] = []
@@ -96,7 +99,7 @@ export function mergeRows<T extends LiveRow>(list: T[], rows: T[]): T[] {
       if (!row.isDeleted) merged.push(row)
     }
   }
-  const added = [...byId.values()].filter((row) => !row.isDeleted).sort(newestFirst)
+  const added = [...byId.values()].filter((row) => !row.isDeleted && inList(row)).sort(newestFirst)
   if (added.length === 0) return changed ? merged : list
   return [...added, ...merged]
 }

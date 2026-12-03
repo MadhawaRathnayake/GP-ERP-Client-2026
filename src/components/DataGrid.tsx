@@ -25,10 +25,11 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { Pagination } from "@/components/Pagination"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { pageSizes } from "@/lib/listParams"
+import { pageSizes, useAdvancedSearch } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
-// The whole list is loaded once; searching, sorting and paging all run in the browser on every row.
+// The list is loaded once (a document list: its window); searching, sorting and paging all run in the browser on every
+// row. With `found`, Advanced search shows the server's matches over every record instead.
 // The sort functions are the ones the `auto` sort picks from for text, numbers and dates.
 const gridFeatures = tableFeatures({
   columnFilteringFeature,
@@ -62,6 +63,9 @@ interface DataGridProps<T extends RowData> {
   defaultPageSize?: number
   // The URL param it searches with; "q" (the page's <SearchInput />) unless the grid has its own search box.
   searchParam?: string
+  // A document list's Advanced search (useAdvancedSearch): the server's newest matches over every record and how many
+  // there are. Shown in place of the list while it's on.
+  found?: { data?: { data: T[]; total: number }; isPending: boolean; error: Error | null }
 }
 
 // Searches with the `?q=` URL param (set it with <SearchInput />) and keeps page, page size and sort in the URL.
@@ -76,13 +80,18 @@ export function DataGrid<T extends RowData>({
   urlKey,
   defaultPageSize = 25,
   searchParam = "q",
+  found,
 }: DataGridProps<T>) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const advanced = useAdvancedSearch()
   const param = (name: string) => (urlKey ? `${urlKey}.${name}` : name)
+  // The server has already matched the text, so the grid doesn't filter its results again.
+  const serverResults = found && advanced.active ? found : undefined
 
   // Deferred so typing stays responsive while thousands of rows are filtered.
-  const search = useDeferredValue((searchParams.get(searchParam) ?? "").trim())
+  const typed = useDeferredValue((searchParams.get(searchParam) ?? "").trim())
+  const search = serverResults ? "" : typed
   const sortParam = searchParams.get(param("sort")) ?? ""
   const sizeParam = Number(searchParams.get(param("size")))
   const pageSize = pageSizes.includes(sizeParam) ? sizeParam : defaultPageSize
@@ -121,7 +130,7 @@ export function DataGrid<T extends RowData>({
     })
   }
 
-  const data = query.data ?? noRows
+  const data = (serverResults ? serverResults.data?.data : query.data) ?? noRows
   // All state is owned by the URL, so the grid re-renders through its props and selects nothing from the store.
   const table = useTable(
     {
@@ -139,6 +148,45 @@ export function DataGrid<T extends RowData>({
     () => ({}),
   )
 
+  if (serverResults) {
+    const total = serverResults.data?.total ?? 0
+    const bar = (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-primary/10 px-3 py-2 text-sm">
+        <span>
+          {serverResults.isPending ? (
+            <>Searching all {label} for "{typed}"…</>
+          ) : (
+            <>
+              All records: <span className="font-medium">{total.toLocaleString()}</span> found for "{typed}"
+              {total > data.length && ` · showing the newest ${data.length}, type more to narrow it`}
+            </>
+          )}
+        </span>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={advanced.stop}>
+          Back to recent {label}
+        </Button>
+      </div>
+    )
+    if (serverResults.isPending) return bar
+    if (serverResults.error) {
+      return (
+        <div className="space-y-4">
+          {bar}
+          <p className="text-sm text-destructive">
+            Could not search {label}: {serverResults.error.message}
+          </p>
+        </div>
+      )
+    }
+    if (data.length === 0) return bar
+    return (
+      <div className="space-y-4">
+        {bar}
+        {renderTable()}
+      </div>
+    )
+  }
+
   if (query.isPending) return <p className="text-sm text-muted-foreground">Loading {label}…</p>
   if (query.error) {
     return (
@@ -149,86 +197,95 @@ export function DataGrid<T extends RowData>({
   }
   if (data.length === 0) return <p className="text-sm text-muted-foreground">No {label} yet.</p>
 
-  const matchCount = table.getFilteredRowModel().rows.length
-  if (matchCount === 0) {
-    return <p className="text-sm text-muted-foreground">No {label} match "{search}".</p>
+  if (table.getFilteredRowModel().rows.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No {found ? `recent ${label}` : label} match "{search}".
+        {advanced.canStart && found && " Use Advanced search to look through every record."}
+      </p>
+    )
   }
 
-  const rows = table.getRowModel().rows
+  return renderTable()
 
-  return (
-    <div className="space-y-4">
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((group) => (
-            <TableRow key={group.id}>
-              {group.headers.map((header) => {
-                const sorted = header.column.getIsSorted()
-                return (
-                  <TableHead
-                    key={header.id}
-                    aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                  >
-                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="-ml-2.5"
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
+  function renderTable() {
+    const matchCount = table.getFilteredRowModel().rows.length
+    const rows = table.getRowModel().rows
+    return (
+      <div className="space-y-4">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((group) => (
+              <TableRow key={group.id}>
+                {group.headers.map((header) => {
+                  const sorted = header.column.getIsSorted()
+                  return (
+                    <TableHead
+                      key={header.id}
+                      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
+                    >
+                      {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="-ml-2.5"
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          <table.FlexRender header={header} />
+                          {sorted === "asc" ? (
+                            <ArrowUpIcon />
+                          ) : sorted === "desc" ? (
+                            <ArrowDownIcon />
+                          ) : (
+                            <ArrowUpDownIcon className="text-muted-foreground" />
+                          )}
+                        </Button>
+                      ) : (
                         <table.FlexRender header={header} />
-                        {sorted === "asc" ? (
-                          <ArrowUpIcon />
-                        ) : sorted === "desc" ? (
-                          <ArrowDownIcon />
-                        ) : (
-                          <ArrowUpDownIcon className="text-muted-foreground" />
-                        )}
-                      </Button>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
-                  </TableHead>
-                )
-              })}
-              {rowActions && <TableHead>Actions</TableHead>}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.id}
-              className={cn(rowHref && "cursor-pointer")}
-              onClick={
-                rowHref &&
-                ((event) => {
-                  // Links, buttons and menus inside the row handle their own clicks.
-                  if (event.target instanceof Element && event.target.closest("a, button, [role=menuitem]")) return
-                  navigate(rowHref(row.original))
-                })
-              }
-            >
-              {row.getAllCells().map((cell) => (
-                <TableCell key={cell.id}>
-                  <table.FlexRender cell={cell} />
-                </TableCell>
-              ))}
-              {rowActions && <TableCell>{rowActions(row.original)}</TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+                      )}
+                    </TableHead>
+                  )
+                })}
+                {rowActions && <TableHead>Actions</TableHead>}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow
+                key={row.id}
+                className={cn(rowHref && "cursor-pointer")}
+                onClick={
+                  rowHref &&
+                  ((event) => {
+                    // Links, buttons and menus inside the row handle their own clicks.
+                    if (event.target instanceof Element && event.target.closest("a, button, [role=menuitem]")) return
+                    navigate(rowHref(row.original))
+                  })
+                }
+              >
+                {row.getAllCells().map((cell) => (
+                  <TableCell key={cell.id}>
+                    <table.FlexRender cell={cell} />
+                  </TableCell>
+                ))}
+                {rowActions && <TableCell>{rowActions(row.original)}</TableCell>}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
 
-      <Pagination
-        page={pageIndex + 1}
-        pageSize={pageSize}
-        total={matchCount}
-        label={label}
-        note={search ? `filtered from ${data.length.toLocaleString()}` : undefined}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
-        onPageSizeChange={(size) => table.setPageSize(size)}
-      />
-    </div>
-  )
+        <Pagination
+          page={pageIndex + 1}
+          pageSize={pageSize}
+          total={matchCount}
+          // A document list holds only its window ("of 1,318 recent invoices"); Advanced search's bar tells its own total.
+          label={found && !serverResults ? `recent ${label}` : label}
+          note={search ? `filtered from ${data.length.toLocaleString()}` : undefined}
+          onPageChange={(page) => table.setPageIndex(page - 1)}
+          onPageSizeChange={(size) => table.setPageSize(size)}
+        />
+      </div>
+    )
+  }
 }

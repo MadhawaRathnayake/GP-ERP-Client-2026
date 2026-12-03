@@ -9,7 +9,19 @@ const DEFAULT_LIMIT = 25
 export const pageSizes = [DEFAULT_LIMIT, 50, 100]
 
 // Typing sends one request when the user pauses, not one per key.
-const SEARCH_DELAY_MS = 300
+export const SEARCH_DELAY_MS = 300
+
+// The server searches only from 3 characters: shorter text matches nearly everything and can't use its indexes.
+export const MIN_SERVER_SEARCH = 3
+
+// The start of a document list's window, "YYYY-MM-DD": 3 months ago. The list holds the documents made since then,
+// plus older ones still open (the server's `since`). Worked out once per session, like the list itself.
+const windowStart = new Date()
+windowStart.setMonth(windowStart.getMonth() - 3)
+export const listSince = windowStart.toISOString().slice(0, 10)
+
+// Whether a document a list doesn't hold yet belongs in its window. createdAt is an ISO time, so text order is time order.
+export const madeSinceWindow = (row: { createdAt: string }) => row.createdAt >= listSince
 
 export interface ListParams {
   // The search text, trimmed, once the user has stopped typing.
@@ -61,8 +73,38 @@ export function useListParams(defaultLimit = DEFAULT_LIMIT): ListParams {
   }
 }
 
+// Advanced search on a document list: the search box's text (`?q=`) sent to the server over every record, of any age,
+// while `?all=1`. Typing a new search turns it off (<SearchInput />), so the instant search runs on the list again.
+export function useAdvancedSearch() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const text = (searchParams.get("q") ?? "").trim()
+  const active = searchParams.get("all") === "1" && text.length >= MIN_SERVER_SEARCH
+
+  const turn = (on: boolean) =>
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params)
+        if (on) next.set("all", "1")
+        else next.delete("all")
+        next.delete("page")
+        return next
+      },
+      { replace: true },
+    )
+
+  return {
+    active,
+    // The text to send, "" while off (the search query stays disabled).
+    query: active ? text : "",
+    // The button shows once there is enough to search for.
+    canStart: !active && text.length >= MIN_SERVER_SEARCH,
+    start: () => turn(true),
+    stop: () => turn(false),
+  }
+}
+
 // The value once it has stopped changing for `delayMs`. Starts with the value itself, so a shared link searches at once.
-function useDebounced<T>(value: T, delayMs: number) {
+export function useDebounced<T>(value: T, delayMs: number) {
   const [settled, setSettled] = useState(value)
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), delayMs)

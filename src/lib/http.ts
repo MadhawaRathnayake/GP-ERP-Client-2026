@@ -63,9 +63,10 @@ http.interceptors.response.use(undefined, (error: unknown) => {
 const PAGE_LIMIT = 100
 
 // Reads every page of a paginated list ({ data, total }) so DataGrid can search, sort and page all rows in the browser.
-export async function fetchAll<T>(path: string): Promise<T[]> {
+// `params` narrows the list first (a document list's window: `{ since }`).
+export async function fetchAll<T>(path: string, params: Record<string, string> = {}): Promise<T[]> {
   const fetchPage = async (page: number) =>
-    (await http.get<{ data: T[]; total: number }>(path, { params: { page, limit: PAGE_LIMIT } })).data
+    (await http.get<{ data: T[]; total: number }>(path, { params: { ...params, page, limit: PAGE_LIMIT } })).data
   const first = await fetchPage(1)
   const pageCount = Math.ceil(first.total / PAGE_LIMIT)
   const rest = await Promise.all(Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => fetchPage(index + 2)))

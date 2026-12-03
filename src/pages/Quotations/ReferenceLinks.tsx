@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useInvoices } from "@/pages/Invoices/api"
+import { MIN_SERVER_SEARCH, SEARCH_DELAY_MS, useDebounced } from "@/lib/listParams"
+import { useInvoiceSearch } from "@/pages/Invoices/api"
 import { useSerialItems } from "@/pages/SerialItems/api"
 import type { SerialItemSummary } from "@/pages/SerialItems/types"
 
@@ -56,22 +57,20 @@ export function OldSerialPicker({ value, onChange, onUnit }: PickerProps & { onU
   )
 }
 
-// Search the finalized invoices by number or customer.
+// Search every finalized invoice, of any age (a warranty claim can be years old), by number or customer, on the server.
 export function OldInvoicePicker({ value, onChange }: PickerProps) {
   const [query, setQuery] = useState("")
-  const search = query.trim().toLowerCase()
-  const invoices = useInvoices(search.length >= 2)
-  const matches = (invoices.data ?? [])
-    .filter(
-      (invoice) =>
-        invoice.invoiceNumber &&
-        [invoice.invoiceNumber, invoice.customer.code, invoice.customer.name].some((text) => text.toLowerCase().includes(search)),
-    )
-    .slice(0, 8)
+  const search = useDebounced(query.trim(), SEARCH_DELAY_MS)
+  const ready = search.length >= MIN_SERVER_SEARCH
+  const invoices = useInvoiceSearch(ready ? search : "", { status: "finalized", limit: 8 })
+  const matches = invoices.data?.data ?? []
 
   return (
     <Picker value={value} onChange={onChange} query={query} onQuery={setQuery} placeholder="Type an invoice number or customer">
-      {search.length >= 2 &&
+      {query.trim().length > 0 && !ready ? (
+        <Note>Type at least {MIN_SERVER_SEARCH} characters</Note>
+      ) : (
+        ready &&
         (invoices.isError ? (
           <Note>{invoices.error.message}</Note>
         ) : invoices.isPending ? (
@@ -93,7 +92,8 @@ export function OldInvoicePicker({ value, onChange }: PickerProps) {
               </span>
             </Option>
           ))
-        ))}
+        ))
+      )}
     </Picker>
   )
 }

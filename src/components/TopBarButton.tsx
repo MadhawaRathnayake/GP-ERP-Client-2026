@@ -1,6 +1,6 @@
 import type { DocumentProps } from "@react-pdf/renderer"
 import { useState, type ComponentProps, type ReactElement } from "react"
-import { ArrowLeftIcon, DownloadIcon, EyeIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftIcon, CircleAlertIcon, DownloadIcon, EyeIcon, type LucideIcon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -47,6 +47,40 @@ export function BackButton({ to, label }: { to: string; label: string }) {
         <span className="hidden sm:inline">{label}</span>
       </Link>
     </Button>
+  )
+}
+
+// How much of a document list is on this computer, at the right end of the top bar (next to the profile menu), so it's
+// always seen: "1,318 of 28,585 invoices". Hovering or focusing the (!) tells the whole story. Nothing until both are known.
+export function ListWindowInfo({ loaded, total, label }: { loaded?: number; total?: number; label: string }) {
+  if (loaded === undefined || total === undefined) return null
+  return (
+    <div className="group relative ml-auto flex items-center gap-1.5 text-sm text-muted-foreground">
+      <span>
+        <span className="font-medium text-foreground">{loaded.toLocaleString()}</span> of {total.toLocaleString()} {label}
+      </span>
+      <button
+        type="button"
+        aria-label={`About the ${label} on this computer`}
+        className="rounded-full text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <CircleAlertIcon className="size-4" />
+      </button>
+      <div
+        role="tooltip"
+        className="invisible absolute top-full right-0 z-20 mt-2 w-80 space-y-2 rounded-md border bg-popover p-3 text-popover-foreground opacity-0 shadow-card transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+      >
+        <p>
+          <span className="font-medium">{loaded.toLocaleString()}</span> of the {total.toLocaleString()} {label} are
+          downloaded to this computer: those made in the last 3 months, and older ones still open. Searching and sorting
+          them is instant.
+        </p>
+        <p>
+          You can still search all {total.toLocaleString()} {label}: type at least 3 characters in the search box and
+          press <span className="font-medium">Advanced search</span>.
+        </p>
+      </div>
+    </div>
   )
 }
 

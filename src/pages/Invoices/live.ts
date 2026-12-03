@@ -1,4 +1,5 @@
 import { liveList } from "@/app/liveList"
+import { madeSinceWindow } from "@/lib/listParams"
 import { fetchInvoicesByIds, fetchRecentInvoices } from "./api"
 import type { InvoiceSummary } from "./types"
 
@@ -8,6 +9,11 @@ export const liveInvoices = liveList<InvoiceSummary>({
   event: "invoice",
   fetchByIds: fetchInvoicesByIds,
   fetchRecent: fetchRecentInvoices,
-  // A quotation's invoices.
-  alsoRefresh: [["invoices", "quotation"]],
+  // A quotation's invoices, Advanced search's results and how many there are.
+  alsoRefresh: [
+    ["invoices", "quotation"],
+    ["invoices", "search"],
+    ["invoices", "count"],
+  ],
+  inList: madeSinceWindow,
 })

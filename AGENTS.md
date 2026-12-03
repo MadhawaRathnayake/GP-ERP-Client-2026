@@ -2,6 +2,52 @@
 
 Read this whole file before changing anything. It is the single source of truth for how this app is built.
 
+## Principles of this ERP (mandatory, read first)
+
+GP ERP holds the company's money and stock. Every design and every change follows these three, in this order:
+
+1. **No wrong.** Nobody can do something wrong, by accident or on purpose: every penny balances, stock matches,
+   nothing breaks the rules of a document's life. The server enforces every rule (money, VAT, stock, status changes,
+   permissions, which records may be linked); the screen helps, but it is never the only guard.
+2. **Mistakes can be corrected.** Nobody is perfect. A user who made a mistake can put it right through a proper
+   correcting action (edit a draft, cancel, reverse, adjust), and the system keeps a record of who, when and why.
+   A finished document is never silently rewritten.
+3. **Foolproof.** Anyone can work the app without training, and screens prevent mistakes before they happen: they
+   offer only valid choices (e.g. on an IR, once a supplier is chosen, only the products bought from that supplier),
+   use sensible defaults, and use plain words.
+
+**Who uses it, and what each needs first:**
+
+| Team | Works on | Needs |
+|---|---|---|
+| Sales | quotations, invoices | create quotations fast; right customer, product, price and stock |
+| Procurement | internal requisitions, purchase orders | the supplier's products, stock levels |
+| Warehouse (Zebra TC21 phones) | delivery notes, GRNs, serial numbers | verify and record deliveries quickly on a small screen |
+| Management and Finance | overviews, reports | accurate figures they can trust |
+
+**Speed and load:**
+
+- After pressing Sign in, the user is inside the app at once. Nothing blocks the first screen; data loads behind it.
+- Master data (customers, suppliers, products) is always ready for every user, whatever their team.
+- Documents keep growing (28,585 invoices in December 2026, more every day). A design must stay fast at many times
+  today's numbers, and keep the load on the server low.
+- The app stays lightweight, and its code simple and direct.
+
+**Money (never change a value):**
+
+- The server is the only source of an amount that is saved: it calculates with `Prisma.Decimal` and stores
+  `Decimal(14, 2)`. Totals, VAT, discounts and costs shown for a saved record are the server's numbers, shown as they
+  are, formatted only with `format.money`.
+- Amounts the client calculates (a form's totals, a VAT preview) are previews only. They are never sent to the server
+  as totals and never written into cached data.
+- Loading, caching, syncing, merging and showing data never round, convert or recalculate an amount. A cached row
+  holds exactly what the server sent.
+- Rounding rules, VAT calculation, decimal precision and how amounts are stored or sent change only with the user's
+  explicit approval, and with tests that prove the old and new results match where they should.
+
+**Agents:** do the right thing for performance and accuracy, not what pleases the person asking. Disagree when a
+request or idea is wrong, and say why.
+
 ## Rules for AI agents (mandatory)
 
 1. **Small, focused changes only.** Change only the files the task needs. Do not refactor, rename, move, reformat, or "clean up" other code unless the user explicitly asks for it.
@@ -99,7 +145,8 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Buttons in the top bar | `<BackButton to label />` first, then `<TopBarButton icon label tone? to? />` (tone `main` / `soft` / `danger`; icon only on phones; works as a dialog trigger). Only for top-bar buttons | `components/TopBarButton.tsx` |
 | A document's PDF (quotation, invoice, IR, PO, GRN) | `<PdfButtons fileName document={() => import("./XDocument").then((m) => <m.XDocument … />)} />` in the top bar: Preview PDF (a dialog) and Download PDF; the PDF file and library load only on click. No embedded viewer on the page | `components/TopBarButton.tsx` |
 | Search box | `<SearchInput />` (reads/writes `?q=`) | `components/SearchInput.tsx` |
-| Table / list | `<DataGrid columns query label rowHref? rowActions? />` | `components/DataGrid.tsx` |
+| Table / list | `<DataGrid columns query label rowHref? rowActions? found? />` | `components/DataGrid.tsx` |
+| A document list's window and Advanced search | The list hook loads `fetchAll(path, { since: listSince })` (the last 3 months plus older ones still open) and merges with `mergeRows(list, rows, madeSinceWindow)` (and `inList: madeSinceWindow` in `live.ts`), so an old document never joins it. `const advanced = useAdvancedSearch()`, a `use<X>Search(advanced.query)` hook over the server's `q` (3+ characters, newest 100 and the total), an "Advanced search" `TopBarButton` while `advanced.canStart`, `found={…}` on the `DataGrid`, and last in the top bar `<ListWindowInfo loaded total label />` with the count from a `use<X>Count()` (`limit: 1`, refreshed by the live stream). Invoices are the reference (`pages/Invoices/`); the other documents follow (`../GP-ERP-Server/docs/plans/list-loading.md`) | `lib/listParams.ts`, `app/liveList.ts` |
 | List searched and paged on the server (too big to load whole) | `const list = useListParams()` (search debounced, `page`, `limit`, filters with `list.choice(name, labels, fallback)` / `list.set`, all in the URL), a query with `placeholderData: keepPreviousData`, then `<PagedList query params={list} columns label rowHref />` (columns: `{ id, header, cell, className? }`, built in `useMemo`). Looks like `DataGrid`. See `SalesOverviewPage.tsx` | `components/PagedList.tsx`, `lib/listParams.ts` |
 | A record's whole life as steps | Detail page: `<LifecycleBar steps label />`. Table: `<LifecycleHeader slots />` as a column header, `<LifecycleTrack steps slots />` in its cells and `<LifecycleStage steps label />` for the stage in words; `slots` are every step of the lifecycle, so the dots line up in every row. The server works out each step's state (`done` / `current` / `stopped` / `pending`), the page only words it | `components/LifecycleBar.tsx` |
 | A document's number on another screen | `<DocumentLink permission to note? />`: a link for users with the document's VIEW, plain text for the others | `components/DocumentLink.tsx` |
@@ -107,7 +154,7 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Load / save data | TanStack Query hooks | `pages/<Feature>/api.ts` |
 | Live updates | automatic: one server-sent events stream for the whole app (`GET /events`, opened in AppLayout); each part kept live is a `LiveHandler` (its events, what to reload when the stream (re)opens or sends `resync`) added in `useLiveEvents` | `app/liveEvents.ts` |
 | Live stock | automatic: read stock from `useProducts()` / `useProduct(id)`; it updates within a second of any change. A new product query must pass its response through `withLatestStock(List)` and use a `["products", "list", …]` or `["products", "detail", id]` key | `app/liveStock.ts`, `pages/Products/stock.ts` |
-| Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session; changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
+| Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session (invoices: only their window, see above); changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
 | Toast message | `toast.success("…")` / `toast.error("…")` from `sonner` | — |
 | Profile menu (far right of top bar) | automatic; also holds the Mode (light/dark/system) and Theme pickers | `app/layout/ProfileMenu.tsx` |
 | Light/dark and colour themes | automatic for every page that uses theme tokens. A new theme: a file in `src/themes/`, its `@import` in `index.css`, an entry in `themes` | `app/theme.ts`, `index.css`, `themes/` |
@@ -179,7 +226,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   text-2xl font-semibold tracking-tight sm:block">`, hidden on phones), not in the page body. See `CustomersPage.tsx`.
 - **The top bar holds the page's actions.** On detail, create and edit pages the back button (label hidden below
   `sm`, `aria-label` set) and the actions go in `<TopBarActions>`, not in the page body, all at the left end in this
-  order: back, search, create / edit / delete, then any other options. Only the profile menu sits on the right. On
+  order: back, search, create / edit / delete, then any other options. At the right end only a document list's `ListWindowInfo` (how many of its rows are loaded), then the profile menu. On
   phones action buttons show only their icon (`<span className="hidden sm:inline">Edit</span>`). See the
   `top-bar-actions` skill.
 - **Buttons:** top-bar buttons are always `BackButton` / `TopBarButton` (`components/TopBarButton.tsx`): one
@@ -196,8 +243,9 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   "Optional" placeholders, only real examples; phone and email inputs set `inputMode`.
 - **Cards:** raised cards use `shadow-card` (from the theme). Empty values show `<Empty />` (a `Field` does it for
   null, undefined, false and ""). Phones and emails are `tel:` / `mailto:` links in `text-primary`.
-- **Responsive:** phone width first (the warehouse uses a TC21): one column by default, more from `sm` / `lg`. No
-  horizontal page scroll; only tables may scroll sideways.
+- **Responsive:** the app is used on desktop computers. The warehouse's Zebra TC21 is used only for the serial-number
+  screens (scan pages, mobile-first); don't design other pages for phones. No horizontal page scroll; only tables may
+  scroll sideways.
 
 ## Components: when to split
 
@@ -250,7 +298,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/quotations/create` | `pages/Quotations/CreateQuotationPage.tsx` (form; also exports `QuotationForm`: customer, sales manager (the date is set to today, not asked), type (sales / service / warranty; service and warranty fields in their own card below), payment terms (default Cash on Delivery), delivery location, pre-order (sales only), product lines (sales and warranty; a service quotation has none, only a service charge in its card) with discounts (added from `ProductPickerDialog` in `pages/Products/ProductPicker.tsx`: search, category filter, images), VAT preview, and at the end an "Expires" checkbox that shows "Valid until" (frontend only; unticked saves null)) |
 | `/quotations/:id` | `pages/Quotations/QuotationPage.tsx` (detail, lines; confirm payment/credit, undo, cancel, reopen; edit/delete/restore while active; the printed quotation from `QuotationDocument.tsx` (react-pdf, same layout as the old system's PDF), lazy-loaded) |
 | `/quotations/:id/edit` | `pages/Quotations/EditQuotationPage.tsx` (edit form; active quotations only). Line helpers and `referenceOptions` shared with the invoice form: `pages/Quotations/lines.ts` |
-| `/invoices` | `pages/Invoices/InvoicesPage.tsx` (DataGrid; Create new only with `INVOICES.CREATE_DIRECT`; the list is live, `live.ts`) |
+| `/invoices` | `pages/Invoices/InvoicesPage.tsx` (DataGrid over the last 3 months and every older draft, Advanced search over every invoice; Create new only with `INVOICES.CREATE_DIRECT`; the list is live, `live.ts`) |
 | `/invoices/create` | `pages/Invoices/CreateInvoicePage.tsx` (`?quotationId=` from a confirmed quotation's Create invoice button, needs `INVOICES.CREATE`; without it, `INVOICES.CREATE_DIRECT`. Also exports `InvoiceForm`: the quotation's header read-only, payment method/details, due date, notes, and the lines/service charge editable, with stock in hand and the quotation's price per line. Saves a draft) |
 | `/invoices/:id` | `pages/Invoices/InvoicePage.tsx` (detail; invoice vs quotation price/cost/qty per line, each line's serials and warranty end; finalize (disabled until every serial-numbered unit is scanned), cancel, edit draft, "Scan serial numbers"; the tax invoice PDF from `InvoiceDocument.tsx` (react-pdf, the old system's layout, Times New Roman from `public/fonts/`, serials and warranty end under each line), lazy-loaded) |
 | `/invoices/:id/serials` | `pages/Invoices/InvoiceSerialsPage.tsx` (mobile-first, for the warehouse's TC21: scan a serial, accessory serial or pallet for every unit of the draft's serial-numbered lines; each scan saved at once; take a wrong one off; `INVOICES.ADD_SERIALS`) |

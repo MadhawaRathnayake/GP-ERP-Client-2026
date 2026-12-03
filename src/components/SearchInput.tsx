@@ -23,6 +23,8 @@ export function SearchInput({ placeholder = "Search…", param = "q" }: { placeh
               const next = new URLSearchParams(params)
               if (q) next.set(param, q)
               else next.delete(param)
+              // New text searches the loaded list again; Advanced search runs only when asked (useAdvancedSearch).
+              if (param === "q") next.delete("all")
               // The results change, so every grid on the page goes back to its first page (`page` or `<urlKey>.page`).
               for (const key of [...next.keys()]) {
                 if (key === "page" || key.endsWith(".page")) next.delete(key)
