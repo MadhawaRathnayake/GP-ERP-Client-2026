@@ -7,11 +7,12 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
-import { TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
+import { useAdvancedSearch } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
-import { useQuotations } from "./api"
+import { useQuotations, useQuotationCount, useQuotationSearch } from "./api"
 import { isCancelled, typeLabels, type QuotationStatus, type QuotationSummary } from "./types"
 
 const statusLabels: Record<QuotationStatus, string> = {
@@ -136,6 +137,9 @@ export function QuotationsPage() {
   const can = useCan()
   const format = useFormat()
   const quotations = useQuotations()
+  const count = useQuotationCount()
+  const advanced = useAdvancedSearch()
+  const found = useQuotationSearch(advanced.query, { limit: advanced.limit })
 
   // Status and sales manager are searchable columns, so the search box also filters by them.
   const columns = useMemo(
@@ -184,13 +188,16 @@ export function QuotationsPage() {
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Quotations</h1>
         <SearchInput placeholder="Search number, customer, type, sales manager, status…" />
+        <AdvancedSearchButton search={advanced} />
         {can("QUOTATIONS.CREATE") && (
           <TopBarButton tone="main" to="/quotations/create" icon={PlusIcon} label="Create new" />
         )}
+        <ListWindowInfo loaded={quotations.data?.length} total={count.data} label="quotations" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={quotations}
+        found={found}
         label="quotations"
         getRowId={(quotation) => String(quotation.id)}
         rowHref={(quotation) => `/quotations/${quotation.id}`}

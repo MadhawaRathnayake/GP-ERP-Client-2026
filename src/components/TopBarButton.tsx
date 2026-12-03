@@ -1,11 +1,20 @@
 import type { DocumentProps } from "@react-pdf/renderer"
 import { useState, type ComponentProps, type ReactElement } from "react"
-import { ArrowLeftIcon, CircleAlertIcon, DownloadIcon, EyeIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftIcon, CircleAlertIcon, DatabaseIcon, DownloadIcon, EyeIcon, PencilIcon, type LucideIcon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { searchLimits, type AdvancedSearch } from "@/lib/listParams"
 
 const variants = { main: "positive", soft: "soft", danger: "destructive" } as const
 
@@ -47,6 +56,45 @@ export function BackButton({ to, label }: { to: string; label: string }) {
         <span className="hidden sm:inline">{label}</span>
       </Link>
     </Button>
+  )
+}
+
+// A document list's "Advanced search" (useAdvancedSearch), once the search box has a word of 3 characters, with a ✎
+// that picks how many matches it brings. Stays while the results show, so the number can be raised.
+export function AdvancedSearchButton({ search }: { search: AdvancedSearch }) {
+  if (!search.canStart && !search.active) return null
+  return (
+    <div className="flex">
+      <TopBarButton
+        icon={DatabaseIcon}
+        label="Advanced search"
+        aria-pressed={search.active}
+        className="rounded-r-none"
+        onClick={search.start}
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="soft"
+            size="icon"
+            className="rounded-l-none border-l border-background"
+            aria-label={`Advanced search brings up to ${search.limit.toLocaleString()} matches: change`}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>Bring up to</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={String(search.limit)} onValueChange={(value) => search.setLimit(Number(value))}>
+            {searchLimits.map((limit) => (
+              <DropdownMenuRadioItem key={limit} value={String(limit)}>
+                {limit.toLocaleString()} matches
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 

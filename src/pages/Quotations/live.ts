@@ -1,4 +1,5 @@
 import { liveList } from "@/app/liveList"
+import { madeSinceWindow } from "@/lib/listParams"
 import { fetchQuotationsByIds, fetchRecentQuotations } from "./api"
 import type { QuotationSummary } from "./types"
 
@@ -8,4 +9,10 @@ export const liveQuotations = liveList<QuotationSummary>({
   event: "quotation",
   fetchByIds: fetchQuotationsByIds,
   fetchRecent: fetchRecentQuotations,
+  // Advanced search's results and how many there are.
+  alsoRefresh: [
+    ["quotations", "search"],
+    ["quotations", "count"],
+  ],
+  inList: madeSinceWindow,
 })

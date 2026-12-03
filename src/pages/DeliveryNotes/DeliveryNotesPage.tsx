@@ -6,10 +6,12 @@ import { Link } from "react-router-dom"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
+import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
+import { useAdvancedSearch } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
-import { useDeliveryNotes } from "./api"
+import { useDeliveryNotes, useDeliveryNoteCount, useDeliveryNoteSearch } from "./api"
 import { deliveryNoteStatusLabels, issuerName, verifierName, type DeliveryNoteStatus, type DeliveryNoteSummary } from "./types"
 
 const statusColours: Record<DeliveryNoteStatus, string> = {
@@ -104,6 +106,9 @@ const columnHelper = createColumnHelper<GridFeatures, DeliveryNoteSummary>()
 export function DeliveryNotesPage() {
   const format = useFormat()
   const notes = useDeliveryNotes()
+  const count = useDeliveryNoteCount()
+  const advanced = useAdvancedSearch()
+  const found = useDeliveryNoteSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "draft" in the search box shows only the drafts.
   const columns = useMemo(
@@ -141,10 +146,13 @@ export function DeliveryNotesPage() {
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Delivery notes</h1>
         <SearchInput placeholder="Search delivery note or invoice no., customer, status…" />
+        <AdvancedSearchButton search={advanced} />
+        <ListWindowInfo loaded={notes.data?.length} total={count.data} label="delivery notes" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={notes}
+        found={found}
         label="delivery notes"
         getRowId={(note) => String(note.id)}
         rowHref={(note) => `/delivery-notes/${note.id}`}

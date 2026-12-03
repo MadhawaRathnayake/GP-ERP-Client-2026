@@ -7,11 +7,12 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
-import { TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
+import { useAdvancedSearch } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
-import { useInternalRequisitions } from "./api"
+import { useInternalRequisitions, useInternalRequisitionCount, useInternalRequisitionSearch } from "./api"
 import { statusLabels, type InternalRequisitionStatus, type InternalRequisitionSummary } from "./types"
 
 const statusColours: Record<InternalRequisitionStatus, string> = {
@@ -105,6 +106,9 @@ export function InternalRequisitionsPage() {
   const can = useCan()
   const format = useFormat()
   const requisitions = useInternalRequisitions()
+  const count = useInternalRequisitionCount()
+  const advanced = useAdvancedSearch()
+  const found = useInternalRequisitionSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "pending" in the search box shows only those.
   const columns = useMemo(
@@ -142,13 +146,16 @@ export function InternalRequisitionsPage() {
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Internal requisitions</h1>
         <SearchInput placeholder="Search IR no., supplier, prepared by, status…" />
+        <AdvancedSearchButton search={advanced} />
         {can("INTERNAL_REQUISITIONS.CREATE") && (
           <TopBarButton tone="main" to="/internal-requisitions/create" icon={PlusIcon} label="Create new" />
         )}
+        <ListWindowInfo loaded={requisitions.data?.length} total={count.data} label="internal requisitions" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={requisitions}
+        found={found}
         label="internal requisitions"
         getRowId={(ir) => String(ir.id)}
         rowHref={(ir) => `/internal-requisitions/${ir.id}`}

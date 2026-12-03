@@ -11,8 +11,13 @@ export const pageSizes = [DEFAULT_LIMIT, 50, 100]
 // Typing sends one request when the user pauses, not one per key.
 export const SEARCH_DELAY_MS = 300
 
-// The server searches only from 3 characters: shorter text matches nearly everything and can't use its indexes.
+// The server searches only from 3 characters: shorter text matches nearly everything and can't use its indexes. In
+// Advanced search every word must match and shorter words are left out, so it needs at least one such word.
 export const MIN_SERVER_SEARCH = 3
+const hasSearchWord = (text: string) => text.split(/\s+/).some((word) => word.length >= MIN_SERVER_SEARCH)
+
+// How many matches Advanced search brings (?max=, picked from its ✎ menu). The server allows up to 1,000.
+export const searchLimits = [250, 500, 1000]
 
 // The start of a document list's window, "YYYY-MM-DD": 3 months ago. The list holds the documents made since then,
 // plus older ones still open (the server's `since`). Worked out once per session, like the list itself.
@@ -73,19 +78,36 @@ export function useListParams(defaultLimit = DEFAULT_LIMIT): ListParams {
   }
 }
 
+export interface AdvancedSearch {
+  active: boolean
+  // The text to send, "" while off (the search query stays disabled).
+  query: string
+  // The button shows once there is a word to search for.
+  canStart: boolean
+  // How many matches to bring, one of searchLimits.
+  limit: number
+  start(): void
+  stop(): void
+  setLimit(limit: number): void
+}
+
 // Advanced search on a document list: the search box's text (`?q=`) sent to the server over every record, of any age,
 // while `?all=1`. Typing a new search turns it off (<SearchInput />), so the instant search runs on the list again.
-export function useAdvancedSearch() {
+export function useAdvancedSearch(): AdvancedSearch {
   const [searchParams, setSearchParams] = useSearchParams()
   const text = (searchParams.get("q") ?? "").trim()
-  const active = searchParams.get("all") === "1" && text.length >= MIN_SERVER_SEARCH
+  const active = searchParams.get("all") === "1" && hasSearchWord(text)
+  const maxParam = Number(searchParams.get("max"))
+  const limit = searchLimits.includes(maxParam) ? maxParam : searchLimits[0]
 
-  const turn = (on: boolean) =>
+  const update = (changes: Record<string, string | undefined>) =>
     setSearchParams(
       (params) => {
         const next = new URLSearchParams(params)
-        if (on) next.set("all", "1")
-        else next.delete("all")
+        for (const [name, value] of Object.entries(changes)) {
+          if (value) next.set(name, value)
+          else next.delete(name)
+        }
         next.delete("page")
         return next
       },
@@ -94,12 +116,12 @@ export function useAdvancedSearch() {
 
   return {
     active,
-    // The text to send, "" while off (the search query stays disabled).
     query: active ? text : "",
-    // The button shows once there is enough to search for.
-    canStart: !active && text.length >= MIN_SERVER_SEARCH,
-    start: () => turn(true),
-    stop: () => turn(false),
+    canStart: !active && hasSearchWord(text),
+    limit,
+    start: () => update({ all: "1" }),
+    stop: () => update({ all: undefined }),
+    setLimit: (next) => update({ max: next !== searchLimits[0] ? String(next) : undefined }),
   }
 }
 

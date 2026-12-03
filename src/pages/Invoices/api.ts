@@ -84,9 +84,9 @@ export async function fetchRecentInvoices(): Promise<InvoiceSummary[]> {
 }
 
 // The server's search over every invoice, of any age (Advanced search, the old-invoice picker): the newest `limit`
-// matches (at most 100) and how many there are. `q` needs at least 3 characters.
+// matches (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
 export async function searchInvoices(params: { q: string; status?: InvoiceStatus; limit?: number }) {
-  const { data } = await http.get<{ data: InvoiceSummary[]; total: number }>("/invoices", { params: { limit: 100, ...params } })
+  const { data } = await http.get<{ data: InvoiceSummary[]; total: number }>("/invoices", { params: { limit: 250, ...params } })
   return data
 }
 

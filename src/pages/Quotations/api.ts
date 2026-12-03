@@ -3,12 +3,14 @@ import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
+import { listSince, madeSinceWindow } from "@/lib/listParams"
 
 import { type NewQuotation, type Quotation, type QuotationSummary, type QuotationUpdate, type SalesManager } from "./types"
 
-// Every quotation that isn't deleted, without lines, so the grid can search, sort and page them in the browser.
+// The list's window, without lines: the quotations made in the last 3 months and every older one still active or confirmed and not yet invoiced, so
+// the grid can search, sort and page them in the browser. Older ones are found with searchQuotations.
 export function fetchQuotations(): Promise<QuotationSummary[]> {
-  return fetchAll<QuotationSummary>("/quotations")
+  return fetchAll<QuotationSummary>("/quotations", { since: listSince })
 }
 
 export async function fetchQuotation(id: string): Promise<Quotation> {
@@ -42,6 +44,19 @@ export async function fetchRecentQuotations(): Promise<QuotationSummary[]> {
   return data.data
 }
 
+// The server's search over every one of the quotations, of any age (Advanced search): the newest `limit` matches
+// (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
+export async function searchQuotations(params: { q: string; limit?: number }) {
+  const { data } = await http.get<{ data: QuotationSummary[]; total: number }>("/quotations", { params: { limit: 250, ...params } })
+  return data
+}
+
+// How many there are in all (not deleted), for "1,318 of 28,585 …".
+export async function fetchQuotationCount(): Promise<number> {
+  const { data } = await http.get<{ total: number }>("/quotations", { params: { limit: 1 } })
+  return data.total
+}
+
 // The rows of the quotations a live event named (at most 100), deleted ones included. Not cached by the server, so
 // never older than the event.
 export async function fetchQuotationsByIds(ids: number[]): Promise<QuotationSummary[]> {
@@ -49,15 +64,30 @@ export async function fetchQuotationsByIds(ids: number[]): Promise<QuotationSumm
   return data
 }
 
-// Every quotation that isn't deleted, loaded once per session and then kept up to date by the live stream (./live.ts),
-// so it never goes stale. The newest are read again at the end, so a change made while the pages loaded isn't lost.
+// The list's window (see fetchQuotations), loaded once per session and then kept up to date by the live stream
+// (./live.ts), so it never goes stale. The newest are read again at the end, so a change made while the pages loaded
+// isn't lost.
 export function useQuotations() {
   return useQuery({
     queryKey: ["quotations", "list"],
-    queryFn: async () => mergeRows(await fetchQuotations(), await fetchRecentQuotations()),
+    queryFn: async () => mergeRows(await fetchQuotations(), await fetchRecentQuotations(), madeSinceWindow),
     staleTime: Infinity,
     gcTime: Infinity,
   })
+}
+
+// Advanced search. Kept fresh by the live stream (./live.ts); "" doesn't search.
+export function useQuotationSearch(q: string, filters: { limit?: number } = {}) {
+  return useQuery({
+    queryKey: ["quotations", "search", q, filters],
+    queryFn: () => searchQuotations({ q, ...filters }),
+    enabled: q.length > 0,
+  })
+}
+
+// Kept fresh by the live stream (./live.ts).
+export function useQuotationCount() {
+  return useQuery({ queryKey: ["quotations", "count"], queryFn: fetchQuotationCount })
 }
 
 export function useQuotation(id: string) {
@@ -69,7 +99,7 @@ export function useCreateQuotation() {
   return useMutation({
     mutationFn: createQuotation,
     onSuccess: (quotation) => {
-      queryClient.setQueryData<QuotationSummary[]>(["quotations", "list"], (list) => list && mergeRows(list, [quotation]))
+      queryClient.setQueryData<QuotationSummary[]>(["quotations", "list"], (list) => list && mergeRows(list, [quotation], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
       toast.success(`Created quotation ${quotation.quotationNumber}`)
     },
@@ -85,7 +115,7 @@ export function useUpdateQuotation() {
   return useMutation({
     mutationFn: updateQuotation,
     onSuccess: (quotation) => {
-      queryClient.setQueryData<QuotationSummary[]>(["quotations", "list"], (list) => list && mergeRows(list, [quotation]))
+      queryClient.setQueryData<QuotationSummary[]>(["quotations", "list"], (list) => list && mergeRows(list, [quotation], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
       toast.success(`Saved quotation ${quotation.quotationNumber}`)
     },

@@ -158,7 +158,8 @@ export function DataGrid<T extends RowData>({
           ) : (
             <>
               All records: <span className="font-medium">{total.toLocaleString()}</span> found for "{typed}"
-              {total > data.length && ` · showing the newest ${data.length}, type more to narrow it`}
+              {total > data.length &&
+                ` · showing the newest ${data.length.toLocaleString()}: add another word to narrow it, or bring more with ✎ on Advanced search`}
             </>
           )}
         </span>

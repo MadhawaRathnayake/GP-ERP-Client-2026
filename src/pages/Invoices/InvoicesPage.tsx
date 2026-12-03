@@ -1,5 +1,5 @@
 import { createColumnHelper } from "@tanstack/react-table"
-import { CheckIcon, DatabaseIcon, PlusIcon, XIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, XIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
@@ -7,7 +7,7 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
-import { ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
@@ -113,7 +113,7 @@ export function InvoicesPage() {
   const invoices = useInvoices()
   const count = useInvoiceCount()
   const advanced = useAdvancedSearch()
-  const found = useInvoiceSearch(advanced.query)
+  const found = useInvoiceSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "draft" or "cancelled" in the search box filters by it.
   const columns = useMemo(
@@ -165,7 +165,7 @@ export function InvoicesPage() {
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Invoices</h1>
         <SearchInput placeholder="Search invoice or quotation no., customer, type, status…" />
-        {advanced.canStart && <TopBarButton icon={DatabaseIcon} label="Advanced search" onClick={advanced.start} />}
+        <AdvancedSearchButton search={advanced} />
         {/* Invoices are made from confirmed quotations; this is only for roles given INVOICES.CREATE_DIRECT. */}
         {can("INVOICES.CREATE_DIRECT") && (
           <TopBarButton tone="main" to="/invoices/create" icon={PlusIcon} label="Create new" />

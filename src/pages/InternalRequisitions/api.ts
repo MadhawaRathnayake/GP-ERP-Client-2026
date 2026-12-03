@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
+import { listSince, madeSinceWindow } from "@/lib/listParams"
 
 import type {
   InternalRequisition,
@@ -11,9 +12,10 @@ import type {
   NewInternalRequisition,
 } from "./types"
 
-// Every IR, without lines, so the grid can search, sort and page them in the browser.
+// The list's window, without lines: the internal requisitions made in the last 3 months and every older one pending, or approved with goods still to arrive, so
+// the grid can search, sort and page them in the browser. Older ones are found with searchInternalRequisitions.
 export function fetchInternalRequisitions(): Promise<InternalRequisitionSummary[]> {
-  return fetchAll<InternalRequisitionSummary>("/internal-requisitions")
+  return fetchAll<InternalRequisitionSummary>("/internal-requisitions", { since: listSince })
 }
 
 export async function fetchInternalRequisition(id: string): Promise<InternalRequisition> {
@@ -52,21 +54,49 @@ export async function fetchRecentInternalRequisitions(): Promise<InternalRequisi
   return data.data
 }
 
+// The server's search over every one of the internal requisitions, of any age (Advanced search): the newest `limit` matches
+// (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
+export async function searchInternalRequisitions(params: { q: string; limit?: number }) {
+  const { data } = await http.get<{ data: InternalRequisitionSummary[]; total: number }>("/internal-requisitions", { params: { limit: 250, ...params } })
+  return data
+}
+
+// How many there are in all (not deleted), for "1,318 of 28,585 …".
+export async function fetchInternalRequisitionCount(): Promise<number> {
+  const { data } = await http.get<{ total: number }>("/internal-requisitions", { params: { limit: 1 } })
+  return data.total
+}
+
 // The rows of the internal requisitions a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchInternalRequisitionsByIds(ids: number[]): Promise<InternalRequisitionSummary[]> {
   const { data } = await http.get<InternalRequisitionSummary[]>("/internal-requisitions/by-ids", { params: { ids: ids.join(",") } })
   return data
 }
 
-// Every IR, loaded once per session and then kept up to date by the live stream (./live.ts), so it never goes stale.
-// The newest are read again at the end, so a change made while the pages loaded isn't lost.
+// The list's window (see fetchInternalRequisitions), loaded once per session and then kept up to date by the live stream
+// (./live.ts), so it never goes stale. The newest are read again at the end, so a change made while the pages loaded
+// isn't lost.
 export function useInternalRequisitions() {
   return useQuery({
     queryKey: ["internal-requisitions", "list"],
-    queryFn: async () => mergeRows(await fetchInternalRequisitions(), await fetchRecentInternalRequisitions()),
+    queryFn: async () => mergeRows(await fetchInternalRequisitions(), await fetchRecentInternalRequisitions(), madeSinceWindow),
     staleTime: Infinity,
     gcTime: Infinity,
   })
+}
+
+// Advanced search. Kept fresh by the live stream (./live.ts); "" doesn't search.
+export function useInternalRequisitionSearch(q: string, filters: { limit?: number } = {}) {
+  return useQuery({
+    queryKey: ["internal-requisitions", "search", q, filters],
+    queryFn: () => searchInternalRequisitions({ q, ...filters }),
+    enabled: q.length > 0,
+  })
+}
+
+// Kept fresh by the live stream (./live.ts).
+export function useInternalRequisitionCount() {
+  return useQuery({ queryKey: ["internal-requisitions", "count"], queryFn: fetchInternalRequisitionCount })
 }
 
 // enabled = false skips loading (the purchase order form loads its IR only for users who may view IRs).
@@ -79,7 +109,7 @@ export function useCreateInternalRequisition() {
   return useMutation({
     mutationFn: createInternalRequisition,
     onSuccess: (requisition) => {
-      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition]))
+      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
       // Cancelling an IR cancels its purchase order and its open GRN.
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -98,7 +128,7 @@ export function useUpdateInternalRequisition() {
   return useMutation({
     mutationFn: updateInternalRequisition,
     onSuccess: (requisition) => {
-      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition]))
+      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
       // Cancelling an IR cancels its purchase order and its open GRN.
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -117,7 +147,7 @@ export function useApproveInternalRequisition() {
   return useMutation({
     mutationFn: approveInternalRequisition,
     onSuccess: (requisition) => {
-      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition]))
+      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
       // Cancelling an IR cancels its purchase order and its open GRN.
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -136,7 +166,7 @@ export function useRejectInternalRequisition() {
   return useMutation({
     mutationFn: rejectInternalRequisition,
     onSuccess: (requisition) => {
-      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition]))
+      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
       // Cancelling an IR cancels its purchase order and its open GRN.
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -155,7 +185,7 @@ export function useCancelInternalRequisition() {
   return useMutation({
     mutationFn: cancelInternalRequisition,
     onSuccess: (requisition) => {
-      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition]))
+      queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
       // Cancelling an IR cancels its purchase order and its open GRN.
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })

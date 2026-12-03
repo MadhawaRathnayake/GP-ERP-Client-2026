@@ -1,4 +1,5 @@
 import { liveList } from "@/app/liveList"
+import { madeSinceWindow } from "@/lib/listParams"
 import { fetchInternalRequisitionsByIds, fetchRecentInternalRequisitions } from "./api"
 import type { InternalRequisitionSummary } from "./types"
 
@@ -8,4 +9,10 @@ export const liveInternalRequisitions = liveList<InternalRequisitionSummary>({
   event: "internalRequisition",
   fetchByIds: fetchInternalRequisitionsByIds,
   fetchRecent: fetchRecentInternalRequisitions,
+  // Advanced search's results and how many there are.
+  alsoRefresh: [
+    ["internal-requisitions", "search"],
+    ["internal-requisitions", "count"],
+  ],
+  inList: madeSinceWindow,
 })

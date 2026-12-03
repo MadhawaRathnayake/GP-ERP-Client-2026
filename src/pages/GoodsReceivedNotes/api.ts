@@ -3,13 +3,15 @@ import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
+import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { UnitInput } from "@/pages/SerialItems/types"
 
 import type { DeliveryFields, GoodsReceivedNote, GoodsReceivedNoteSummary, NewGoodsReceivedNote, OrderReceipt } from "./types"
 
-// Every GRN, without lines, so the grid can search, sort and page them in the browser.
+// The list's window, without lines: the goods received notes made in the last 3 months and every older one with goods or serial numbers still to come, so
+// the grid can search, sort and page them in the browser. Older ones are found with searchGoodsReceivedNotes.
 export function fetchGoodsReceivedNotes(): Promise<GoodsReceivedNoteSummary[]> {
-  return fetchAll<GoodsReceivedNoteSummary>("/goods-received-notes")
+  return fetchAll<GoodsReceivedNoteSummary>("/goods-received-notes", { since: listSince })
 }
 
 export async function fetchGoodsReceivedNote(id: string): Promise<GoodsReceivedNote> {
@@ -45,21 +47,49 @@ export async function fetchRecentGoodsReceivedNotes(): Promise<GoodsReceivedNote
   return data.data
 }
 
+// The server's search over every one of the goods received notes, of any age (Advanced search): the newest `limit` matches
+// (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
+export async function searchGoodsReceivedNotes(params: { q: string; limit?: number }) {
+  const { data } = await http.get<{ data: GoodsReceivedNoteSummary[]; total: number }>("/goods-received-notes", { params: { limit: 250, ...params } })
+  return data
+}
+
+// How many there are in all (not deleted), for "1,318 of 28,585 …".
+export async function fetchGoodsReceivedNoteCount(): Promise<number> {
+  const { data } = await http.get<{ total: number }>("/goods-received-notes", { params: { limit: 1 } })
+  return data.total
+}
+
 // The rows of the GRNs a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchGoodsReceivedNotesByIds(ids: number[]): Promise<GoodsReceivedNoteSummary[]> {
   const { data } = await http.get<GoodsReceivedNoteSummary[]>("/goods-received-notes/by-ids", { params: { ids: ids.join(",") } })
   return data
 }
 
-// Every GRN, loaded once per session and then kept up to date by the live stream (./live.ts), so it never goes stale.
-// The newest are read again at the end, so a change made while the pages loaded isn't lost.
+// The list's window (see fetchGoodsReceivedNotes), loaded once per session and then kept up to date by the live stream
+// (./live.ts), so it never goes stale. The newest are read again at the end, so a change made while the pages loaded
+// isn't lost.
 export function useGoodsReceivedNotes() {
   return useQuery({
     queryKey: ["goods-received-notes", "list"],
-    queryFn: async () => mergeRows(await fetchGoodsReceivedNotes(), await fetchRecentGoodsReceivedNotes()),
+    queryFn: async () => mergeRows(await fetchGoodsReceivedNotes(), await fetchRecentGoodsReceivedNotes(), madeSinceWindow),
     staleTime: Infinity,
     gcTime: Infinity,
   })
+}
+
+// Advanced search. Kept fresh by the live stream (./live.ts); "" doesn't search.
+export function useGoodsReceivedNoteSearch(q: string, filters: { limit?: number } = {}) {
+  return useQuery({
+    queryKey: ["goods-received-notes", "search", q, filters],
+    queryFn: () => searchGoodsReceivedNotes({ q, ...filters }),
+    enabled: q.length > 0,
+  })
+}
+
+// Kept fresh by the live stream (./live.ts).
+export function useGoodsReceivedNoteCount() {
+  return useQuery({ queryKey: ["goods-received-notes", "count"], queryFn: fetchGoodsReceivedNoteCount })
 }
 
 export function useGoodsReceivedNote(id: string) {
@@ -72,7 +102,7 @@ export function useCreateGoodsReceivedNote() {
     mutationFn: createGoodsReceivedNote,
     onSuccess: (note) => {
       // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
-      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note]))
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -91,7 +121,7 @@ export function useAddDelivery() {
     mutationFn: addDelivery,
     onSuccess: (note) => {
       // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
-      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note]))
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
@@ -110,7 +140,7 @@ export function useAddSerials() {
     mutationFn: addSerials,
     onSuccess: (note) => {
       // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
-      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note]))
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
