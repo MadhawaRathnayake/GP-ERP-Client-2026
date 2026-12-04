@@ -1,6 +1,7 @@
 // Mirrors QuotationStatus in GP-ERP-Server/prisma/schema.prisma. Every saved quotation is active; users move it to
 // cancelled, creditConfirmed or paymentConfirmed and back. Cancelling a confirmed one makes the server store
-// cancelledAfterCredit / cancelledAfterPayment. invoiceCreated is set by invoicing and locks it.
+// cancelledAfterCredit / cancelledAfterPayment. invoiceCreated is set by invoicing and locks it. autoCancelled is set by
+// the server on an active quotation nobody has dated or changed in 3 months; it reopens like cancelled.
 // The rest are reserved by the server and not used yet.
 export type QuotationStatus =
   | "draft"
@@ -17,6 +18,7 @@ export type QuotationStatus =
   | "creditConfirmed"
   | "paymentConfirmed"
   | "invoiceCreated"
+  | "autoCancelled"
 
 // Mirrors QuotationType in GP-ERP-Server/prisma/schema.prisma. Service and warranty quotations carry references to
 // what they're about (TYPE_FIELDS); the server rejects a field that isn't its type's.
@@ -70,7 +72,10 @@ export const paymentTermsLabels: Record<PaymentTerms, string> = {
 export type SettableStatus = Extract<QuotationStatus, "active" | "cancelled" | "creditConfirmed" | "paymentConfirmed">
 
 export const isCancelled = (status: QuotationStatus) =>
-  status === "cancelled" || status === "cancelledAfterCredit" || status === "cancelledAfterPayment"
+  status === "cancelled" ||
+  status === "cancelledAfterCredit" ||
+  status === "cancelledAfterPayment" ||
+  status === "autoCancelled"
 
 
 // percentage = % of the line subtotal; fixed = an amount off the whole line, not per unit.

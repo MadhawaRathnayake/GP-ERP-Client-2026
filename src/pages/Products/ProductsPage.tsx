@@ -11,9 +11,9 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { useCategories } from "@/pages/Categories/api"
 
 import { useProducts } from "./api"
-import type { Product } from "./types"
+import type { ProductRow } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, Product>()
+const columnHelper = createColumnHelper<GridFeatures, ProductRow>()
 
 const trackingLabels = { quantity: "Quantity", serial: "Serial" }
 

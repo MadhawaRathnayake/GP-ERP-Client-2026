@@ -41,6 +41,29 @@ export interface Customer {
   isDeleted: boolean
 }
 
+// A customer in the list every page keeps (GET /customers/sync, the server's customerRow): what lists, pickers and
+// forms show (the forms show the chosen customer's address).
+// The full record is `useCustomer(id)`.
+export const customerRowFields = [
+  "id",
+  "code",
+  "type",
+  "name",
+  "email",
+  "phones",
+  "houseNumber",
+  "street",
+  "city",
+  "district",
+  "isCommissioned",
+  "isActive",
+  "isDormant",
+  "totalInvoices",
+  "isDeleted",
+] as const satisfies readonly (keyof Customer)[]
+
+export type CustomerRow = Pick<Customer, (typeof customerRowFields)[number]>
+
 // On create, phones and contactPhones default to [], isCommissioned to false, and the other optional fields to null.
 export type NewCustomer = Pick<Customer, "code" | "type" | "name" | "country"> &
   Partial<

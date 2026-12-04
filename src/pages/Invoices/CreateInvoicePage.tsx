@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useCustomers } from "@/pages/Customers/api"
 import { useProducts } from "@/pages/Products/api"
-import type { Product } from "@/pages/Products/types"
+import type { ProductRow } from "@/pages/Products/types"
 import { useQuotation } from "@/pages/Quotations/api"
 import { CustomerDetail, ReferenceSelect, TableLineProduct, type LineProduct } from "@/pages/Quotations/CreateQuotationPage"
 import { lineAmounts, lineSchema, optionalAmount, referenceOptions } from "@/pages/Quotations/lines"
@@ -306,7 +306,7 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
   ]
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
-  const addProduct = (product: Product) => {
+  const addProduct = (product: ProductRow) => {
     if (lineValues.some((line) => line.productId === product.id)) return
     lines.append({
       productId: product.id,

@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button"
 import { useCategories } from "@/pages/Categories/api"
 
 import { useProducts } from "./api"
-import { warrantyLabel, type Product } from "./types"
+import { warrantyLabel, type ProductRow } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, Product>()
+const columnHelper = createColumnHelper<GridFeatures, ProductRow>()
 
 // The product image, or a placeholder when it has none.
 export function ProductThumbnail({ src, alt }: { src: string | null; alt: string }) {
@@ -30,7 +30,7 @@ interface ProductPickerDialogProps {
   onOpenChange: (open: boolean) => void
   // Products already chosen; they show as added (or selected) instead of offering the action again.
   addedIds: string[]
-  onAdd: (product: Product) => void
+  onAdd: (product: ProductRow) => void
   // "Add products" (several, the dialog stays open) by default; a single choice passes its own wording.
   title?: string
   actionLabel?: string

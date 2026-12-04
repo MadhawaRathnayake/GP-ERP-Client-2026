@@ -10,9 +10,9 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { CountryName } from "@/pages/Countries/CountrySelect"
 
 import { useSuppliers } from "./api"
-import type { Supplier } from "./types"
+import type { SupplierRow } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, Supplier>()
+const columnHelper = createColumnHelper<GridFeatures, SupplierRow>()
 
 const columns = columnHelper.columns([
   columnHelper.accessor("code", {

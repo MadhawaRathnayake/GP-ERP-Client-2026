@@ -36,7 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCustomers } from "@/pages/Customers/api"
 import { cn } from "@/lib/utils"
 import { useProducts } from "@/pages/Products/api"
-import { warrantyLabel, type Product } from "@/pages/Products/types"
+import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
 
 import { useCreateQuotation, useSalesManagers } from "./api"
 import { lineAmounts, lineSchema, optionalAmount, referenceOptions, type ReferenceOption } from "./lines"
@@ -243,7 +243,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   // A product appears once; change its quantity instead of adding it again.
-  const addProduct = (product: Product) => {
+  const addProduct = (product: ProductRow) => {
     if (lineValues.some((line) => line.productId === product.id)) return
     lines.append({
       productId: product.id,

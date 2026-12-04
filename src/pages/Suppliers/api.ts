@@ -1,22 +1,37 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { mergeRows } from "@/app/liveList"
-import { fetchAll, http } from "@/lib/http"
-import type { NewSupplier, Supplier, SupplierUpdate } from "./types"
+import { http, type SyncResult } from "@/lib/http"
+import { pick } from "@/lib/utils"
+import { supplierRowFields, type NewSupplier, type Supplier, type SupplierRow, type SupplierUpdate } from "./types"
 
-export const fetchSuppliers = () => fetchAll<Supplier>("/suppliers")
+// Every active supplier as a list row, in one request.
+export async function fetchSuppliers(): Promise<SupplierRow[]> {
+  const { data } = await http.get<SyncResult<SupplierRow>>("/suppliers/sync")
+  return data.rows
+}
 
 // The rows of the suppliers a live event named (at most 100), deleted ones included. Not cached by the server, so
 // never older than the event.
-export async function fetchSuppliersByIds(ids: string[]): Promise<Supplier[]> {
-  const { data } = await http.get<Supplier[]>("/suppliers/by-ids", { params: { ids: ids.join(",") } })
+export async function fetchSuppliersByIds(ids: string[]): Promise<SupplierRow[]> {
+  const { data } = await http.get<SupplierRow[]>("/suppliers/by-ids", { params: { ids: ids.join(",") } })
   return data
 }
 
-// Every supplier that isn't deleted, loaded once per session and then kept up to date by the live stream (./live.ts),
-// so it never goes stale.
+// A saved supplier as the list holds it.
+const listRow = (supplier: Supplier): SupplierRow => pick(supplier, supplierRowFields)
+
+// Every supplier that isn't deleted, loaded once per session, starting at sign-in (app/masterData.ts), and then kept
+// up to date by the live stream (./live.ts), so it never goes stale.
+export const suppliersQuery = queryOptions({
+  queryKey: ["suppliers", "list"],
+  queryFn: fetchSuppliers,
+  staleTime: Infinity,
+  gcTime: Infinity,
+})
+
 export function useSuppliers() {
-  return useQuery({ queryKey: ["suppliers", "list"], queryFn: fetchSuppliers, staleTime: Infinity, gcTime: Infinity })
+  return useQuery(suppliersQuery)
 }
 
 export function useSupplier(id: string) {
@@ -31,7 +46,7 @@ export function useCreateSupplier() {
   return useMutation({
     mutationFn: async (body: NewSupplier) => (await http.post<Supplier>("/suppliers", body)).data,
     onSuccess: (supplier) => {
-      queryClient.setQueryData<Supplier[]>(["suppliers", "list"], (list) => list && mergeRows(list, [supplier]))
+      queryClient.setQueryData<SupplierRow[]>(["suppliers", "list"], (list) => list && mergeRows(list, [listRow(supplier)]))
       void queryClient.invalidateQueries({ queryKey: ["suppliers", "detail"] })
       toast.success(`Created supplier "${supplier.name}"`)
     },
@@ -44,7 +59,7 @@ export function useUpdateSupplier() {
   return useMutation({
     mutationFn: async ({ id, ...changes }: SupplierUpdate) => (await http.patch<Supplier>(`/suppliers/${id}`, changes)).data,
     onSuccess: (supplier) => {
-      queryClient.setQueryData<Supplier[]>(["suppliers", "list"], (list) => list && mergeRows(list, [supplier]))
+      queryClient.setQueryData<SupplierRow[]>(["suppliers", "list"], (list) => list && mergeRows(list, [listRow(supplier)]))
       void queryClient.invalidateQueries({ queryKey: ["suppliers", "detail"] })
       toast.success(`Saved supplier "${supplier.name}"`)
     },
@@ -60,7 +75,7 @@ export function useDeleteSupplier() {
       await http.delete(`/suppliers/${id}`)
     },
     onSuccess: (_, id) => {
-      queryClient.setQueryData<Supplier[]>(["suppliers", "list"], (list) => list?.filter((supplier) => supplier.id !== id))
+      queryClient.setQueryData<SupplierRow[]>(["suppliers", "list"], (list) => list?.filter((supplier) => supplier.id !== id))
       void queryClient.invalidateQueries({ queryKey: ["suppliers", "detail"] })
       toast.success("Deleted the supplier")
     },

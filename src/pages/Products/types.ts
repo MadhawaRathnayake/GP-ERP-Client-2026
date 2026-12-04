@@ -39,6 +39,28 @@ export interface Product {
   isDeleted: boolean
 }
 
+// A product in the list every page keeps (GET /products/sync, the server's productRow): what lists, pickers and forms
+// show. Never cost: it's on the full record (`useProduct(id)`), for users who open the product.
+export const productRowFields = [
+  "id",
+  "sku",
+  "title",
+  "description",
+  "categoryId",
+  "manufacturer",
+  "countryOfOrigin",
+  "imageUrl",
+  "warrantyMonths",
+  "price",
+  "minimumStock",
+  "stockInHand",
+  "stockVersion",
+  "trackingType",
+  "isDeleted",
+] as const satisfies readonly (keyof Product)[]
+
+export type ProductRow = Pick<Product, (typeof productRowFields)[number]>
+
 // On create, price and cost default to 0, and the other optional fields to null. Stock starts at 0.
 export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrantyMonths" | "trackingType"> &
   Partial<

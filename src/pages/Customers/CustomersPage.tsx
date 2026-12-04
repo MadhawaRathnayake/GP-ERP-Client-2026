@@ -9,9 +9,9 @@ import { TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 
 import { useCustomers } from "./api"
-import type { Customer } from "./types"
+import type { CustomerRow } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, Customer>()
+const columnHelper = createColumnHelper<GridFeatures, CustomerRow>()
 
 // Every accessor column is searchable, so the search box also finds customers by city and district.
 const columns = columnHelper.columns([

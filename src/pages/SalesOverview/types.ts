@@ -11,6 +11,7 @@ export type SalesStage =
   | "paymentConfirmed"
   | "creditConfirmed"
   | "quotationCancelled"
+  | "quotationAutoCancelled"
   | "cancelledAfterPayment"
   | "cancelledAfterCredit"
   | "invoiceCancelled"
@@ -27,6 +28,7 @@ export const stageLabels: Record<SalesStage, string> = {
   paymentConfirmed: "Payment confirmed in quotation",
   creditConfirmed: "Credit confirmed in quotation",
   quotationCancelled: "Quotation cancelled",
+  quotationAutoCancelled: "Quotation automatically cancelled",
   cancelledAfterPayment: "Cancelled after payment confirmed",
   cancelledAfterCredit: "Cancelled after credit confirmed",
   invoiceCancelled: "Invoice cancelled, awaiting a new one",

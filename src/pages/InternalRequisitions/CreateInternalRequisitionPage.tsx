@@ -14,7 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useProducts } from "@/pages/Products/api"
-import type { Product } from "@/pages/Products/types"
+import type { ProductRow } from "@/pages/Products/types"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { SupplierPicker } from "@/pages/Suppliers/SupplierPicker"
 
@@ -109,7 +109,7 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   // A product appears once; change its quantity instead of adding it again.
-  const addProduct = (product: Product) => {
+  const addProduct = (product: ProductRow) => {
     if (lineValues.some((line) => line.productId === product.id)) return
     lines.append({ productId: product.id, sku: product.sku, title: product.title, quantity: "1" })
   }

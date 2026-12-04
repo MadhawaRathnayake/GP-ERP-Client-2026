@@ -5,7 +5,9 @@ import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { loginPath, useMe } from "@/app/auth"
 import { Sidebar } from "@/app/layout/Sidebar"
 import { useLiveEvents } from "@/app/liveEvents"
+import { allMasterLists, useMasterData } from "@/app/masterData"
 import { TopBar } from "@/app/layout/TopBar"
+import { PageLoader } from "@/components/PageLoader"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/http"
 import { cn } from "@/lib/utils"
@@ -27,6 +29,8 @@ export function AppLayout() {
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   useLiveEvents()
+  // Starts loading customers, suppliers and products in the background; nothing here waits for them.
+  useMasterData(allMasterLists)
 
   const toggleCollapsed = () => {
     setCollapsed((current) => {
@@ -69,14 +73,7 @@ export function AppLayout() {
         <TopBar />
         <main className="p-4 md:p-6">
           {/* Shown only while the first page opened downloads; later, the current page stays until the next is ready. */}
-          <Suspense
-            fallback={
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2Icon className="size-4 animate-spin" />
-                Loading…
-              </div>
-            }
-          >
+          <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
         </main>

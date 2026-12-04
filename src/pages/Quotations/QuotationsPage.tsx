@@ -30,6 +30,7 @@ const statusLabels: Record<QuotationStatus, string> = {
   creditConfirmed: "Credit confirmed",
   paymentConfirmed: "Payment confirmed",
   invoiceCreated: "Invoice created",
+  autoCancelled: "Automatically cancelled",
 }
 
 const progressSteps = ["Created", "Confirmed", "Invoiced"]
@@ -51,6 +52,7 @@ function progressOf(status: QuotationStatus) {
         ring: "ring-status-confirmed/25",
       }
     case "cancelled":
+    case "autoCancelled":
     case "declined":
     case "rejected":
     case "expired":

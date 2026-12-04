@@ -109,6 +109,7 @@ src/
 │  ├─ TopBarActions.tsx  ← put page buttons/search in the top bar
 │  ├─ TopBarButton.tsx   ← BackButton, TopBarButton, PdfButtons: every button in the top bar
 │  ├─ SearchInput.tsx    ← search box bound to ?q= in the URL
+│  ├─ PageLoader.tsx     ← the in-page loader with a quote (`lib/loadingQuotes.ts`), invisible for the first 400 ms
 │  ├─ DetailCard.tsx     ← detail page blocks: DetailCard, Field, Empty, StatTile, DetailSkeleton
 │  ├─ StatusPill.tsx     ← coloured status/type label
 │  ├─ PickerDialog.tsx   ← picking a record: PickerDialog (search + grid) and PickerField (the form field)
@@ -116,6 +117,7 @@ src/
 │  └─ ui/                ← shadcn components (generated; do not edit by hand)
 ├─ app/              ← Infrastructure (layout, providers). Rarely touched.
 │  ├─ auth.ts             ← signed-in user (`useMe`), `useCan(permission)`, login/logout, `PermissionKey`
+│  ├─ masterData.ts       ← customers, suppliers, products: loaded at sign-in, `useMasterData(lists)`
 │  ├─ settings.ts         ← company settings, `useFormat()` for money and dates
 │  ├─ theme.ts            ← light/dark/system and the colour theme (`useAppearance`), the list of themes
 │  └─ layout/navigation.ts ← sidebar links, each with the permission it needs
@@ -140,6 +142,8 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Money and dates | `const format = useFormat()` → `format.money(n)`, `format.date(iso)` | `app/settings.ts` |
 | Signed-in check | automatic: AppLayout sends signed-out users (any 401) to `/login?redirect=…` | `app/layout/AppLayout.tsx`, `app/providers.tsx` |
 | Page needs a permission | wrap the route element in `<RequirePermission permission="…">` (shows "no access") | `app/RequirePermission.tsx` |
+| A create or edit form that picks master data | inside its `RequirePermission`, wrap the page in `<RequireMasterData lists={["customers", "products"]}>` (the lists it picks from): the form opens once they're loaded from the server, `PageLoader` until then. Master data starts loading at sign-in (`useMasterData(allMasterLists)` in AppLayout), so the wait is usually none | `app/RequireMasterData.tsx`, `app/masterData.ts` |
+| Waiting for a page (in the page area) | `<PageLoader />`: invisible for 400 ms, then pulsing dots and a quote from `lib/loadingQuotes.ts`. Also the fallback while a page's code downloads | `components/PageLoader.tsx` |
 | 404 / no access / record not found | `NotFoundPage`, `NoAccessPage`, `<QueryError error={…} />` for a failed detail query | `components/StatusView.tsx` |
 | Buttons/search in the top bar | `<TopBarActions>` | `components/TopBarActions.tsx` |
 | Buttons in the top bar | `<BackButton to label />` first, then `<TopBarButton icon label tone? to? />` (tone `main` / `soft` / `danger`; icon only on phones; works as a dialog trigger). Only for top-bar buttons | `components/TopBarButton.tsx` |
@@ -154,7 +158,7 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Load / save data | TanStack Query hooks | `pages/<Feature>/api.ts` |
 | Live updates | automatic: one server-sent events stream for the whole app (`GET /events`, opened in AppLayout); each part kept live is a `LiveHandler` (its events, what to reload when the stream (re)opens or sends `resync`) added in `useLiveEvents` | `app/liveEvents.ts` |
 | Live stock | automatic: read stock from `useProducts()` / `useProduct(id)`; it updates within a second of any change. A new product query must pass its response through `withLatestStock(List)` and use a `["products", "list", …]` or `["products", "detail", id]` key | `app/liveStock.ts`, `pages/Products/stock.ts` |
-| Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session (invoices: only their window, see above); changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
+| Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session (documents: only their window, see above; master data in one request from `GET /<list>/sync`, as lean rows: `CustomerRow`, `SupplierRow`, `ProductRow`, never cost; a full record is `useCustomer(id)` etc.); changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
 | Toast message | `toast.success("…")` / `toast.error("…")` from `sonner` | — |
 | Profile menu (far right of top bar) | automatic; also holds the Mode (light/dark/system) and Theme pickers | `app/layout/ProfileMenu.tsx` |
 | Light/dark and colour themes | automatic for every page that uses theme tokens. A new theme: a file in `src/themes/`, its `@import` in `index.css`, an entry in `themes` | `app/theme.ts`, `index.css`, `themes/` |

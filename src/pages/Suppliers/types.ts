@@ -24,6 +24,12 @@ export interface Supplier {
   isDeleted: boolean
 }
 
+// A supplier in the list every page keeps (GET /suppliers/sync, the server's supplierRow): what lists and pickers show.
+// The full record is `useSupplier(id)`.
+export const supplierRowFields = ["id", "code", "name", "email", "phones", "city", "country", "isDeleted"] as const satisfies readonly (keyof Supplier)[]
+
+export type SupplierRow = Pick<Supplier, (typeof supplierRowFields)[number]>
+
 // On create, phones defaults to [] and the other optional fields to null.
 export type NewSupplier = Pick<Supplier, "code" | "name" | "country"> &
   Partial<

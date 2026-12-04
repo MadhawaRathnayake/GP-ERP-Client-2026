@@ -2,6 +2,7 @@ import { lazy } from "react"
 import { createBrowserRouter } from "react-router-dom"
 import { AppLayout } from "@/app/layout/AppLayout"
 import { adminPermissions } from "@/app/layout/navigation"
+import { RequireMasterData } from "@/app/RequireMasterData"
 import { RequirePermission } from "@/app/RequirePermission"
 import { NotFoundPage } from "@/components/StatusView"
 import { LoginPage } from "@/pages/Login/LoginPage"
@@ -210,7 +211,9 @@ export const router = createBrowserRouter([
         path: "quotations/create",
         element: (
           <RequirePermission permission="QUOTATIONS.CREATE">
-            <CreateQuotationPage />
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateQuotationPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -226,7 +229,9 @@ export const router = createBrowserRouter([
         path: "quotations/:id/edit",
         element: (
           <RequirePermission permission="QUOTATIONS.EDIT">
-            <EditQuotationPage />
+            <RequireMasterData lists={["customers", "products"]}>
+              <EditQuotationPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -244,7 +249,9 @@ export const router = createBrowserRouter([
         path: "invoices/create",
         element: (
           <RequirePermission permission="INVOICES.VIEW">
-            <CreateInvoicePage />
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateInvoicePage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -268,7 +275,9 @@ export const router = createBrowserRouter([
         path: "invoices/:id/edit",
         element: (
           <RequirePermission permission="INVOICES.EDIT">
-            <EditInvoicePage />
+            <RequireMasterData lists={["customers", "products"]}>
+              <EditInvoicePage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -316,7 +325,9 @@ export const router = createBrowserRouter([
         path: "internal-requisitions/create",
         element: (
           <RequirePermission permission="INTERNAL_REQUISITIONS.CREATE">
-            <CreateInternalRequisitionPage />
+            <RequireMasterData lists={["suppliers", "products"]}>
+              <CreateInternalRequisitionPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -332,7 +343,9 @@ export const router = createBrowserRouter([
         path: "internal-requisitions/:id/edit",
         element: (
           <RequirePermission permission="INTERNAL_REQUISITIONS.EDIT">
-            <EditInternalRequisitionPage />
+            <RequireMasterData lists={["suppliers", "products"]}>
+              <EditInternalRequisitionPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -348,7 +361,9 @@ export const router = createBrowserRouter([
         path: "purchase-orders/create",
         element: (
           <RequirePermission permission="PURCHASE_ORDERS.CREATE">
-            <CreatePurchaseOrderPage />
+            <RequireMasterData lists={["suppliers", "products"]}>
+              <CreatePurchaseOrderPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },
@@ -364,7 +379,9 @@ export const router = createBrowserRouter([
         path: "purchase-orders/:id/edit",
         element: (
           <RequirePermission permission="PURCHASE_ORDERS.EDIT">
-            <EditPurchaseOrderPage />
+            <RequireMasterData lists={["suppliers", "products"]}>
+              <EditPurchaseOrderPage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },

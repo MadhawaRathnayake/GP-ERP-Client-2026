@@ -8,9 +8,9 @@ import { StatusPill } from "@/components/StatusPill"
 import { Button } from "@/components/ui/button"
 
 import { useCustomers } from "./api"
-import type { Customer } from "./types"
+import type { CustomerRow } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, Customer>()
+const columnHelper = createColumnHelper<GridFeatures, CustomerRow>()
 
 const columns = columnHelper.columns([
   columnHelper.accessor("code", { header: "Code" }),

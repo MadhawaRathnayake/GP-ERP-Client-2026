@@ -59,6 +59,13 @@ http.interceptors.response.use(undefined, (error: unknown) => {
   )
 })
 
+// A master-data list's sync (GET /customers/sync, /suppliers/sync, /products/sync): every live row in one request.
+// syncedAt is the server's time of it.
+export interface SyncResult<T> {
+  rows: T[]
+  syncedAt: string
+}
+
 // The API caps `limit` at 100.
 const PAGE_LIMIT = 100
 

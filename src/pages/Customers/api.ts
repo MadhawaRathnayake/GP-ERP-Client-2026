@@ -1,14 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
-import { fetchAll, http } from "@/lib/http"
+import { http, type SyncResult } from "@/lib/http"
+import { pick } from "@/lib/utils"
 
-import type { Customer, CustomerUpdate, NewCustomer } from "./types"
+import { customerRowFields, type Customer, type CustomerRow, type CustomerUpdate, type NewCustomer } from "./types"
 
-// Every active customer, so the grid can search, sort and page across all of them in the browser.
-export function fetchCustomers(): Promise<Customer[]> {
-  return fetchAll<Customer>("/customers")
+// Every active customer as a list row, in one request, so the grid can search, sort and page them in the browser.
+export async function fetchCustomers(): Promise<CustomerRow[]> {
+  const { data } = await http.get<SyncResult<CustomerRow>>("/customers/sync")
+  return data.rows
 }
 
 export async function fetchCustomer(id: string): Promise<Customer> {
@@ -33,15 +35,25 @@ export async function deleteCustomer(id: string): Promise<void> {
 
 // The rows of the customers a live event named (at most 100), deleted ones included. Not cached by the server, so
 // never older than the event.
-export async function fetchCustomersByIds(ids: string[]): Promise<Customer[]> {
-  const { data } = await http.get<Customer[]>("/customers/by-ids", { params: { ids: ids.join(",") } })
+export async function fetchCustomersByIds(ids: string[]): Promise<CustomerRow[]> {
+  const { data } = await http.get<CustomerRow[]>("/customers/by-ids", { params: { ids: ids.join(",") } })
   return data
 }
 
-// Every customer that isn't deleted, loaded once per session and then kept up to date by the live stream (./live.ts),
-// so it never goes stale.
+// A saved customer as the list holds it.
+const listRow = (customer: Customer): CustomerRow => pick(customer, customerRowFields)
+
+// Every customer that isn't deleted, loaded once per session, starting at sign-in (app/masterData.ts), and then kept
+// up to date by the live stream (./live.ts), so it never goes stale.
+export const customersQuery = queryOptions({
+  queryKey: ["customers", "list"],
+  queryFn: fetchCustomers,
+  staleTime: Infinity,
+  gcTime: Infinity,
+})
+
 export function useCustomers() {
-  return useQuery({ queryKey: ["customers", "list"], queryFn: fetchCustomers, staleTime: Infinity, gcTime: Infinity })
+  return useQuery(customersQuery)
 }
 
 export function useCustomer(id: string) {
@@ -53,7 +65,7 @@ export function useCreateCustomer() {
   return useMutation({
     mutationFn: createCustomer,
     onSuccess: (customer) => {
-      queryClient.setQueryData<Customer[]>(["customers", "list"], (list) => list && mergeRows(list, [customer]))
+      queryClient.setQueryData<CustomerRow[]>(["customers", "list"], (list) => list && mergeRows(list, [listRow(customer)]))
       void queryClient.invalidateQueries({ queryKey: ["customers", "detail"] })
       toast.success(`Created customer "${customer.name}"`)
     },
@@ -68,7 +80,7 @@ export function useUpdateCustomer() {
   return useMutation({
     mutationFn: updateCustomer,
     onSuccess: (customer) => {
-      queryClient.setQueryData<Customer[]>(["customers", "list"], (list) => list && mergeRows(list, [customer]))
+      queryClient.setQueryData<CustomerRow[]>(["customers", "list"], (list) => list && mergeRows(list, [listRow(customer)]))
       void queryClient.invalidateQueries({ queryKey: ["customers", "detail"] })
       toast.success(`Saved customer "${customer.name}"`)
     },
@@ -83,7 +95,7 @@ export function useDeleteCustomer() {
   return useMutation({
     mutationFn: deleteCustomer,
     onSuccess: (_, id) => {
-      queryClient.setQueryData<Customer[]>(["customers", "list"], (list) => list?.filter((customer) => customer.id !== id))
+      queryClient.setQueryData<CustomerRow[]>(["customers", "list"], (list) => list?.filter((customer) => customer.id !== id))
       void queryClient.invalidateQueries({ queryKey: ["customers", "detail"] })
       toast.success("Deleted the customer")
     },

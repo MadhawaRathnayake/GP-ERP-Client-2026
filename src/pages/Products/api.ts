@@ -1,15 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { mergeRows } from "@/app/liveList"
-import { fetchAll, http } from "@/lib/http"
+import { http, type SyncResult } from "@/lib/http"
+import { pick } from "@/lib/utils"
 
 import { withLatestStock, withLatestStockList } from "./stock"
-import type { NewProduct, Product, ProductUpdate, StockAdjustment, StockLevel } from "./types"
+import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel } from "./types"
 
-// Every active product, so the grid can search, sort and page across all of them in the browser.
-export function fetchProducts(): Promise<Product[]> {
-  return fetchAll<Product>("/products")
+// Every active product as a list row, in one request, so the grid can search, sort and page them in the browser.
+export async function fetchProducts(): Promise<ProductRow[]> {
+  const { data } = await http.get<SyncResult<ProductRow>>("/products/sync")
+  return data.rows
 }
 
 export async function fetchProduct(id: string): Promise<Product> {
@@ -40,8 +42,8 @@ export async function adjustStock({ id, ...adjustment }: StockAdjustment): Promi
 // Current stock of every active product; app/liveStock.ts reloads it whenever live updates may have been missed.
 // The rows of the products a live event named (at most 100), deleted ones included, with the newest stock heard. Not
 // cached by the server, so never older than the event.
-export async function fetchProductsByIds(ids: string[]): Promise<Product[]> {
-  const { data } = await http.get<Product[]>("/products/by-ids", { params: { ids: ids.join(",") } })
+export async function fetchProductsByIds(ids: string[]): Promise<ProductRow[]> {
+  const { data } = await http.get<ProductRow[]>("/products/by-ids", { params: { ids: ids.join(",") } })
   return withLatestStockList(data)
 }
 
@@ -68,15 +70,20 @@ export async function uploadProductImage(file: File): Promise<string> {
 // Product responses take the newest stock already heard live (./stock.ts): a response that was on its way while stock
 // changed must not bring the old numbers back.
 
+// A saved product as the list holds it: its row fields (never cost), with the newest stock heard.
+const listRow = (product: Product): ProductRow => withLatestStock(pick(product, productRowFields))
+
+// Loaded once per session, starting at sign-in (app/masterData.ts): its stock stays current through live stock
+// (app/liveStock.ts), the rest through live products (./live.ts).
+export const productsQuery = queryOptions({
+  queryKey: ["products", "list"],
+  queryFn: async () => withLatestStockList(await fetchProducts()),
+  staleTime: Infinity,
+  gcTime: Infinity,
+})
+
 export function useProducts() {
-  // Loaded once per session: its stock stays current through live stock (app/liveStock.ts), the rest through live
-  // products (./live.ts).
-  return useQuery({
-    queryKey: ["products", "list"],
-    queryFn: async () => withLatestStockList(await fetchProducts()),
-    staleTime: Infinity,
-    gcTime: Infinity,
-  })
+  return useQuery(productsQuery)
 }
 
 export function useProduct(id: string) {
@@ -88,7 +95,7 @@ export function useCreateProduct() {
   return useMutation({
     mutationFn: createProduct,
     onSuccess: (product) => {
-      queryClient.setQueryData<Product[]>(["products", "list"], (list) => list && mergeRows(list, [withLatestStock(product)]))
+      queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list && mergeRows(list, [listRow(product)]))
       void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
       toast.success(`Created ${product.sku}`)
     },
@@ -103,7 +110,7 @@ export function useUpdateProduct() {
   return useMutation({
     mutationFn: updateProduct,
     onSuccess: (product) => {
-      queryClient.setQueryData<Product[]>(["products", "list"], (list) => list && mergeRows(list, [withLatestStock(product)]))
+      queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list && mergeRows(list, [listRow(product)]))
       void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
       toast.success(`Saved ${product.sku}`)
     },
@@ -118,7 +125,7 @@ export function useDeleteProduct() {
   return useMutation({
     mutationFn: deleteProduct,
     onSuccess: (_, id) => {
-      queryClient.setQueryData<Product[]>(["products", "list"], (list) => list?.filter((product) => product.id !== id))
+      queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list?.filter((product) => product.id !== id))
       void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
       toast.success("Deleted the product")
     },
@@ -133,7 +140,7 @@ export function useAdjustStock() {
   return useMutation({
     mutationFn: adjustStock,
     onSuccess: (product) => {
-      queryClient.setQueryData<Product[]>(["products", "list"], (list) => list && mergeRows(list, [withLatestStock(product)]))
+      queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list && mergeRows(list, [listRow(product)]))
       void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
       toast.success(`${product.sku}: ${product.stockInHand} in stock`)
