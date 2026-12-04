@@ -100,7 +100,7 @@ export function DeliveryNotePage() {
           <PersonDialog
             icon={UserPlusIcon}
             label="Add issuer"
-            description={`The person who issues the items. It can't be the item verifier (${note.itemVerifier?.name}). This issues the delivery note, and neither person can be changed after it.`}
+            description={`The person who issues the items. It can't be the item verifier (${note.itemVerifier?.name}). This issues the delivery note: its items leave stock in the Main warehouse, and neither person can be changed after it.`}
             current={null}
             // The issuer has to be someone other than the verifier.
             users={issuers.data?.filter((user) => user.id !== note.itemVerifierId)}

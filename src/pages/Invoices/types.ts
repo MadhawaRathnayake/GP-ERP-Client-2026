@@ -10,7 +10,8 @@ import type {
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 
 // Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; finalizing gives it its invoice
-// number and takes its products out of stock in hand; cancelling gives the stock back (finalized only) and the quotation
+// number and commits its products (no longer available; issuing the delivery note takes them out of the warehouse);
+// cancelling makes them available again (finalized only) and gives the quotation
 // its status before it was invoiced. A cancelled draft is cancelled, a cancelled finalized invoice
 // cancelledAfterFinalized.
 export type InvoiceStatus = "draft" | "finalized" | "cancelled" | "cancelledAfterFinalized"

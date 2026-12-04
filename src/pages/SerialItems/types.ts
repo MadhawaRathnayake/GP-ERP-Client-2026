@@ -67,13 +67,13 @@ export interface SerialNumberCheck {
   existing: { serialItemId: number; sku: string } | null
 }
 
-// A serial product whose stock in hand isn't its units in stock.
+// A serial product whose stock on hand isn't its units on hand (in stock, or sold and not yet issued).
 export interface StockCheckRow {
   productId: string
   sku: string
   title: string
-  stockInHand: number
-  unitsInStock: number
+  onHand: number
+  unitsOnHand: number
   // Old stock still to register (below 0: more units than stock, a mistake).
   withoutSerial: number
 }

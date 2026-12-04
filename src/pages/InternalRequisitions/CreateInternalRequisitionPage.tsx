@@ -102,7 +102,7 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
     const saved = requisition?.items.find((item) => item.productId === productId)
     return {
       imageUrl: product?.imageUrl ?? saved?.product.imageUrl ?? null,
-      stockInHand: product?.stockInHand ?? saved?.stockInHand,
+      stockInHand: product?.stockAvailable ?? saved?.stockInHand,
     }
   }
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
@@ -198,7 +198,7 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
                     <TableHead>SKU</TableHead>
                     <TableHead>Product</TableHead>
                     <TableHead>Image</TableHead>
-                    <TableHead className="text-right">Stock in hand</TableHead>
+                    <TableHead className="text-right">Available</TableHead>
                     <TableHead>Order qty</TableHead>
                     <TableHead />
                   </TableRow>

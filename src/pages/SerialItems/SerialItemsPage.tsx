@@ -59,14 +59,14 @@ export function SerialItemsPage() {
         <details className="rounded-md border p-3">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
             <AlertTriangleIcon className="size-4 text-destructive" />
-            {stockCheck.data!.length} serial product(s) whose stock isn&apos;t their units in stock
+            {stockCheck.data!.length} serial product(s) whose stock on hand isn&apos;t their units on hand
           </summary>
           <Table className="mt-2">
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead className="text-right">Stock in hand</TableHead>
-                <TableHead className="text-right">Units in stock</TableHead>
+                <TableHead className="text-right">On hand</TableHead>
+                <TableHead className="text-right">Units on hand</TableHead>
                 <TableHead className="text-right">Without a serial</TableHead>
               </TableRow>
             </TableHeader>
@@ -79,8 +79,8 @@ export function SerialItemsPage() {
                     </Link>{" "}
                     <span className="text-muted-foreground">{row.title}</span>
                   </TableCell>
-                  <TableCell className="text-right">{row.stockInHand}</TableCell>
-                  <TableCell className="text-right">{row.unitsInStock}</TableCell>
+                  <TableCell className="text-right">{row.onHand}</TableCell>
+                  <TableCell className="text-right">{row.unitsOnHand}</TableCell>
                   <TableCell className={cn("text-right", row.withoutSerial < 0 && "text-destructive")}>{row.withoutSerial}</TableCell>
                 </TableRow>
               ))}

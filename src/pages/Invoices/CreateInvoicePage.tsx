@@ -515,7 +515,7 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
                       <TableHead>Manufacturer</TableHead>
                       <TableHead>Warranty</TableHead>
                       <TableHead>Origin</TableHead>
-                      <TableHead className="text-right">In hand</TableHead>
+                      <TableHead className="text-right">Available</TableHead>
                       <TableHead className="text-right">Quotation price</TableHead>
                       <TableHead className="text-right">Price</TableHead>
                       <TableHead>Special price</TableHead>
@@ -527,15 +527,15 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
                   </TableHeader>
                   <TableBody>
                     {lines.fields.map((line, index) => {
-                      const inHand = productsById.get(line.productId)?.stockInHand
+                      const available = productsById.get(line.productId)?.stockAvailable
                       const quoted = quotationPrice(line.productId)
-                      // The server refuses to invoice more than is in hand; warn before saving.
-                      const short = inHand !== undefined && Number(lineValues[index]?.quantity) > inHand
+                      // The server refuses to invoice more than is available; warn before saving.
+                      const short = available !== undefined && Number(lineValues[index]?.quantity) > available
                       return (
                         <TableRow key={line.id}>
                           <TableLineProduct sku={line.sku} title={line.description} product={lineProduct(line.productId)} />
                           <TableCell className={short ? "text-right font-medium text-destructive" : "text-right"}>
-                            {inHand ?? "—"}
+                            {available ?? "—"}
                           </TableCell>
                           <TableCell className="text-right text-muted-foreground">
                             {quoted === undefined ? "—" : format.money(quoted)}

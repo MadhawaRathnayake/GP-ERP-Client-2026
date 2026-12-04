@@ -12,7 +12,7 @@ const latest = new Map<string, StockLevel>()
 export function withLatestStock<T extends StockLevel>(product: T): T {
   const level = latest.get(product.id)
   if (!level || level.stockVersion <= product.stockVersion) return product
-  return { ...product, stockInHand: level.stockInHand, stockVersion: level.stockVersion }
+  return { ...product, stockAvailable: level.stockAvailable, stockVersion: level.stockVersion }
 }
 
 // The same array when nothing changed, so pages don't re-render for nothing.

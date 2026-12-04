@@ -90,7 +90,7 @@ export function ProductPickerDialog({
           header: "Origin",
           cell: (info) => info.getValue() || "—",
         }),
-        columnHelper.accessor("stockInHand", { header: "Stock" }),
+        columnHelper.accessor("stockAvailable", { header: "Stock" }),
         columnHelper.accessor("price", { header: "Price", cell: (info) => format.money(info.getValue()) }),
       ]),
     [categories.data, format],

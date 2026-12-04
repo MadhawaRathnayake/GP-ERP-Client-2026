@@ -299,7 +299,7 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                     <TableHead>SKU</TableHead>
                     <TableHead>Product</TableHead>
                     <TableHead>Image</TableHead>
-                    <TableHead className="text-right">In hand</TableHead>
+                    <TableHead className="text-right">Available</TableHead>
                     {requisition && <TableHead className="text-right">IR qty</TableHead>}
                     <TableHead>Qty</TableHead>
                     <TableHead>Unit price</TableHead>
@@ -316,7 +316,7 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                       <TableCell>
                         <ProductThumbnail src={imageOf(line.productId)} alt={line.title} />
                       </TableCell>
-                      <TableCell className="text-right">{productsById.get(line.productId)?.stockInHand ?? "—"}</TableCell>
+                      <TableCell className="text-right">{productsById.get(line.productId)?.stockAvailable ?? "—"}</TableCell>
                       {requisition && (
                         <TableCell className="text-right text-muted-foreground">
                           {requisition.items.find((item) => item.productId === line.productId)?.quantity ?? "—"}

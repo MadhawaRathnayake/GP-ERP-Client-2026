@@ -24,8 +24,9 @@ export interface Product {
   // Current price, cost and stock. The server records every change to them as a price, cost or stock movement.
   price: number
   cost: number
-  // The one stock figure. Not on the product form: it changes through GRNs, invoices and stock adjustments.
-  stockInHand: number
+  // What can still be sold: on hand in every warehouse − committed to finalized invoices not yet issued. Not on the
+  // product form: it changes through GRNs, invoices, delivery notes and stock adjustments.
+  stockAvailable: number
   // Set by the server; goes up with every stock change of any product. Of two copies, the higher one has newer stock.
   stockVersion: number
   additionalInfo: string | null
@@ -51,7 +52,7 @@ export const productRowFields = [
   "imageUrl",
   "warrantyMonths",
   "price",
-  "stockInHand",
+  "stockAvailable",
   "stockVersion",
   "trackingType",
   "isDeleted",
@@ -77,7 +78,7 @@ export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrant
   >
 
 // One product's current stock, as GET /stock and the live stock stream send it.
-export type StockLevel = Pick<Product, "id" | "stockInHand" | "stockVersion">
+export type StockLevel = Pick<Product, "id" | "stockAvailable" | "stockVersion">
 
 // Stock changed by hand, with the reason (PRODUCTS.ADJUST_STOCK). Exactly one of: quantity (quantity-tracked: + adds,
 // - takes); add, remove or register (serial-tracked: its stock moves with its units; register gives serials to old

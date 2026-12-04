@@ -46,7 +46,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
   )
   // Units in stock without filtering, for the "without a serial" figure.
   const unitCount = useSerialItems({ productId: product.id, status: "inStock", limit: 1 }, open && serial && can("SERIAL_ITEMS.VIEW"))
-  const withoutSerial = unitCount.data ? product.stockInHand - unitCount.data.total : 0
+  const withoutSerial = unitCount.data ? product.stockAvailable - unitCount.data.total : 0
 
   const changeOpen = (next: boolean) => {
     if (!next) {
@@ -66,9 +66,9 @@ export function AdjustStockButton({ product }: { product: Product }) {
   }
 
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : 0
-  const tooMany = !serial && mode === "remove" && amount > product.stockInHand
+  const tooMany = !serial && mode === "remove" && amount > product.stockAvailable
   const count = !serial ? amount : mode === "remove" ? removeIds.length : units.length
-  const after = mode === "add" ? product.stockInHand + count : mode === "remove" ? product.stockInHand - count : product.stockInHand
+  const after = mode === "add" ? product.stockAvailable + count : mode === "remove" ? product.stockAvailable - count : product.stockAvailable
   const ready = count > 0 && !tooMany && reason.trim() !== ""
 
   const save = () => {
@@ -98,7 +98,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
         <DialogHeader>
           <DialogTitle>Adjust stock of {product.sku}</DialogTitle>
           <DialogDescription>
-            {product.stockInHand} in hand now
+            {product.stockAvailable} available now
             {serial && withoutSerial > 0 && `, ${withoutSerial} of them without a serial`}. The change and its reason
             are kept in the product&apos;s stock history.
           </DialogDescription>
@@ -117,7 +117,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
             <div className="space-y-2">
               <Label htmlFor="quantity">Quantity</Label>
               <Input id="quantity" inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-              {tooMany && <p className="text-sm text-destructive">Only {product.stockInHand} in hand.</p>}
+              {tooMany && <p className="text-sm text-destructive">Only {product.stockAvailable} available.</p>}
             </div>
           )}
 
@@ -159,7 +159,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
             </div>
           )}
 
-          {count > 0 && !tooMany && <p className="text-sm text-muted-foreground">{after} in hand after this.</p>}
+          {count > 0 && !tooMany && <p className="text-sm text-muted-foreground">{after} available after this.</p>}
           <div className="space-y-2">
             <Label htmlFor="reason">Reason</Label>
             <Input

@@ -144,7 +144,7 @@ export function useAdjustStock() {
       queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list && mergeRows(list, [listRow(product)]))
       void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
-      toast.success(`${product.sku}: ${product.stockInHand} in stock`)
+      toast.success(`${product.sku}: ${product.stockAvailable} available`)
     },
     onError: (error) => {
       toast.error(`Could not adjust stock: ${error.message}`)

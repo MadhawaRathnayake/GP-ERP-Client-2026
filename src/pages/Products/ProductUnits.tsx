@@ -22,13 +22,13 @@ import { useSerialItems } from "@/pages/SerialItems/api"
 
 import type { Product } from "./types"
 
-// A serial-tracked product's units in stock (against its stock in hand) and what comes with each unit.
+// A serial-tracked product's units in stock (against its available stock) and what comes with each unit.
 export function ProductUnits({ product }: { product: Product }) {
   const can = useCan()
   const inStock = useSerialItems({ productId: product.id, status: "inStock", limit: 1 }, can("SERIAL_ITEMS.VIEW"))
   const accessories = useProductAccessories(product.id)
   const unitsInStock = inStock.data?.total
-  const withoutSerial = unitsInStock === undefined ? 0 : product.stockInHand - unitsInStock
+  const withoutSerial = unitsInStock === undefined ? 0 : product.stockAvailable - unitsInStock
 
   return (
     <section className="space-y-3 rounded-md border p-4">
@@ -42,7 +42,7 @@ export function ProductUnits({ product }: { product: Product }) {
               · {withoutSerial} in stock without a serial: register them with Adjust stock → Register
             </span>
           )}
-          {withoutSerial < 0 && <span className="text-destructive"> · more units than stock in hand: check with Adjust stock</span>}
+          {withoutSerial < 0 && <span className="text-destructive"> · more units than available stock: check with Adjust stock</span>}
           {" · "}
           <Link to={`/serial-items?productId=${product.id}`} className="underline underline-offset-4">
             See all units

@@ -126,7 +126,7 @@ export function InvoicePage() {
             primary
             title={`${finalizeLabel} for ${number}?`}
             description={
-              "Gives it its invoice number, takes its products out of stock in hand and starts their warranty. " +
+              "Gives it its invoice number, commits its products (no longer available to sell; they leave the warehouse when the delivery note is issued) and starts their warranty. " +
               (makesDeliveryNote ? "It also creates a draft delivery note. " : "") +
               "It can't be edited after this."
             }
@@ -140,7 +140,7 @@ export function InvoicePage() {
             label="Cancel invoice"
             title={`Cancel ${number}?`}
             description={
-              (isDraft ? "" : "Its products go back into stock in hand. ") +
+              (isDraft ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
               (invoice.deliveryNote ? `Delivery note ${invoice.deliveryNote.deliveryNoteNumber} is cancelled too. ` : "") +
               (quotation ? `Quotation ${quotation.quotationNumber} goes back to its confirmed status and can be invoiced again. ` : "") +
               "This can't be undone."
