@@ -207,7 +207,6 @@ export function InternalRequisitionPage() {
               <TableHead>Product</TableHead>
               <TableHead>Image</TableHead>
               <TableHead className="text-right">Available qty</TableHead>
-              <TableHead className="text-right">Minimum stock</TableHead>
               <TableHead className="text-right">Order qty</TableHead>
             </TableRow>
           </TableHeader>
@@ -221,13 +220,12 @@ export function InternalRequisitionPage() {
                   <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
                 </TableCell>
                 <TableCell className="text-right">{item.stockInHand}</TableCell>
-                <TableCell className="text-right">{item.minimumStock}</TableCell>
                 <TableCell className="text-right font-medium">{item.quantity}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        <p className="text-sm text-muted-foreground">Available qty and minimum stock are as they were when the IR was saved.</p>
+        <p className="text-sm text-muted-foreground">Available qty is as it was when the IR was saved.</p>
 
         {/* A local IR's goods are received on its purchase order, which shows them. */}
         {canViewReceipt && requisition.isInternational && <OrderReceiptSection internalRequisitionId={requisition.id} />}

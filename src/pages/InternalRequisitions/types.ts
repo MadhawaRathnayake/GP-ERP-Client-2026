@@ -53,9 +53,8 @@ export interface InternalRequisitionItem {
   productId: string
   product: { sku: string; title: string; imageUrl: string | null }
   quantity: number
-  // The product's stock in hand and minimum stock when the line was saved (the old "Available Qty" and "MOQ").
+  // The product's stock in hand when the line was saved (the old "Available Qty").
   stockInHand: number
-  minimumStock: number
 }
 
 // An approve or reject decision; automatic = approved on save because approval was off.

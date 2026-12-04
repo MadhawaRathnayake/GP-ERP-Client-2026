@@ -322,7 +322,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/sales-overview` | `pages/SalesOverview/SalesOverviewPage.tsx` (`SALES_OVERVIEW.VIEW`, first in Sales: every sales order (`GPSO-…`, made with its quotation or direct invoice), newest first; `PagedList` over `GET /sales-orders`: the server searches any document number, customer, sales manager, cheque details, a day, a month or an amount; sort by order / quotation / invoice / delivery note date; show all / invoiced / with delivery note. A table: order, customer, quotation, invoice, delivery note (links with the document's VIEW), invoiced date, amount (invoice total, else the quotation's, greyed), the steps as columns and the stage in words. Refreshed by the quotation, invoice and delivery note events, `live.ts`) |
 | `/sales-overview/:id` | `pages/SalesOverview/SalesOrderPage.tsx` (one order: profile, the full `LifecycleBar` with dates and people, quotation, invoice (and cancelled earlier ones), delivery note, products, customer and payment. Read only. Payment proof documents aren't built yet) |
 | `/internal-requisitions` | `pages/InternalRequisitions/InternalRequisitionsPage.tsx` (DataGrid, live (`live.ts`); sidebar section Procurement) |
-| `/internal-requisitions/create` | `pages/InternalRequisitions/CreateInternalRequisitionPage.tsx` (form; also exports `InternalRequisitionForm`: supplier, ETA, international, product lines from `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`) with order qty and the product's stock in hand and minimum stock) |
+| `/internal-requisitions/create` | `pages/InternalRequisitions/CreateInternalRequisitionPage.tsx` (form; also exports `InternalRequisitionForm`: supplier, ETA, international, product lines from `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`) with order qty and the product's stock in hand) |
 | `/internal-requisitions/:id` | `pages/InternalRequisitions/InternalRequisitionPage.tsx` (detail, lines, approval history; a local IR's "Approve & create purchase order" (or "Create purchase order" once approved without one) opens the PO form, an international one has Approve; reject (with reason), cancel (with reason; cancels its PO too), edit while pending or rejected ("Edit & resubmit"); its purchase order; the printed IR from `InternalRequisitionDocument.tsx` (react-pdf, the old system's layout), lazy-loaded, any status) |
 | `/internal-requisitions/:id/edit` | `pages/InternalRequisitions/EditInternalRequisitionPage.tsx` (edit form; pending and rejected only) |
 | `/purchase-orders` | `pages/PurchaseOrders/PurchaseOrdersPage.tsx` (DataGrid, live (`live.ts`); no Create button: a PO is made from a local IR) |
@@ -350,6 +350,10 @@ feature has a plan in `../GP-ERP-Server/docs/plans/` covering both repos; read i
 section Procurement: internal requisitions, purchase orders and GRNs are built (with their PDFs).
 
 ## Not built yet
+
+**In progress: branches, warehouses, stock transfers and the new document numbers**, from
+`../GP-ERP-Server/docs/plans/warehouses.md` (both repos). Read its §0 first: it holds the progress table and work log,
+and how to save your work there as you go. Anything about stock, branches or numbering follows that plan.
 
 **Repairs and Troubleshoots don't exist yet.** Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
 quotations and invoices already have fields for Repairs and Troubleshoots (`repairReceiveNoteId`, `troubleshootId`).

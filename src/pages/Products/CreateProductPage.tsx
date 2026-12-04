@@ -20,8 +20,7 @@ import { useCreateProduct, useUploadProductImage } from "./api"
 import type { NewProduct, Product } from "./types"
 
 const wholeNumber = z.string().regex(/^\d+$/, "Enter a whole number")
-// Optional numbers: an empty box is saved as 0 (Number("") === 0).
-const optionalWholeNumber = z.string().regex(/^\d*$/, "Enter a whole number")
+// Optional amounts: an empty box is saved as 0 (Number("") === 0).
 const optionalAmount = z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter an amount, e.g. 1250.50")
 
 // Price and cost: the server records every change to them as a movement. Stock isn't on the form: a new product starts
@@ -34,7 +33,6 @@ const schema = z.object({
   categoryId: z.string().min(1, "Choose a category"),
   trackingType: z.enum(["quantity", "serial"]),
   warrantyMonths: wholeNumber,
-  minimumStock: optionalWholeNumber,
   price: optionalAmount,
   cost: optionalAmount,
   additionalInfo: z.string().trim().max(5000),
@@ -106,7 +104,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
       categoryId: product?.categoryId ?? "",
       trackingType: product?.trackingType ?? "quantity",
       warrantyMonths: product ? String(product.warrantyMonths) : "",
-      minimumStock: product ? String(product.minimumStock) : "",
       price: product ? String(product.price) : "",
       cost: product ? String(product.cost) : "",
       additionalInfo: product?.additionalInfo ?? "",
@@ -124,7 +121,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
     onSubmit({
       ...values,
       warrantyMonths: Number(values.warrantyMonths),
-      minimumStock: Number(values.minimumStock),
       price: Number(values.price),
       cost: Number(values.cost),
       additionalInfo: values.additionalInfo || null,
@@ -213,7 +209,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
 
           <FormSection
             title="Stock and warranty"
-            description="How units are counted, when to reorder, and the cover."
+            description="How units are counted, and the warranty cover."
             icon={BoxesIcon}
             tone="teal"
           >
@@ -246,7 +242,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
                 </FormItem>
               )}
             />
-            {textField({ name: "minimumStock", label: "Minimum stock", placeholder: "0", keyboard: "numeric" })}
             {textField({ name: "warrantyMonths", label: "Warranty (months)", placeholder: "12", required: true, keyboard: "numeric" })}
           </FormSection>
 

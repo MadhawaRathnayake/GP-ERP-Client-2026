@@ -42,7 +42,6 @@ export function ProductsPage() {
         columnHelper.accessor((product) => trackingLabels[product.trackingType], { id: "tracking", header: "Tracking" }),
         columnHelper.accessor("warrantyMonths", { header: "Warranty (months)" }),
         columnHelper.accessor("stockInHand", { header: "In hand" }),
-        columnHelper.accessor("minimumStock", { header: "Min stock" }),
       ]),
     [categories.data],
   )

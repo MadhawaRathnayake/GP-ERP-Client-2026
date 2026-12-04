@@ -103,7 +103,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
     return {
       imageUrl: product?.imageUrl ?? saved?.product.imageUrl ?? null,
       stockInHand: product?.stockInHand ?? saved?.stockInHand,
-      minimumStock: product?.minimumStock ?? saved?.minimumStock,
     }
   }
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
@@ -200,7 +199,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
                     <TableHead>Product</TableHead>
                     <TableHead>Image</TableHead>
                     <TableHead className="text-right">Stock in hand</TableHead>
-                    <TableHead className="text-right">Minimum stock</TableHead>
                     <TableHead>Order qty</TableHead>
                     <TableHead />
                   </TableRow>
@@ -216,7 +214,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
                           <ProductThumbnail src={product.imageUrl} alt={line.title} />
                         </TableCell>
                         <TableCell className="text-right">{product.stockInHand ?? "—"}</TableCell>
-                        <TableCell className="text-right">{product.minimumStock ?? "—"}</TableCell>
                         <TableCell>
                           <FormField
                             control={form.control}

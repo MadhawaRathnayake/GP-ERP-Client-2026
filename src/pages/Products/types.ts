@@ -24,7 +24,6 @@ export interface Product {
   // Current price, cost and stock. The server records every change to them as a price, cost or stock movement.
   price: number
   cost: number
-  minimumStock: number
   // The one stock figure. Not on the product form: it changes through GRNs, invoices and stock adjustments.
   stockInHand: number
   // Set by the server; goes up with every stock change of any product. Of two copies, the higher one has newer stock.
@@ -52,7 +51,6 @@ export const productRowFields = [
   "imageUrl",
   "warrantyMonths",
   "price",
-  "minimumStock",
   "stockInHand",
   "stockVersion",
   "trackingType",
@@ -74,7 +72,6 @@ export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrant
       | "slug"
       | "price"
       | "cost"
-      | "minimumStock"
       | "additionalInfo"
     >
   >

@@ -10,7 +10,8 @@ import { formatDateTime, supplierAddress, supplierTelephone, type InternalRequis
 // - The IR date is when it was saved (createdAt); the old IR stored the same day in `date`.
 // - The old supplier had one address field and one telephone field: here they're joined from the address fields (the
 //   country added unless it's Sri Lanka) and the phone numbers.
-// - Available Qty and MOQ are the line's stock in hand and minimum stock when the IR was saved.
+// - Available Qty is the line's stock in hand when the IR was saved.
+// - No MOQ column: minimum stock was removed. Its width went to Description, so the rows still fill the table.
 // Layout differences of the new react-pdf are made up for where marked (the header row wider than 100%, the fixed
 // footer). Checked against the old file (one- and two-page IRs): every text item at the same place, font and size.
 
@@ -87,9 +88,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
             <Text style={[styles.headerCell, styles.col3]}>Description</Text>
             <Text style={[styles.headerCell, styles.col4]}>Order Qty</Text>
             <Text style={[styles.headerCell, styles.col5]}>Available Qty</Text>
-            {/* The old header's widths add up to 102%, and the old react-pdf let the row overflow; this one would shrink
-                every cell to fit (it reads flexShrink: 0 as 1), so the last cell's margin takes the extra 2% back. */}
-            <Text style={[styles.headerCell, styles.col4, { marginRight: "-2%" }]}>MOQ</Text>
           </View>
 
           {requisition.items.map((item, idx) => (
@@ -99,8 +97,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
               <Text style={[styles.tableCell, styles.col3, { textAlign: "left" }]}>{item.product.title}</Text>
               <Text style={[styles.tableCell, styles.col4]}>{item.quantity || "0"}</Text>
               <Text style={[styles.tableCell, styles.col5]}>{item.stockInHand || "0"}</Text>
-              {/* col6 under the col4 header, as in the old file. */}
-              <Text style={[styles.tableCell, styles.col6]}>{item.minimumStock || "0"}</Text>
             </View>
           ))}
         </View>
@@ -178,7 +174,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   col3: {
-    width: "41%",
+    width: "51%",
     textAlign: "center",
   },
   col4: {
@@ -187,10 +183,6 @@ const styles = StyleSheet.create({
   },
   col5: {
     width: "12%",
-    textAlign: "center",
-  },
-  col6: {
-    width: "10%",
     textAlign: "center",
   },
   tableHeader: {

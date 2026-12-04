@@ -67,7 +67,6 @@ export function ProductPage() {
     ["Warranty", formatWarranty(product.warrantyMonths)],
     ["Country of origin", product.countryOfOrigin ?? "—"],
     ["Stock in hand", product.stockInHand],
-    ["Minimum stock", product.minimumStock],
     ["Cost", format.money(product.cost)],
     ["Price", format.money(product.price)],
     ["Tracking", trackingLabels[product.trackingType]],
