@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { Empty } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleHeader, LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
@@ -9,7 +10,7 @@ import { PagedList, type PagedColumn } from "@/components/PagedList"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useListParams } from "@/lib/listParams"
+import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { isCancelled as isInvoiceCancelled } from "@/pages/Invoices/types"
 
@@ -22,7 +23,15 @@ export function SalesOverviewPage() {
   const list = useListParams()
   const sort = list.choice("sort", sortLabels, "order")
   const show = list.choice("show", showLabels, "all")
-  const orders = useSalesOrders({ q: list.search, sort, show, page: list.page, limit: list.limit })
+  const branch = useBranchFilter()
+  const orders = useSalesOrders({
+    q: list.search,
+    sort,
+    show,
+    branch: branch.branchId,
+    page: list.page,
+    limit: list.limit,
+  })
 
   const columns = useMemo<PagedColumn<SalesOrderSummary>[]>(
     () => [
@@ -152,6 +161,7 @@ export function SalesOverviewPage() {
             ))}
           </SelectContent>
         </Select>
+        <BranchFilter filter={branch} />
       </div>
 
       <PagedList
@@ -159,7 +169,7 @@ export function SalesOverviewPage() {
         params={list}
         columns={columns}
         label="orders"
-        filtered={show !== "all"}
+        filtered={show !== "all" || branch.branchId !== undefined}
         getKey={(order) => order.id}
         rowHref={(order) => `/sales-overview/${order.id}`}
       />

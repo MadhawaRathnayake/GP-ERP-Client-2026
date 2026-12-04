@@ -5,11 +5,12 @@ import { Link } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useInternalRequisitions, useInternalRequisitionCount, useInternalRequisitionSearch } from "./api"
@@ -108,6 +109,7 @@ export function InternalRequisitionsPage() {
   const requisitions = useInternalRequisitions()
   const count = useInternalRequisitionCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = useInternalRequisitionSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "pending" in the search box shows only those.
@@ -147,6 +149,7 @@ export function InternalRequisitionsPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Internal requisitions</h1>
         <SearchInput placeholder="Search IR no., supplier, prepared by, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         {can("INTERNAL_REQUISITIONS.CREATE") && (
           <TopBarButton tone="main" to="/internal-requisitions/create" icon={PlusIcon} label="Create new" />
         )}
@@ -156,6 +159,7 @@ export function InternalRequisitionsPage() {
         columns={columns}
         query={requisitions}
         found={found}
+        rowFilter={branch.matches}
         label="internal requisitions"
         getRowId={(ir) => String(ir.id)}
         rowHref={(ir) => `/internal-requisitions/${ir.id}`}

@@ -87,6 +87,8 @@ export interface SalesOrderQuery {
   show: SalesOrderShow
   page: number
   limit: number
+  // Only the orders of this branch (their first document's: the quotation, or a direct invoice); undefined = every branch.
+  branch: number | undefined
 }
 
 interface Person {

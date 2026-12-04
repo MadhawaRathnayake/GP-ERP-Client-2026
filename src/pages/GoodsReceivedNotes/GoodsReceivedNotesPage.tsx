@@ -3,11 +3,12 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useGoodsReceivedNotes, useGoodsReceivedNoteCount, useGoodsReceivedNoteSearch } from "./api"
@@ -32,6 +33,7 @@ export function GoodsReceivedNotesPage() {
   const notes = useGoodsReceivedNotes()
   const count = useGoodsReceivedNoteCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = useGoodsReceivedNoteSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "serial" in the search box shows the GRNs that need serial numbers.
@@ -76,12 +78,14 @@ export function GoodsReceivedNotesPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Goods received notes</h1>
         <SearchInput placeholder="Search GRN no., PO no., IR no., supplier, invoice, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         <ListWindowInfo loaded={notes.data?.length} total={count.data} label="goods received notes" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={notes}
         found={found}
+        rowFilter={branch.matches}
         label="goods received notes"
         getRowId={(grn) => String(grn.id)}
         rowHref={(grn) => `/goods-received-notes/${grn.id}`}

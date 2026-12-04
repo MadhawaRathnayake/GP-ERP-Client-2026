@@ -82,6 +82,8 @@ export interface ProcurementOrderQuery {
   show: ProcurementOrderShow
   page: number
   limit: number
+  // Only the orders whose requisition was made at this branch; undefined = every branch.
+  branch: number | undefined
 }
 
 interface Person {

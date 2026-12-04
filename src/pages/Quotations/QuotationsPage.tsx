@@ -5,11 +5,12 @@ import { Link } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useQuotations, useQuotationCount, useQuotationSearch } from "./api"
@@ -141,6 +142,7 @@ export function QuotationsPage() {
   const quotations = useQuotations()
   const count = useQuotationCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = useQuotationSearch(advanced.query, { limit: advanced.limit })
 
   // Status and sales manager are searchable columns, so the search box also filters by them.
@@ -191,6 +193,7 @@ export function QuotationsPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Quotations</h1>
         <SearchInput placeholder="Search number, customer, type, sales manager, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         {can("QUOTATIONS.CREATE") && (
           <TopBarButton tone="main" to="/quotations/create" icon={PlusIcon} label="Create new" />
         )}
@@ -200,6 +203,7 @@ export function QuotationsPage() {
         columns={columns}
         query={quotations}
         found={found}
+        rowFilter={branch.matches}
         label="quotations"
         getRowId={(quotation) => String(quotation.id)}
         rowHref={(quotation) => `/quotations/${quotation.id}`}

@@ -67,6 +67,9 @@ interface DataGridProps<T extends RowData> {
   // A document list's Advanced search (useAdvancedSearch): the server's newest matches over every record and how many
   // there are. Shown in place of the list while it's on.
   found?: { data?: { data: T[]; total: number }; isPending: boolean; error: Error | null }
+  // Keeps only the loaded rows it accepts (a document list's branch filter). Advanced search isn't filtered: it looks
+  // for a number or name wherever it is.
+  rowFilter?: (row: T) => boolean
 }
 
 // Searches with the `?q=` URL param (set it with <SearchInput />) and keeps page, page size and sort in the URL.
@@ -82,6 +85,7 @@ export function DataGrid<T extends RowData>({
   defaultPageSize = 25,
   searchParam = "q",
   found,
+  rowFilter,
 }: DataGridProps<T>) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -131,7 +135,9 @@ export function DataGrid<T extends RowData>({
     })
   }
 
-  const data = (serverResults ? serverResults.data?.data : query.data) ?? noRows
+  const loaded = query.data ?? noRows
+  const shown = useMemo(() => (rowFilter ? loaded.filter(rowFilter) : loaded), [loaded, rowFilter])
+  const data = serverResults ? (serverResults.data?.data ?? noRows) : shown
   // All state is owned by the URL, so the grid re-renders through its props and selects nothing from the store.
   const table = useTable(
     {
@@ -197,7 +203,14 @@ export function DataGrid<T extends RowData>({
       </p>
     )
   }
-  if (data.length === 0) return <p className="text-sm text-muted-foreground">No {label} yet.</p>
+  if (loaded.length === 0) return <p className="text-sm text-muted-foreground">No {label} yet.</p>
+  if (data.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No {found ? `recent ${label}` : label} for the chosen filter.
+      </p>
+    )
+  }
 
   if (table.getFilteredRowModel().rows.length === 0) {
     return (

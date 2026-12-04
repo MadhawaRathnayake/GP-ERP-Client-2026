@@ -4,11 +4,12 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { usePurchaseOrders, usePurchaseOrderCount, usePurchaseOrderSearch } from "./api"
@@ -110,6 +111,7 @@ export function PurchaseOrdersPage() {
   const orders = usePurchaseOrders()
   const count = usePurchaseOrderCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = usePurchaseOrderSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "pending" in the search box shows only those.
@@ -148,12 +150,14 @@ export function PurchaseOrdersPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Purchase orders</h1>
         <SearchInput placeholder="Search PO no., IR no., supplier, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         <ListWindowInfo loaded={orders.data?.length} total={count.data} label="purchase orders" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={orders}
         found={found}
+        rowFilter={branch.matches}
         label="purchase orders"
         getRowId={(po) => String(po.id)}
         rowHref={(po) => `/purchase-orders/${po.id}`}

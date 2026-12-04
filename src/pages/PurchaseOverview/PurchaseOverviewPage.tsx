@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { Empty } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleHeader, LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
@@ -9,7 +10,7 @@ import { PagedList, type PagedColumn } from "@/components/PagedList"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useListParams } from "@/lib/listParams"
+import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { isCancelled as isPurchaseOrderCancelled } from "@/pages/PurchaseOrders/types"
 
 import { useProcurementOrders } from "./api"
@@ -22,7 +23,15 @@ export function PurchaseOverviewPage() {
   const list = useListParams()
   const sort = list.choice("sort", sortLabels, "requisition")
   const show = list.choice("show", showLabels, "all")
-  const orders = useProcurementOrders({ q: list.search, sort, show, page: list.page, limit: list.limit })
+  const branch = useBranchFilter()
+  const orders = useProcurementOrders({
+    q: list.search,
+    sort,
+    show,
+    branch: branch.branchId,
+    page: list.page,
+    limit: list.limit,
+  })
 
   const columns = useMemo<PagedColumn<ProcurementOrderSummary>[]>(
     () => [
@@ -155,6 +164,7 @@ export function PurchaseOverviewPage() {
             ))}
           </SelectContent>
         </Select>
+        <BranchFilter filter={branch} />
       </div>
 
       <PagedList
@@ -162,7 +172,7 @@ export function PurchaseOverviewPage() {
         params={list}
         columns={columns}
         label="orders"
-        filtered={show !== "all"}
+        filtered={show !== "all" || branch.branchId !== undefined}
         getKey={(order) => order.id}
         rowHref={(order) => `/purchase-overview/${order.id}`}
       />

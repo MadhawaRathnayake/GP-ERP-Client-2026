@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+
+import { useMe } from "@/app/auth"
 
 // What a list keeps in the URL, so a view can be shared and the back button restores it: ?q= (set by <SearchInput />),
 // ?page= and ?size=, and a page's own filters. DataGrid pages in the browser; a list searched and paged on the server
@@ -122,6 +124,45 @@ export function useAdvancedSearch(): AdvancedSearch {
     start: () => update({ all: "1" }),
     stop: () => update({ all: undefined }),
     setLimit: (next) => update({ max: next !== searchLimits[0] ? String(next) : undefined }),
+  }
+}
+
+export interface BranchFilter {
+  // The filter's Select value: "mine" (the default), "all", or one branch's id as text.
+  value: string
+  // The branch whose documents to show; undefined = every branch.
+  branchId: number | undefined
+  // Whether a loaded document belongs in the list (DataGrid's rowFilter). Stable while the choice stays the same.
+  matches(row: { branchId: number }): boolean
+  set(value: string): void
+}
+
+// The branch filter of a document list or overview, in ?branch= ("all" or a branch id; left out = the user's own
+// branch). Lists open on the user's own branch, but everyone may see every branch: a convenience, not a permission.
+export function useBranchFilter(): BranchFilter {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const me = useMe().data
+  const param = searchParams.get("branch")
+  const chosenId = Number(param)
+  const value = param === "all" || (Number.isInteger(chosenId) && chosenId > 0) ? (param as string) : "mine"
+  const branchId = value === "all" ? undefined : value === "mine" ? me?.branch.id : chosenId
+  const matches = useCallback((row: { branchId: number }) => branchId === undefined || row.branchId === branchId, [branchId])
+
+  return {
+    value,
+    branchId,
+    matches,
+    set: (next) =>
+      setSearchParams(
+        (params) => {
+          const changed = new URLSearchParams(params)
+          if (next === "mine") changed.delete("branch")
+          else changed.set("branch", next)
+          changed.delete("page")
+          return changed
+        },
+        { replace: true },
+      ),
   }
 }
 

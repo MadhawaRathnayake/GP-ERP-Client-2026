@@ -4,11 +4,12 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useDeliveryNotes, useDeliveryNoteCount, useDeliveryNoteSearch } from "./api"
@@ -108,6 +109,7 @@ export function DeliveryNotesPage() {
   const notes = useDeliveryNotes()
   const count = useDeliveryNoteCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = useDeliveryNoteSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "draft" in the search box shows only the drafts.
@@ -147,12 +149,14 @@ export function DeliveryNotesPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Delivery notes</h1>
         <SearchInput placeholder="Search delivery note or invoice no., customer, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         <ListWindowInfo loaded={notes.data?.length} total={count.data} label="delivery notes" />
       </TopBarActions>
       <DataGrid
         columns={columns}
         query={notes}
         found={found}
+        rowFilter={branch.matches}
         label="delivery notes"
         getRowId={(note) => String(note.id)}
         rowHref={(note) => `/delivery-notes/${note.id}`}

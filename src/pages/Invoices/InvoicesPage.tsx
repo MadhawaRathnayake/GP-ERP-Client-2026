@@ -5,11 +5,12 @@ import { Link } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
-import { useAdvancedSearch } from "@/lib/listParams"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { typeLabels } from "@/pages/Quotations/types"
 
@@ -113,6 +114,7 @@ export function InvoicesPage() {
   const invoices = useInvoices()
   const count = useInvoiceCount()
   const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
   const found = useInvoiceSearch(advanced.query, { limit: advanced.limit })
 
   // Status is a searchable column, so typing "draft" or "cancelled" in the search box filters by it.
@@ -166,6 +168,7 @@ export function InvoicesPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Invoices</h1>
         <SearchInput placeholder="Search invoice or quotation no., customer, type, status…" />
         <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
         {/* Invoices are made from confirmed quotations; this is only for roles given INVOICES.CREATE_DIRECT. */}
         {can("INVOICES.CREATE_DIRECT") && (
           <TopBarButton tone="main" to="/invoices/create" icon={PlusIcon} label="Create new" />
@@ -176,6 +179,7 @@ export function InvoicesPage() {
         columns={columns}
         query={invoices}
         found={found}
+        rowFilter={branch.matches}
         label="invoices"
         getRowId={(invoice) => String(invoice.id)}
         rowHref={(invoice) => `/invoices/${invoice.id}`}
