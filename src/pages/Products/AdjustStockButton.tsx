@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
+import { cn } from "@/lib/utils"
 import { useWarehouseName } from "@/pages/Admin/api"
 import { useSerialItems } from "@/pages/SerialItems/api"
 import type { UnitInput } from "@/pages/SerialItems/types"
@@ -175,15 +176,18 @@ export function AdjustStockButton({ product }: { product: Product }) {
               <Input placeholder="Find a unit by serial or pallet" value={search} onChange={(event) => setSearch(event.target.value)} />
               <div className="max-h-64 space-y-1 overflow-auto rounded-md border p-2">
                 {inStock.data?.data.map((unit) => (
-                  <label key={unit.id} className="flex items-center gap-2 text-sm">
+                  // A unit scanned on a draft invoice is kept for it: take it off the invoice first.
+                  <label key={unit.id} className={cn("flex items-center gap-2 text-sm", unit.pickedOn && "text-muted-foreground")}>
                     <Checkbox
                       checked={removeIds.includes(unit.id)}
+                      disabled={unit.pickedOn !== null}
                       onCheckedChange={(checked) =>
                         setRemoveIds(checked ? [...removeIds, unit.id] : removeIds.filter((id) => id !== unit.id))
                       }
                     />
                     <span className="font-mono">{unit.serialNumber}</span>
                     {unit.palletNumber && <span className="text-muted-foreground">pallet {unit.palletNumber}</span>}
+                    {unit.pickedOn && <span>scanned on {unit.pickedOn.draftNumber}</span>}
                   </label>
                 ))}
                 {inStock.data?.data.length === 0 && (

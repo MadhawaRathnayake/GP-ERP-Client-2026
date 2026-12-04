@@ -24,6 +24,8 @@ export interface SerialItemSummary {
   // The invoice it is sold on.
   invoice: { id: number; invoiceNumber: string | null } | null
   accessories: { serialNumber: string; accessory: { id: string; name: string } }[]
+  // The draft invoice it is scanned on: kept for it, so it can't be removed.
+  pickedOn: { id: number; draftNumber: string } | null
   createdAt: string
 }
 
