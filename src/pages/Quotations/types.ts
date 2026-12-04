@@ -113,7 +113,7 @@ export interface QuotationItem {
 // A row of the quotations list: no lines.
 export interface QuotationSummary {
   id: number
-  // "GPQ-0000001": set by the server, shown wherever the quotation is named. Use this, never the id.
+  // "QT26DEC01000001" (made before: "GPQ-0000001"): set by the server, shown wherever the quotation is named. Use this, never the id.
   quotationNumber: string
   customerId: string
   customer: { id: string; code: string; name: string }

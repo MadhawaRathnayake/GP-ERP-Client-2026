@@ -20,8 +20,6 @@ export interface Role {
   parentRoleId: string | null
   // Whether the signed-in user may edit it (it's below their own role; the Super Admin: every role but its own).
   canManage: boolean
-  // The middle part of the invoice numbers its users make, e.g. GP01 in 26NOV_GP01_14.
-  branchCode: string
   permissions: PermissionKey[]
   createdAt: string
   updatedAt: string
@@ -32,7 +30,6 @@ export interface NewRole {
   parentRoleId?: string
   name: string
   description: string
-  branchCode: string
   // Left out on create: the server starts the role with none.
   permissions?: PermissionKey[]
 }

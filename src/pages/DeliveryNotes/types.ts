@@ -18,7 +18,7 @@ interface Person {
 
 export interface DeliveryNoteSummary {
   id: number
-  // "GPDN-1", "GPDN-2", …
+  // "DN26DEC01000004-draft" until issued, then "DN26DEC01000002"; notes made before keep "GPDN-1", …
   deliveryNoteNumber: string
   invoiceId: number
   invoice: {

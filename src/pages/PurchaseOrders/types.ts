@@ -39,7 +39,7 @@ interface Person {
 
 export interface PurchaseOrderSummary {
   id: number
-  // "GPPO-0001", "GPPO-0002", …
+  // "PO26DEC01000001"; POs made before keep "GPPO-0001", …
   purchaseOrderNumber: string
   internalRequisitionId: number
   internalRequisition: { id: number; internalRequisitionNumber: string }

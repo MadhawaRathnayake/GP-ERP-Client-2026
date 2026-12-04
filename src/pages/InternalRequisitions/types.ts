@@ -25,7 +25,7 @@ interface Person {
 
 export interface InternalRequisitionSummary {
   id: number
-  // "GPIR-0001", "GPIR-0002", …
+  // "IR26DEC01000001"; IRs made before keep "GPIR-0001", …
   internalRequisitionNumber: string
   supplierId: string
   supplier: Person & { code: string }

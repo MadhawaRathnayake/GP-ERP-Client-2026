@@ -27,7 +27,6 @@ import type { Role } from "./types"
 const roleSchema = z.object({
   name: z.string().trim().min(1, "Role name is required").max(60, "Use at most 60 characters"),
   description: z.string().trim().max(500, "Use at most 500 characters"),
-  branchCode: z.string().trim().regex(/^[A-Z0-9]{1,10}$/, "Up to 10 capital letters or digits, e.g. GP01"),
   parentRoleId: z.string().min(1, "Select the managing role"),
 })
 
@@ -41,14 +40,14 @@ export function CreateRoleDialog({ roles, onCreated }: { roles: Role[]; onCreate
   const ownRoleId = me?.roleId ?? ""
   const form = useForm<RoleValues>({
     resolver: zodResolver(roleSchema),
-    defaultValues: { name: "", description: "", branchCode: "", parentRoleId: ownRoleId },
+    defaultValues: { name: "", description: "", parentRoleId: ownRoleId },
   })
   // A new role goes under the user's own role or a role below it; the Super Admin can put it anywhere.
   const parents = roles.filter((role) => me?.isSuperAdmin || role.id === ownRoleId || role.canManage)
 
   const onOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) form.reset({ name: "", description: "", branchCode: "", parentRoleId: ownRoleId })
+    if (!next) form.reset({ name: "", description: "", parentRoleId: ownRoleId })
   }
 
   const onSubmit = (values: RoleValues) => {
@@ -94,20 +93,6 @@ export function CreateRoleDialog({ roles, onCreated }: { roles: Role[]; onCreate
                   <FormControl>
                     <Input placeholder="What this role can do" {...field} />
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="branchCode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Branch code</FormLabel>
-                  <FormControl>
-                    <Input placeholder="GP01" {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
-                  </FormControl>
-                  <FormDescription>Goes into the invoice numbers this role's users make, e.g. 26NOV_GP01_14.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

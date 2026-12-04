@@ -21,7 +21,6 @@ import { rolesBelow, type Role } from "./types"
 const roleSchema = z.object({
   name: z.string().trim().min(1, "Role name is required").max(60, "Use at most 60 characters"),
   description: z.string().trim().max(500, "Use at most 500 characters"),
-  branchCode: z.string().trim().regex(/^[A-Z0-9]{1,10}$/, "Up to 10 capital letters or digits, e.g. GP01"),
   parentRoleId: z.string(),
 })
 
@@ -72,7 +71,7 @@ function RoleForm({ role, roles }: { role: Role; roles: Role[] }) {
   const updateRole = useUpdateRole()
   const form = useForm<RoleValues>({
     resolver: zodResolver(roleSchema),
-    defaultValues: { name: role.name, description: role.description, branchCode: role.branchCode, parentRoleId: role.parentRoleId ?? "" },
+    defaultValues: { name: role.name, description: role.description, parentRoleId: role.parentRoleId ?? "" },
   })
   const editable = role.canManage
   // Only the Super Admin moves a role, and never under itself or a role below it.
@@ -118,20 +117,6 @@ function RoleForm({ role, roles }: { role: Role; roles: Role[] }) {
                     <FormControl>
                       <Input placeholder="What this role can do" {...field} />
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="branchCode"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Branch code</FormLabel>
-                    <FormControl>
-                      <Input placeholder="GP01" {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
-                    </FormControl>
-                    <FormDescription>Goes into the invoice numbers this role's users make, e.g. 26NOV_GP01_14.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

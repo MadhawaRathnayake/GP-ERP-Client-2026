@@ -20,7 +20,7 @@ interface Person {
 
 export interface GoodsReceivedNoteSummary {
   id: number
-  // "GPGRN-0001", "GPGRN-0002", …
+  // "GR26DEC01000001"; GRNs made before keep "GPGRN-0001", …
   grnNumber: string
   internalRequisitionId: number
   // Its purchase order, for a local IR.

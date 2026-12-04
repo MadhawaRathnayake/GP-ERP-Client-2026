@@ -1,7 +1,7 @@
 // What PageLoader shows while a page waits (components/PageLoader.tsx): one at random. Keep them short (one line on a
 // laptop), kind and workplace-friendly. Add or remove freely.
 export const loadingQuotes: readonly string[] = [
-  "Counting every rupee twice, so you only have to once.",
+  "Waiting for Edison to come back…",
   "Teaching the spreadsheets some manners…",
   "Asking the warehouse nicely.",
   "Polishing the solar panels before you see them.",

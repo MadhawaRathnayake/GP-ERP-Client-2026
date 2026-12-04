@@ -86,9 +86,9 @@ export function serialProgress(invoice: Pick<Invoice, "items" | "serialPicks">) 
 
 export interface InvoiceSummary {
   id: number
-  // "26NOV_GP01_3-draft", given on create.
+  // "IN26DEC01000003-draft", given on create (invoices made before: "26NOV_GP01_3-draft").
   draftNumber: string
-  // "26NOV_GP01_14", given on finalize. Show invoiceNumberOf(invoice).
+  // "IN26DEC01000014", given on finalize (before: "26NOV_GP01_14"). Show invoiceNumberOf(invoice).
   invoiceNumber: string | null
   status: InvoiceStatus
   // null when made without a quotation.
