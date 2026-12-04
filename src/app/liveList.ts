@@ -5,8 +5,9 @@ import { ApiError } from "@/lib/http"
 // A document list kept live: the whole list ([key, "list"]) is loaded once per session, and after that the app's live
 // stream (app/liveEvents.ts) names the documents that changed, so only those rows are reloaded and merged in. While no
 // page has loaded the list, nothing is fetched. On (re)open and "resync" the newest 100 are reloaded: an older one
-// changed while the stream was down shows after the next page reload. A list that isn't ordered newest first (master
-// data) has no "newest 100", so it's loaded again instead. Each feature's live.ts sets one up.
+// changed while the stream was down shows after the next page reload. Master data has no "newest 100": it's fetched
+// again, which asks the server only for the rows changed since its last sync (app/browserStore.ts). Each feature's
+// live.ts sets one up.
 
 // Changes are fetched in batches, so many changes at once send one request per 100, not one each.
 const BATCH_MS = 250

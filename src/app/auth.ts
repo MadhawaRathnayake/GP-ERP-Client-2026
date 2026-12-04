@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
 
+import { claimSavedData, clearSavedData } from "@/app/browserStore"
 import { http } from "@/lib/http"
 
 // Mirrors PERMISSIONS in GP-ERP-Server/src/platform/security/permissions.ts. A screen shows when the user has <SCREEN>.VIEW.
@@ -121,7 +122,12 @@ export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (body: LoginBody) => (await http.post<CurrentUser>("/auth/login", body)).data,
-    onSuccess: (user) => queryClient.setQueryData(["me"], user),
+    // Master data saved in the browser stays only if this user saved it (app/browserStore.ts). Awaited, so the app
+    // doesn't start loading lists before that's settled.
+    onSuccess: async (user) => {
+      await claimSavedData(user.id)
+      queryClient.setQueryData(["me"], user)
+    },
   })
 }
 
@@ -134,6 +140,7 @@ export function useLogout() {
     onSettled: () => {
       navigate("/login", { replace: true })
       queryClient.clear()
+      void clearSavedData()
     },
   })
 }

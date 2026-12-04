@@ -1,14 +1,15 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { loadSavedList } from "@/app/browserStore"
 import { mergeRows } from "@/app/liveList"
-import { http, type SyncResult } from "@/lib/http"
+import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
 import { supplierRowFields, type NewSupplier, type Supplier, type SupplierRow, type SupplierUpdate } from "./types"
 
-// Every active supplier as a list row, in one request.
-export async function fetchSuppliers(): Promise<SupplierRow[]> {
-  const { data } = await http.get<SyncResult<SupplierRow>>("/suppliers/sync")
-  return data.rows
+// Every active supplier as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
+// browser plus what changed since, or every row in one request (app/browserStore.ts).
+export function fetchSuppliers(): Promise<SupplierRow[]> {
+  return loadSavedList<SupplierRow>("suppliers", "/suppliers/sync", supplierRowFields)
 }
 
 // The rows of the suppliers a live event named (at most 100), deleted ones included. Not cached by the server, so

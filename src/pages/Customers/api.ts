@@ -1,16 +1,17 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { loadSavedList } from "@/app/browserStore"
 import { mergeRows } from "@/app/liveList"
-import { http, type SyncResult } from "@/lib/http"
+import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
 
 import { customerRowFields, type Customer, type CustomerRow, type CustomerUpdate, type NewCustomer } from "./types"
 
-// Every active customer as a list row, in one request, so the grid can search, sort and page them in the browser.
-export async function fetchCustomers(): Promise<CustomerRow[]> {
-  const { data } = await http.get<SyncResult<CustomerRow>>("/customers/sync")
-  return data.rows
+// Every active customer as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
+// browser plus what changed since, or every row in one request (app/browserStore.ts).
+export function fetchCustomers(): Promise<CustomerRow[]> {
+  return loadSavedList<CustomerRow>("customers", "/customers/sync", customerRowFields)
 }
 
 export async function fetchCustomer(id: string): Promise<Customer> {

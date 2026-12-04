@@ -118,6 +118,7 @@ src/
 ├─ app/              ← Infrastructure (layout, providers). Rarely touched.
 │  ├─ auth.ts             ← signed-in user (`useMe`), `useCan(permission)`, login/logout, `PermissionKey`
 │  ├─ masterData.ts       ← customers, suppliers, products: loaded at sign-in, `useMasterData(lists)`
+│  ├─ browserStore.ts     ← master data saved in the browser (IndexedDB), per user, 7 days; `loadSavedList`
 │  ├─ settings.ts         ← company settings, `useFormat()` for money and dates
 │  ├─ theme.ts            ← light/dark/system and the colour theme (`useAppearance`), the list of themes
 │  └─ layout/navigation.ts ← sidebar links, each with the permission it needs
@@ -204,10 +205,15 @@ Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest 
   it, e.g. `staleTime: 30 * 60_000, gcTime: 60 * 60_000`. Never `staleTime` alone: without `gcTime` the cache is
   deleted 5 minutes after the last page using it closes. Single-record detail queries use the defaults.
 - **Big lists are live**: the documents (quotations, invoices, delivery notes, internal requisitions, purchase orders,
-  GRNs) and master data (customers, suppliers, products); a new one follows the same pattern: the whole list loads once per session (`staleTime` and `gcTime: Infinity`) and the live stream keeps it up to
-  date (`app/liveList.ts`: events → reload those rows by id → `mergeRows`; each feature's `live.ts` is a few lines of setup). Their mutations
-  patch the list (`setQueryData` + merge) and never invalidate it, which would download every row again; other features
-  refresh only their open records (`["<key>", "detail"]`).
+  GRNs) and master data (customers, suppliers, products). Each loads once per session (`staleTime` and `gcTime:
+  Infinity`) and the live stream keeps it up to date (`app/liveList.ts`: events → reload those rows by id → `mergeRows`;
+  each feature's `live.ts` is a few lines of setup). A document list loads only its window and searches the rest on the
+  server (Advanced search, see Infrastructure). Master data loads lean rows (`<Name>Row`, the fields in
+  `<name>RowFields`, matching the server's row schema) through `loadSavedList` (`app/browserStore.ts`): the copy saved in
+  the browser plus what changed since, or every row in one request; its query is a `queryOptions` (`customersQuery`)
+  that `app/masterData.ts` starts at sign-in. Their mutations patch the list (`setQueryData` + merge, a full record cut
+  down with `pick(record, <name>RowFields)`) and never invalidate it, which would download every row again; other
+  features refresh only their open records (`["<key>", "detail"]`).
 
 ## Design system
 

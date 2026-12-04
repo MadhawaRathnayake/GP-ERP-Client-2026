@@ -1,17 +1,18 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { loadSavedList } from "@/app/browserStore"
 import { mergeRows } from "@/app/liveList"
-import { http, type SyncResult } from "@/lib/http"
+import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
 
 import { withLatestStock, withLatestStockList } from "./stock"
 import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel } from "./types"
 
-// Every active product as a list row, in one request, so the grid can search, sort and page them in the browser.
-export async function fetchProducts(): Promise<ProductRow[]> {
-  const { data } = await http.get<SyncResult<ProductRow>>("/products/sync")
-  return data.rows
+// Every active product as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
+// browser plus what changed since, or every row in one request (app/browserStore.ts).
+export function fetchProducts(): Promise<ProductRow[]> {
+  return loadSavedList<ProductRow>("products", "/products/sync", productRowFields)
 }
 
 export async function fetchProduct(id: string): Promise<Product> {
