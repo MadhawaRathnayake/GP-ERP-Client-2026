@@ -98,6 +98,8 @@ export interface SalesOrderSummary {
   id: number
   orderNumber: string
   createdAt: string
+  // Its first document's branch: the quotation's, or the direct invoice's.
+  branchId: number
   type: QuotationType
   customer: Person & { code: string }
   quotation: { id: number; quotationNumber: string; quotationDate: string; status: QuotationStatus; grandTotal: number } | null

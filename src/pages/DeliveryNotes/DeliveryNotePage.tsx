@@ -22,6 +22,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { useBranchName } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/Quotations/types"
@@ -37,6 +38,7 @@ export function DeliveryNotePage() {
   const can = useCan()
   const format = useFormat()
   const { data: note, isPending, isError, error } = useDeliveryNote(id)
+  const branchName = useBranchName(note?.branchId)
   const isDraft = note?.status === "draft"
   // The verifier can be added or changed while it's a draft; the issuer comes after the verifier and issues it.
   const canSetVerifier = isDraft && can("DELIVERY_NOTES.SET_VERIFIER")
@@ -261,6 +263,7 @@ export function DeliveryNotePage() {
             <DeliveryNoteStatusLabel status={note.status} />
           </Info>
           {note.isImported && <Info label="Source">Imported from the old system</Info>}
+          <Info label="Branch">{branchName}</Info>
           <Info label="Created">{`${format.dateTime(note.createdAt)}${note.creator ? ` by ${note.creator.name}` : ""}`}</Info>
           <Info label="Issued">{note.issuedAt && format.dateTime(note.issuedAt)}</Info>
         </dl>

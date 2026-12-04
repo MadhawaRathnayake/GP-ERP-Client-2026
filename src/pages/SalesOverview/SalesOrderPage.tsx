@@ -20,6 +20,7 @@ import { StatusPill, type PillTone } from "@/components/StatusPill"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
+import { useBranchName } from "@/pages/Admin/api"
 import { deliveryNoteStatusLabels } from "@/pages/DeliveryNotes/types"
 import { isCancelled as isInvoiceCancelled, paymentDetailsLabels, paymentMethodLabels, statusLabels as invoiceStatusLabels } from "@/pages/Invoices/types"
 import { paymentTermsLabels, typeLabels } from "@/pages/Quotations/types"
@@ -34,6 +35,7 @@ export function SalesOrderPage() {
   const can = useCan()
   const format = useFormat()
   const { data: order, isPending, isError, error } = useSalesOrder(Number(id))
+  const branchName = useBranchName(order?.branchId)
 
   if (isPending || isError) {
     return (
@@ -204,6 +206,7 @@ export function SalesOrderPage() {
             <Field label="Order number">
               <span className="font-mono">{order.orderNumber}</span>
             </Field>
+            <Field label="Branch">{branchName}</Field>
             <Field label="Started">{format.dateTime(order.createdAt)}</Field>
           </DetailCard>
         </div>

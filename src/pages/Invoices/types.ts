@@ -129,6 +129,8 @@ export interface InvoiceSummary {
   cancelledAt: string | null
   // Imported from the old system: read only, it can't be cancelled here (its stock is as the old system left it).
   isImported: boolean
+  // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
+  branchId: number
   createdBy: string | null
   createdAt: string
   modifiedBy: string | null

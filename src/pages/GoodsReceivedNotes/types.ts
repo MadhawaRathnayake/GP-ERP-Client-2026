@@ -35,6 +35,8 @@ export interface GoodsReceivedNoteSummary {
   status: GoodsReceivedNoteStatus
   // Oldest first; dates are "YYYY-MM-DD".
   deliveries: { deliveryNo: number; receivedDate: string; supplierInvoiceNumber: string | null }[]
+  // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
+  branchId: number
   // Prepared by.
   createdBy: string | null
   creator: Person | null

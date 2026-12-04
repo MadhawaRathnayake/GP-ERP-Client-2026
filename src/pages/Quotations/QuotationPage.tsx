@@ -30,6 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { useBranchName } from "@/pages/Admin/api"
 import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
 import { useQuotationInvoices } from "@/pages/Invoices/api"
 import { invoiceNumberOf, statusLabels as invoiceStatusLabels, type InvoiceSummary } from "@/pages/Invoices/types"
@@ -247,6 +248,7 @@ const VAT_FROM = "2024-01-08"
 // The page's body: the old system's quotation screen, laid out like the printed quotation.
 function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoices: InvoiceSummary[] }) {
   const format = useFormat()
+  const branchName = useBranchName(quotation.branchId)
   const countryName = useCountryName()
   const { customer, items } = quotation
   const isVatApplicable = quotation.quotationDate >= VAT_FROM
@@ -435,6 +437,7 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
           )}
           <Info label="Terms">{quotation.terms}</Info>
           <Info label="Notes">{quotation.notes}</Info>
+          <Info label="Branch">{branchName}</Info>
           <Info label="Created">{format.dateTime(quotation.createdAt)}</Info>
           <Info label="Modified">{quotation.modifiedAt && format.dateTime(quotation.modifiedAt)}</Info>
         </dl>

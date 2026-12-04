@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { useBranchName } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { PurchaseOrderStatusLabel } from "@/pages/PurchaseOrders/PurchaseOrdersPage"
 import { isCancelled as isCancelledOrder } from "@/pages/PurchaseOrders/types"
@@ -46,6 +47,7 @@ export function InternalRequisitionPage() {
   const can = useCan()
   const format = useFormat()
   const { data: requisition, isPending, isError, error } = useInternalRequisition(id)
+  const branchName = useBranchName(requisition?.branchId)
   const approve = useApproveInternalRequisition()
   const reject = useRejectInternalRequisition()
   const cancel = useCancelInternalRequisition()
@@ -109,6 +111,7 @@ export function InternalRequisitionPage() {
           ],
         ] satisfies [string, ReactNode][])),
     ["ETA", requisition.eta ? format.date(requisition.eta) : "Not set"],
+    ["Branch", branchName ?? "—"],
     ["Prepared by", requisition.creator?.name ?? "—"],
     ["Created", when(requisition.createdAt, requisition.creator)],
     ...(isCancelled(status)

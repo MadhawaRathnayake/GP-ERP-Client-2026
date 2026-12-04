@@ -10,6 +10,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { useBranchName } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 
@@ -25,6 +26,7 @@ export function GoodsReceivedNotePage() {
   const can = useCan()
   const format = useFormat()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
+  const branchName = useBranchName(note?.branchId)
   // For "Record delivery" while something is still to come.
   const receipt = useOrderReceipt(String(note?.internalRequisitionId), note !== undefined)
 
@@ -66,6 +68,7 @@ export function GoodsReceivedNotePage() {
     ],
     ["Supplier", link(can("SUPPLIERS.VIEW"), `/suppliers/${note.supplierId}`, `${note.supplier.code} - ${note.supplier.name}`)],
     ["Supplier VAT number", note.supplier.vatNumber ?? "—"],
+    ["Branch", branchName ?? "—"],
     ["Prepared by", note.creator?.name ?? "—"],
     ["Created", format.dateTime(note.createdAt)],
   ]

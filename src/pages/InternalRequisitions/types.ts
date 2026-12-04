@@ -37,6 +37,8 @@ export interface InternalRequisitionSummary {
   cancelReason: string | null
   cancelledBy: string | null
   cancelledAt: string | null
+  // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
+  branchId: number
   // Prepared by.
   createdBy: string | null
   creator: Person | null

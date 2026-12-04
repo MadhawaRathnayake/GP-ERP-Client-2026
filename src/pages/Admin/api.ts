@@ -281,6 +281,13 @@ export function useDeleteBranch() {
   })
 }
 
+// The name of a document's branch (its branchId); undefined while the branches load. Deleted branches are in the list,
+// so an old document still shows its branch.
+export function useBranchName(id: number | undefined) {
+  const { data: branches } = useBranches()
+  return branches?.find((branch) => branch.id === id)?.name
+}
+
 // Which permissions the signed-in user may give to or take from the roles they manage, as the server checks it: the
 // Super Admin any; an admin only those their own role has, and never the Super-Admin-only ones.
 export function useCanGrant() {

@@ -41,6 +41,8 @@ export interface DeliveryNoteSummary {
   isImported: boolean
   oldItemVerifierName: string | null
   oldItemIssuerName: string | null
+  // The branch of the user who finalized its invoice (useBranchName in pages/Admin/api.ts).
+  branchId: number
   createdBy: string | null
   createdAt: string
   modifiedBy: string | null

@@ -149,6 +149,8 @@ export interface QuotationSummary {
   // notes are internal; terms are for the customer.
   notes: string | null
   terms: string | null
+  // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
+  branchId: number
   createdBy: string | null
   createdAt: string
   modifiedBy: string | null

@@ -10,6 +10,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { useBranchName } from "@/pages/Admin/api"
 import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
@@ -27,6 +28,7 @@ export function InvoicePage() {
   const can = useCan()
   const format = useFormat()
   const { data: invoice, isPending, isError, error } = useInvoice(id)
+  const branchName = useBranchName(invoice?.branchId)
   const finalizeInvoice = useFinalizeInvoice()
   const cancelInvoice = useCancelInvoice()
 
@@ -361,6 +363,7 @@ export function InvoicePage() {
           </Info>
           <Info label="Notes">{invoice.notes}</Info>
           {quotation && <Info label="Quotation created">{format.dateTime(quotation.createdAt)}</Info>}
+          <Info label="Branch">{branchName}</Info>
           <Info label="Created">{when(invoice.createdAt, invoice.creator)}</Info>
           <Info label="Finalized">{when(invoice.finalizedAt, invoice.finalizer)}</Info>
           {isCancelled(status) && <Info label="Cancelled">{when(invoice.cancelledAt, invoice.canceller)}</Info>}

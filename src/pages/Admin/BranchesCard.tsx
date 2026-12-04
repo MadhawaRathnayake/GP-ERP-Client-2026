@@ -67,7 +67,7 @@ export function BranchesCard() {
         <CardTitle>Branches</CardTitle>
         <CardDescription>
           Where staff work. Every user belongs to one, and the documents they make get its code in their number, so a
-          code never changes. A branch can be deleted only when nobody belongs to it.
+          code never changes. A branch can be deleted only when nobody belongs to it and no document was made there.
         </CardDescription>
         {can("BRANCHES.CREATE") && (
           <CardAction>

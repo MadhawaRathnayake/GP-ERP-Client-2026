@@ -96,6 +96,8 @@ export interface ProcurementOrderSummary {
   status: InternalRequisitionStatus
   isInternational: boolean
   createdAt: string
+  // The requisition's branch.
+  branchId: number
   eta: string | null
   // The purchase order's supplier, else the requisition's.
   supplier: Person & { code: string }

@@ -9,6 +9,7 @@ import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useBranchName } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ApprovalHistory, ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
@@ -33,6 +34,7 @@ export function PurchaseOrderPage() {
   const can = useCan()
   const format = useFormat()
   const { data: order, isPending, isError, error } = usePurchaseOrder(id)
+  const branchName = useBranchName(order?.branchId)
   const approve = useApprovePurchaseOrder()
   const reject = useRejectPurchaseOrder()
   const cancel = useCancelPurchaseOrder()
@@ -86,6 +88,7 @@ export function PurchaseOrderPage() {
     ["Supplier VAT number", order.supplier.vatNumber ?? "—"],
     ["Comments (printed)", order.comments ?? "—"],
     ["Remarks (internal)", order.remarks ?? "—"],
+    ["Branch", branchName ?? "—"],
     ["Created", when(order.createdAt, order.creator)],
     ...(isCancelled(status)
       ? ([

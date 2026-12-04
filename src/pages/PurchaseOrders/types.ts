@@ -59,6 +59,8 @@ export interface PurchaseOrderSummary {
   cancelReason: string | null
   cancelledBy: string | null
   cancelledAt: string | null
+  // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
+  branchId: number
   createdBy: string | null
   creator: Person | null
   createdAt: string
