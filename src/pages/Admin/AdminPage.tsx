@@ -5,6 +5,7 @@ import {
   ListChecksIcon,
   PencilIcon,
   ShieldCheckIcon,
+  StoreIcon,
   UserCheckIcon,
   UsersIcon,
   type LucideIcon,
@@ -23,8 +24,9 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-import { useRoles, useUsers } from "./api"
+import { useBranches, useRoles, useUsers } from "./api"
 import { ApprovalsCard } from "./ApprovalsCard"
+import { BranchesCard } from "./BranchesCard"
 import { CreateRoleDialog } from "./CreateRole"
 import { CreateProfileDialog } from "./CreateUser"
 import { DropdownsCard } from "./DropdownsCard"
@@ -45,8 +47,10 @@ export function AdminPage() {
   const format = useFormat()
   const canViewUsers = can("USERS.VIEW")
   const canViewRoles = can("ROLES.VIEW")
+  const canViewBranches = can("BRANCHES.VIEW")
   const users = useUsers(canViewUsers)
   const roles = useRoles(canViewRoles)
+  const branches = useBranches()
 
   // Rebuilt only when the data they use changes, so the grids keep stable columns.
   const userColumns = useMemo(
@@ -64,6 +68,7 @@ export function AdminPage() {
           ),
         }),
         userColumnHelper.accessor("roleName", { header: "Role" }),
+        userColumnHelper.accessor("branchName", { header: "Branch" }),
         userColumnHelper.accessor((user) => (user.isDeleted ? "Inactive" : "Active"), {
           id: "status",
           header: "Status",
@@ -128,7 +133,7 @@ export function AdminPage() {
   // Counted on the same values as the grids' columns, so a tab's count matches the rows its grid shows.
   const matches = (values: (string | number)[]) => !search || values.join("\n").toLowerCase().includes(search)
   const userMatches = users.data?.filter((user) =>
-    matches([user.name, user.email, user.roleName, user.isDeleted ? "Inactive" : "Active", user.createdAt]),
+    matches([user.name, user.email, user.roleName, user.branchName, user.isDeleted ? "Inactive" : "Active", user.createdAt]),
   ).length
   const roleMatches = roles.data?.filter((role) =>
     matches([
@@ -140,10 +145,14 @@ export function AdminPage() {
       users.data?.filter((user) => user.roleId === role.id).length ?? 0,
     ]),
   ).length
+  const branchMatches = branches.data?.filter((branch) =>
+    matches([branch.code, branch.name, branch.isDeleted ? "Deleted" : "Active", branch.createdAt]),
+  ).length
 
   const sections = [
     canViewUsers && { id: "users", label: "Users", icon: UsersIcon, count: userMatches },
     canViewRoles && { id: "roles", label: "Roles", icon: ShieldCheckIcon, count: roleMatches },
+    canViewBranches && { id: "branches", label: "Branches", icon: StoreIcon, count: branchMatches },
     can("SETTINGS.VIEW") && { id: "settings", label: "Company settings", icon: Building2Icon },
     can("DROPDOWNS.VIEW") && { id: "dropdowns", label: "Dropdowns", icon: ListChecksIcon },
     can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals", icon: CheckCheckIcon },
@@ -165,10 +174,11 @@ export function AdminPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {(canViewUsers || canViewRoles) && <SearchInput placeholder="Search users and roles…" />}
+        {(canViewUsers || canViewRoles || canViewBranches) && <SearchInput placeholder="Search users, roles and branches…" />}
         {canViewUsers && canViewRoles && can("USERS.CREATE") && (
           <CreateProfileDialog
             roles={roles.data?.filter((role) => role.canManage) ?? []}
+            branches={branches.data?.filter((branch) => !branch.isDeleted) ?? []}
             onCreated={() => openSection("users")}
           />
         )}
@@ -232,7 +242,7 @@ export function AdminPage() {
               icon={UsersIcon}
               tone="bg-chart-1/15 text-chart-1"
               title="Users"
-              description="Every user has a role, which decides what they can open and do."
+              description="Every user has a role, which decides what they can open and do, and works at a branch."
             >
               <DataGrid
                 columns={userColumns}
@@ -287,6 +297,7 @@ export function AdminPage() {
             </Panel>
           )}
 
+          {active?.id === "branches" && <BranchesCard />}
           {active?.id === "settings" && <SettingsCard />}
           {active?.id === "dropdowns" && <DropdownsCard />}
           {active?.id === "approvals" && <ApprovalsCard />}

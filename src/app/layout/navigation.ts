@@ -14,7 +14,7 @@ interface AppPage {
 }
 
 // The admin screen shows a card for each of these the user has, so its link needs any one of them.
-export const adminPermissions = ["USERS.VIEW", "ROLES.VIEW", "SETTINGS.VIEW", "DROPDOWNS.VIEW", "APPROVALS.VIEW"] as const
+export const adminPermissions = ["USERS.VIEW", "ROLES.VIEW", "SETTINGS.VIEW", "DROPDOWNS.VIEW", "APPROVALS.VIEW", "BRANCHES.VIEW"] as const
 
 // Whether `can` allows a page's permission (one key, or any one of several).
 export function canOpen(can: (permission: PermissionKey) => boolean, permission: PermissionKey | readonly PermissionKey[]) {

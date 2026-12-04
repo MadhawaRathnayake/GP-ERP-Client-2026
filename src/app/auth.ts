@@ -18,6 +18,10 @@ export type PermissionKey =
   | "DROPDOWNS.EDIT"
   | "APPROVALS.VIEW"
   | "APPROVALS.EDIT"
+  | "BRANCHES.VIEW"
+  | "BRANCHES.CREATE"
+  | "BRANCHES.EDIT"
+  | "BRANCHES.DELETE"
   | "DASHBOARD.VIEW"
   | "PRODUCTS.VIEW"
   | "PRODUCTS.CREATE"
@@ -87,7 +91,10 @@ export interface CurrentUser {
   email: string
   roleId: string
   roleName: string
-  // The one Super Admin: has every permission and is the only one who gives Settings, Dropdowns and Approvals.
+  // Where the user works; the documents they make get this branch. code: "01", "02", …
+  branch: { id: number; code: string; name: string }
+  // The one Super Admin: has every permission and is the only one who gives Settings, Dropdowns, Approvals and
+  // Branches.
   isSuperAdmin: boolean
   permissions: PermissionKey[]
 }

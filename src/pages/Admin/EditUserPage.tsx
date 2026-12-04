@@ -15,8 +15,8 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-import { useRoles, useUpdateUser, useUser } from "./api"
-import type { Role, User } from "./types"
+import { useBranches, useRoles, useUpdateUser, useUser } from "./api"
+import type { Branch, Role, User } from "./types"
 
 // Shown as a status; saved as `isDeleted`.
 const statuses = ["active", "inactive"] as const
@@ -35,6 +35,8 @@ const profileSchema = z.object({
     z.string().min(8, "Password must be at least 8 characters").max(200, "Use at most 200 characters"),
   ]),
   roleId: z.string().min(1, "Select a role"),
+  // A select's value is text; sent as a number.
+  branchId: z.string().min(1, "Select a branch"),
   status: z.enum(statuses),
 })
 
@@ -46,20 +48,23 @@ export function EditUserPage() {
   const { id = "" } = useParams()
   const user = useUser(id)
   const roles = useRoles()
+  const branches = useBranches()
 
   return (
     <div className="space-y-4">
       <TopBarActions>
         <BackButton to="/admin" label="Admin" />
       </TopBarActions>
-      {user.isPending || roles.isPending ? (
+      {user.isPending || roles.isPending || branches.isPending ? (
         <PageLoader />
       ) : user.isError ? (
         <QueryError error={user.error} />
       ) : roles.isError ? (
         <p className="text-sm text-destructive">Could not load roles: {roles.error.message}</p>
+      ) : branches.isError ? (
+        <p className="text-sm text-destructive">Could not load branches: {branches.error.message}</p>
       ) : (
-        <ProfileForm user={user.data} roles={roles.data} />
+        <ProfileForm user={user.data} roles={roles.data} branches={branches.data} />
       )}
     </div>
   )
@@ -68,7 +73,7 @@ export function EditUserPage() {
 // Mounts only once the user has loaded, so the form starts with their saved values. Users in the signed-in user's
 // branch can be fully edited; the signed-in user can change only their own name, email and password; anyone else is
 // read-only (the server enforces the same).
-function ProfileForm({ user, roles }: { user: User; roles: Role[] }) {
+function ProfileForm({ user, roles, branches }: { user: User; roles: Role[]; branches: Branch[] }) {
   const { data: me } = useMe()
   const updateUser = useUpdateUser()
   const format = useFormat()
@@ -76,6 +81,8 @@ function ProfileForm({ user, roles }: { user: User; roles: Role[] }) {
   const editable = user.canManage || isSelf
   // Only roles in the signed-in user's branch can be given; the current one stays listed so it shows.
   const roleOptions = roles.filter((role) => role.canManage || role.id === user.roleId)
+  // Deleted branches can't be given; the current one stays listed so it shows.
+  const branchOptions = branches.filter((branch) => !branch.isDeleted || branch.id === user.branchId)
   const form = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -83,15 +90,16 @@ function ProfileForm({ user, roles }: { user: User; roles: Role[] }) {
       email: user.email,
       password: "",
       roleId: user.roleId,
+      branchId: String(user.branchId),
       status: user.isDeleted ? "inactive" : "active",
     },
   })
 
-  const onSubmit = ({ password, status, roleId, ...values }: ProfileValues) => {
-    const access = isSelf ? {} : { roleId, isDeleted: status !== "active" }
+  const onSubmit = ({ password, status, roleId, branchId, ...values }: ProfileValues) => {
+    const access = isSelf ? {} : { roleId, branchId: Number(branchId), isDeleted: status !== "active" }
     updateUser.mutate(
       { id: user.id, ...values, ...access, password: password || undefined },
-      { onSuccess: () => form.reset({ ...values, roleId, status, password: "" }) },
+      { onSuccess: () => form.reset({ ...values, roleId, branchId, status, password: "" }) },
     )
   }
 
@@ -180,6 +188,33 @@ function ProfileForm({ user, roles }: { user: User; roles: Role[] }) {
                     </Select>
                     <FormDescription>
                       {isSelf ? "You can't change your own role." : "The user gets the permissions of this role."}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="branchId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Branch</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange} disabled={!user.canManage}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select a branch" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {branchOptions.map((branch) => (
+                          <SelectItem key={branch.id} value={String(branch.id)}>
+                            {branch.code} {branch.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {isSelf ? "You can't change your own branch." : "Where they work. The documents they make get this branch."}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

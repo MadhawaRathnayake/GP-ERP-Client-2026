@@ -49,6 +49,9 @@ export function ProfileMenu() {
               <div className="truncate font-medium text-foreground">{me.name}</div>
               <div className="truncate">{me.email}</div>
               <div className="truncate">{me.roleName}</div>
+              <div className="truncate">
+                {me.branch.code} {me.branch.name}
+              </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
           </>

@@ -6,7 +6,7 @@ export interface Permission {
   screenCode: string
   permissionCode: string
   description: string
-  // Only the Super Admin gives or takes it away (Settings, Dropdowns, Approvals).
+  // Only the Super Admin gives or takes it away (Settings, Dropdowns, Approvals, Branches).
   superAdminOnly: boolean
 }
 
@@ -59,6 +59,9 @@ export interface User {
   email: string
   roleId: string
   roleName: string
+  // Where the user works; the documents they make get this branch.
+  branchId: number
+  branchName: string
   isDeleted: boolean
   createdAt: string
   createdBy: string
@@ -73,10 +76,33 @@ export interface NewUser {
   email: string
   password: string
   roleId: string
+  branchId: number
 }
 
 // `password` is sent only when it is being replaced. `isDeleted: true` deactivates the user and signs them out.
 export type UserUpdate = Partial<NewUser & { isDeleted: boolean }> & { id: string }
+
+// Where staff work (sales, procurement, finance); every user belongs to one. The code is given by the server and never
+// changes: it goes into every new document number.
+export interface Branch {
+  id: number
+  // "01", "02", …; "01" is the Main Branch.
+  code: string
+  name: string
+  createdBy: string | null
+  createdAt: string
+  modifiedBy: string | null
+  modifiedAt: string | null
+  // true = deleted (only a branch nobody belongs to); it can be restored.
+  isDeleted: boolean
+}
+
+export interface NewBranch {
+  name: string
+}
+
+// `isDeleted: false` restores a deleted branch.
+export type BranchUpdate = Partial<NewBranch & { isDeleted: boolean }> & { id: number }
 
 // users = the users picked one by one; roles = every active user with one of the picked roles.
 export type UserDropdownSource = "users" | "roles"

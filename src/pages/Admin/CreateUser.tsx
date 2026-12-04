@@ -20,8 +20,10 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
+import { useMe } from "@/app/auth"
+
 import { useCreateUser } from "./api"
-import type { Role } from "./types"
+import type { Branch, Role } from "./types"
 
 const profileSchema = z.object({
   name: z
@@ -33,28 +35,33 @@ const profileSchema = z.object({
   email: z.email("Enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters").max(200, "Use at most 200 characters"),
   roleId: z.string().min(1, "Select a role"),
+  // A select's value is text; sent as a number.
+  branchId: z.string().min(1, "Select a branch"),
 })
 
 type ProfileValues = z.infer<typeof profileSchema>
 
 const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
 
-// `onCreated` runs after a successful save (the admin page then shows the Users tab).
-export function CreateProfileDialog({ roles, onCreated }: { roles: Role[]; onCreated?: () => void }) {
+// `branches`: the ones a user can be put in (not deleted). `onCreated` runs after a successful save (the admin page then
+// shows the Users tab).
+export function CreateProfileDialog({ roles, branches, onCreated }: { roles: Role[]; branches: Branch[]; onCreated?: () => void }) {
   const [open, setOpen] = useState(false)
+  const { data: me } = useMe()
   const createUser = useCreateUser()
-  const form = useForm<ProfileValues>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { name: "", email: "", password: "", roleId: "" },
-  })
+  // A new user usually works where the admin does.
+  const ownBranch = branches.find((branch) => branch.id === me?.branch.id)
+  const defaults = { name: "", email: "", password: "", roleId: "", branchId: ownBranch ? String(ownBranch.id) : "" }
+  const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), defaultValues: defaults })
 
+  // Reset on open too: the branches may have loaded after the dialog mounted.
   const onOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) form.reset()
+    form.reset(defaults)
   }
 
-  const onSubmit = (values: ProfileValues) => {
-    createUser.mutate(values, {
+  const onSubmit = ({ branchId, ...values }: ProfileValues) => {
+    createUser.mutate({ ...values, branchId: Number(branchId) }, {
       onSuccess: () => {
         onOpenChange(false)
         onCreated?.()
@@ -70,7 +77,7 @@ export function CreateProfileDialog({ roles, onCreated }: { roles: Role[]; onCre
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create profile</DialogTitle>
-          <DialogDescription>Add a user account and assign it a role.</DialogDescription>
+          <DialogDescription>Add a user account and assign it a role and a branch.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -134,6 +141,31 @@ export function CreateProfileDialog({ roles, onCreated }: { roles: Role[]; onCre
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="branchId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Branch</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select a branch" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {branches.map((branch) => (
+                        <SelectItem key={branch.id} value={String(branch.id)}>
+                          {branch.code} {branch.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>Where they work. The documents they make get this branch.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

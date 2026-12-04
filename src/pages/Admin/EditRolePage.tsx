@@ -207,7 +207,7 @@ function PermissionsForm({ role }: { role: Role }) {
               {role.isSystem
                 ? "The Super Admin role always has every permission, including new ones."
                 : editable
-                  ? "What every user with this role can open and do. You can give only permissions your own role has; Settings, Dropdowns and Approvals only the Super Admin gives."
+                  ? "What every user with this role can open and do. You can give only permissions your own role has; Settings, Dropdowns, Approvals and Branches only the Super Admin gives."
                   : "What every user with this role can open and do."}
             </CardDescription>
           </CardHeader>

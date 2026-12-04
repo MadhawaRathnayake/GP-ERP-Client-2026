@@ -6,6 +6,9 @@ import { http } from "@/lib/http"
 
 import type {
   ApprovalRule,
+  Branch,
+  BranchUpdate,
+  NewBranch,
   NewRole,
   NewUser,
   Permission,
@@ -204,6 +207,76 @@ export function useSaveApprovalRules() {
     },
     onError: (error) => {
       toast.error(`Could not save the approval setting: ${error.message}`)
+    },
+  })
+}
+
+// Includes deleted branches, so the Branches card can restore them; forms offer only the others.
+export async function fetchBranches(): Promise<Branch[]> {
+  const { data } = await http.get<Branch[]>("/branches", { params: { includeDeleted: true } })
+  return data
+}
+
+export async function createBranch(newBranch: NewBranch): Promise<Branch> {
+  const { data } = await http.post<Branch>("/branches", newBranch)
+  return data
+}
+
+export async function updateBranch({ id, ...changes }: BranchUpdate): Promise<Branch> {
+  const { data } = await http.patch<Branch>(`/branches/${id}`, changes)
+  return data
+}
+
+export async function deleteBranch(id: number): Promise<void> {
+  await http.delete(`/branches/${id}`)
+}
+
+// Every user may read them; they rarely change.
+export function useBranches() {
+  return useQuery({ queryKey: ["branches"], queryFn: fetchBranches, staleTime: 30 * 60_000, gcTime: 60 * 60_000 })
+}
+
+export function useCreateBranch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createBranch,
+    onSuccess: (branch) => {
+      void queryClient.invalidateQueries({ queryKey: ["branches"] })
+      toast.success(`Created branch ${branch.code} ${branch.name}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not create branch: ${error.message}`)
+    },
+  })
+}
+
+export function useUpdateBranch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updateBranch,
+    onSuccess: (branch) => {
+      void queryClient.invalidateQueries({ queryKey: ["branches"] })
+      // Users show their branch's name, the signed-in user's own one too.
+      void queryClient.invalidateQueries({ queryKey: ["users"] })
+      void queryClient.invalidateQueries({ queryKey: ["me"] })
+      toast.success(`Saved branch ${branch.code} ${branch.name}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save branch: ${error.message}`)
+    },
+  })
+}
+
+export function useDeleteBranch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteBranch,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["branches"] })
+      toast.success("Deleted the branch")
+    },
+    onError: (error) => {
+      toast.error(`Could not delete branch: ${error.message}`)
     },
   })
 }
