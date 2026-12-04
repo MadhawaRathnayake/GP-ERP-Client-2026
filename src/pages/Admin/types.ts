@@ -101,6 +101,26 @@ export interface NewBranch {
 // `isDeleted: false` restores a deleted branch.
 export type BranchUpdate = Partial<NewBranch & { isDeleted: boolean }> & { id: number }
 
+// Where stock physically is ("Main", "Replacement"). Not tied to branches or users: a worker picks one only where goods
+// are handled.
+export interface Warehouse {
+  id: number
+  name: string
+  createdBy: string | null
+  createdAt: string
+  modifiedBy: string | null
+  modifiedAt: string | null
+  // true = deleted; it can be restored.
+  isDeleted: boolean
+}
+
+export interface NewWarehouse {
+  name: string
+}
+
+// `isDeleted: false` restores a deleted warehouse.
+export type WarehouseUpdate = Partial<NewWarehouse & { isDeleted: boolean }> & { id: number }
+
 // users = the users picked one by one; roles = every active user with one of the picked roles.
 export type UserDropdownSource = "users" | "roles"
 

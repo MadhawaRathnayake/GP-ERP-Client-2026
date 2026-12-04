@@ -11,6 +11,7 @@ import type {
   NewBranch,
   NewRole,
   NewUser,
+  NewWarehouse,
   Permission,
   Role,
   RoleUpdate,
@@ -18,6 +19,8 @@ import type {
   UserDropdown,
   UserDropdownUpdate,
   UserUpdate,
+  Warehouse,
+  WarehouseUpdate,
 } from "./types"
 
 // Includes deactivated users so they can be found and reactivated.
@@ -286,6 +289,72 @@ export function useDeleteBranch() {
 export function useBranchName(id: number | undefined) {
   const { data: branches } = useBranches()
   return branches?.find((branch) => branch.id === id)?.name
+}
+
+// Includes deleted warehouses, so the Warehouses card can restore them; forms will offer only the others.
+export async function fetchWarehouses(): Promise<Warehouse[]> {
+  const { data } = await http.get<Warehouse[]>("/warehouses", { params: { includeDeleted: true } })
+  return data
+}
+
+export async function createWarehouse(newWarehouse: NewWarehouse): Promise<Warehouse> {
+  const { data } = await http.post<Warehouse>("/warehouses", newWarehouse)
+  return data
+}
+
+export async function updateWarehouse({ id, ...changes }: WarehouseUpdate): Promise<Warehouse> {
+  const { data } = await http.patch<Warehouse>(`/warehouses/${id}`, changes)
+  return data
+}
+
+export async function deleteWarehouse(id: number): Promise<void> {
+  await http.delete(`/warehouses/${id}`)
+}
+
+export function useWarehouses() {
+  return useQuery({ queryKey: ["warehouses"], queryFn: fetchWarehouses, staleTime: 30 * 60_000, gcTime: 60 * 60_000 })
+}
+
+export function useCreateWarehouse() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createWarehouse,
+    onSuccess: (warehouse) => {
+      void queryClient.invalidateQueries({ queryKey: ["warehouses"] })
+      toast.success(`Created warehouse ${warehouse.name}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not create warehouse: ${error.message}`)
+    },
+  })
+}
+
+export function useUpdateWarehouse() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updateWarehouse,
+    onSuccess: (warehouse) => {
+      void queryClient.invalidateQueries({ queryKey: ["warehouses"] })
+      toast.success(`Saved warehouse ${warehouse.name}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save warehouse: ${error.message}`)
+    },
+  })
+}
+
+export function useDeleteWarehouse() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteWarehouse,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["warehouses"] })
+      toast.success("Deleted the warehouse")
+    },
+    onError: (error) => {
+      toast.error(`Could not delete warehouse: ${error.message}`)
+    },
+  })
 }
 
 // Which permissions the signed-in user may give to or take from the roles they manage, as the server checks it: the

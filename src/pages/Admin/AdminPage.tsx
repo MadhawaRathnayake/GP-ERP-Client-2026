@@ -8,6 +8,7 @@ import {
   StoreIcon,
   UserCheckIcon,
   UsersIcon,
+  WarehouseIcon,
   type LucideIcon,
 } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
@@ -24,13 +25,14 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-import { useBranches, useRoles, useUsers } from "./api"
+import { useBranches, useRoles, useUsers, useWarehouses } from "./api"
 import { ApprovalsCard } from "./ApprovalsCard"
 import { BranchesCard } from "./BranchesCard"
 import { CreateRoleDialog } from "./CreateRole"
 import { CreateProfileDialog } from "./CreateUser"
 import { DropdownsCard } from "./DropdownsCard"
 import { SettingsCard } from "./SettingsCard"
+import { WarehousesCard } from "./WarehousesCard"
 import type { Role, User } from "./types"
 
 const userColumnHelper = createColumnHelper<GridFeatures, User>()
@@ -48,9 +50,11 @@ export function AdminPage() {
   const canViewUsers = can("USERS.VIEW")
   const canViewRoles = can("ROLES.VIEW")
   const canViewBranches = can("BRANCHES.VIEW")
+  const canViewWarehouses = can("WAREHOUSES.VIEW")
   const users = useUsers(canViewUsers)
   const roles = useRoles(canViewRoles)
   const branches = useBranches()
+  const warehouses = useWarehouses()
 
   // Rebuilt only when the data they use changes, so the grids keep stable columns.
   const userColumns = useMemo(
@@ -148,11 +152,15 @@ export function AdminPage() {
   const branchMatches = branches.data?.filter((branch) =>
     matches([branch.code, branch.name, branch.isDeleted ? "Deleted" : "Active", branch.createdAt]),
   ).length
+  const warehouseMatches = warehouses.data?.filter((warehouse) =>
+    matches([warehouse.name, warehouse.isDeleted ? "Deleted" : "Active", warehouse.createdAt]),
+  ).length
 
   const sections = [
     canViewUsers && { id: "users", label: "Users", icon: UsersIcon, count: userMatches },
     canViewRoles && { id: "roles", label: "Roles", icon: ShieldCheckIcon, count: roleMatches },
     canViewBranches && { id: "branches", label: "Branches", icon: StoreIcon, count: branchMatches },
+    canViewWarehouses && { id: "warehouses", label: "Warehouses", icon: WarehouseIcon, count: warehouseMatches },
     can("SETTINGS.VIEW") && { id: "settings", label: "Company settings", icon: Building2Icon },
     can("DROPDOWNS.VIEW") && { id: "dropdowns", label: "Dropdowns", icon: ListChecksIcon },
     can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals", icon: CheckCheckIcon },
@@ -174,7 +182,9 @@ export function AdminPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {(canViewUsers || canViewRoles || canViewBranches) && <SearchInput placeholder="Search users, roles and branches…" />}
+        {(canViewUsers || canViewRoles || canViewBranches || canViewWarehouses) && (
+          <SearchInput placeholder="Search users, roles, branches and warehouses…" />
+        )}
         {canViewUsers && canViewRoles && can("USERS.CREATE") && (
           <CreateProfileDialog
             roles={roles.data?.filter((role) => role.canManage) ?? []}
@@ -298,6 +308,7 @@ export function AdminPage() {
           )}
 
           {active?.id === "branches" && <BranchesCard />}
+          {active?.id === "warehouses" && <WarehousesCard />}
           {active?.id === "settings" && <SettingsCard />}
           {active?.id === "dropdowns" && <DropdownsCard />}
           {active?.id === "approvals" && <ApprovalsCard />}
