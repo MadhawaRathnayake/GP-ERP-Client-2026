@@ -7,6 +7,7 @@ import { z } from "zod"
 
 import { useCan, useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
+import { PageLoader } from "@/components/PageLoader"
 import { NoAccessPage, QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
@@ -149,7 +150,7 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
   const quotation = useQuotation(quotationId)
   const createInvoice = useCreateInvoice()
 
-  if (quotation.isPending) return <p className="text-sm text-muted-foreground">Loading quotation…</p>
+  if (quotation.isPending) return <PageLoader />
   if (quotation.isError) return <QueryError error={quotation.error} />
   const { status, isDeleted, quotationNumber } = quotation.data
   // The server refuses the others too; say why instead of showing a form that can't be saved.
@@ -183,7 +184,7 @@ function CreateDirect() {
   const salesManagers = useInvoiceSalesManagers(true)
   const createInvoice = useCreateDirectInvoice()
 
-  if (salesManagers.isPending) return <p className="text-sm text-muted-foreground">Loading sales managers…</p>
+  if (salesManagers.isPending) return <PageLoader />
   if (salesManagers.isError) return <QueryError error={salesManagers.error} />
   if (salesManagers.data.length === 0) {
     return (

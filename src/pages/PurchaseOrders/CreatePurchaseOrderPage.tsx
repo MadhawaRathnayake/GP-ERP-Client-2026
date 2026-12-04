@@ -7,6 +7,7 @@ import { z } from "zod"
 
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
+import { PageLoader } from "@/components/PageLoader"
 import { NoAccessPage, QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -106,7 +107,7 @@ function CreateFromRequisition({ requisitionId }: { requisitionId: string }) {
   const requisition = useInternalRequisition(requisitionId)
   const createOrder = useCreatePurchaseOrder()
 
-  if (requisition.isPending) return <p className="text-sm text-muted-foreground">Loading internal requisition…</p>
+  if (requisition.isPending) return <PageLoader />
   if (requisition.isError) return <QueryError error={requisition.error} />
   const { status, isInternational, purchaseOrder, internalRequisitionNumber: number } = requisition.data
   // The server refuses the others too; say why instead of showing a form that can't be saved.

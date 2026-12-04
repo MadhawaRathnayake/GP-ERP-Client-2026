@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -40,7 +41,7 @@ export function SerialItemPage() {
         <BackButton to="/serial-items" label="Serial numbers" />
       </TopBarActions>
         </TopBarActions>
-        {isPending ? <p className="text-sm text-muted-foreground">Loading unit…</p> : <QueryError error={error} />}
+        {isPending ? <DetailSkeleton label="Loading unit" /> : <QueryError error={error} />}
       </div>
     )
   }

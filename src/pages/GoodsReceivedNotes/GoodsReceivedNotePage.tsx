@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
@@ -33,7 +34,7 @@ export function GoodsReceivedNotePage() {
         <TopBarActions>
           <BackButton to="/goods-received-notes" label="Goods received notes" />
         </TopBarActions>
-        {isPending ? <p className="text-sm text-muted-foreground">Loading GRN…</p> : <QueryError error={error} />}
+        {isPending ? <DetailSkeleton label="Loading GRN" /> : <QueryError error={error} />}
       </div>
     )
   }

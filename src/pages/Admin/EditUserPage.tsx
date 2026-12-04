@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -52,7 +53,7 @@ export function EditUserPage() {
         <BackButton to="/admin" label="Admin" />
       </TopBarActions>
       {user.isPending || roles.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading profile…</p>
+        <PageLoader />
       ) : user.isError ? (
         <QueryError error={user.error} />
       ) : roles.isError ? (

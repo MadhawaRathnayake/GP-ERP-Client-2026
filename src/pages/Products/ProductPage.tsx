@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
@@ -51,7 +52,7 @@ export function ProductPage() {
         <TopBarActions>
           <BackButton to="/products" label="Products" />
         </TopBarActions>
-        {isPending ? <p className="text-sm text-muted-foreground">Loading product…</p> : <QueryError error={error} />}
+        {isPending ? <DetailSkeleton label="Loading product" /> : <QueryError error={error} />}
       </div>
     )
   }

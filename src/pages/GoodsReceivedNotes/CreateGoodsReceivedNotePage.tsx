@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 
 import { useSettings } from "@/app/settings"
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -79,7 +80,7 @@ function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: st
   const createNote = useCreateGoodsReceivedNote()
   const addDelivery = useAddDelivery()
 
-  if (receipt.isPending) return <p className="text-sm text-muted-foreground">Loading the order…</p>
+  if (receipt.isPending) return <PageLoader />
   if (receipt.isError) return <QueryError error={receipt.error} />
   // The server refuses it too; say why instead of showing a form that can't be saved.
   if (receipt.data.blockedReason) return <p className="text-sm text-muted-foreground">{receipt.data.blockedReason}.</p>

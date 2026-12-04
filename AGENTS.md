@@ -245,6 +245,10 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   (`type="submit" form="<id>"`) in the top bar; `mx-auto max-w-6xl`, an `h1`, then one `Card` (`gap-0 divide-y py-0
   shadow-card`) of `FormSection`s, each with its own icon and tone; required fields get `<RequiredMark />`; no
   "Optional" placeholders, only real examples; phone and email inputs set `inputMode`.
+- **Loading:** one look everywhere. A page waiting as a whole (a form, a list, a scan page, a page's code) shows
+  `<PageLoader />`; a detail page shows `DetailSkeleton`. Only a small part inside a page that is already showing (a
+  dialog's list, one card, a select's placeholder) may say "Loading…" in muted text. Never a plain "Loading…" text in
+  place of a whole page.
 - **Cards:** raised cards use `shadow-card` (from the theme). Empty values show `<Empty />` (a `Field` does it for
   null, undefined, false and ""). Phones and emails are `tel:` / `mailto:` links in `text-primary`.
 - **Responsive:** the app is used on desktop computers. The warehouse's Zebra TC21 is used only for the serial-number

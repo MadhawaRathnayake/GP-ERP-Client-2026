@@ -2,6 +2,7 @@ import { CheckCircle2Icon, Trash2Icon, XCircleIcon } from "lucide-react"
 import { useState } from "react"
 import { useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -23,7 +24,7 @@ export function InvoiceSerialsPage() {
   const release = useReleaseInvoiceSerial()
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Loading invoice…</p>
+  if (isPending) return <PageLoader />
   if (isError) return <QueryError error={error} />
 
   const lines = serialProgress(invoice)

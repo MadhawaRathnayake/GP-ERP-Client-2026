@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -20,7 +21,7 @@ export function EditInternalRequisitionPage() {
         <BackButton to={`/internal-requisitions/${id}`} label="Internal requisition" />
       </TopBarActions>
       {requisition.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading internal requisition…</p>
+        <PageLoader />
       ) : requisition.isError ? (
         <QueryError error={requisition.error} />
       ) : !isEditable(requisition.data.status) ? (

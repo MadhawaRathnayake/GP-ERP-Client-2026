@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { Pagination } from "@/components/Pagination"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { ListParams } from "@/lib/listParams"
@@ -40,7 +41,7 @@ interface PagedListProps<T> {
 export function PagedList<T>({ query, params, columns, label, filtered, getKey, rowHref }: PagedListProps<T>) {
   const navigate = useNavigate()
 
-  if (query.isPending) return <p className="text-sm text-muted-foreground">Loading {label}…</p>
+  if (query.isPending) return <PageLoader />
   if (query.error) {
     return (
       <p className="text-sm text-destructive">

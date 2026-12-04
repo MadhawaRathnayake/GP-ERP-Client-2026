@@ -1,4 +1,3 @@
-import { Loader2Icon } from "lucide-react"
 import { Suspense, useState } from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
 
@@ -45,9 +44,8 @@ export function AppLayout() {
 
   if (me.isPending) {
     return (
-      <div className="flex min-h-svh items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Loading…
+      <div className="flex min-h-svh items-center justify-center">
+        <PageLoader />
       </div>
     )
   }

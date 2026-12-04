@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -26,7 +27,7 @@ export function EditQuotationPage() {
         </TopBarActions>
       )}
       {quotation.isPending || salesManagers.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading quotation…</p>
+        <PageLoader />
       ) : quotation.isError ? (
         <QueryError error={quotation.error} />
       ) : salesManagers.isError ? (

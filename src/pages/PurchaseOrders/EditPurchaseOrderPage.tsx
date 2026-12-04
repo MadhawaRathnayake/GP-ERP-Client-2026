@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -20,7 +21,7 @@ export function EditPurchaseOrderPage() {
         <BackButton to={`/purchase-orders/${id}`} label="Purchase order" />
       </TopBarActions>
       {order.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading purchase order…</p>
+        <PageLoader />
       ) : order.isError ? (
         <QueryError error={order.error} />
       ) : !isEditable(order.data.status) ? (
@@ -41,7 +42,7 @@ function EditForm({ order }: { order: PurchaseOrder }) {
   const canViewRequisition = can("INTERNAL_REQUISITIONS.VIEW")
   const requisition = useInternalRequisition(String(order.internalRequisitionId), canViewRequisition)
 
-  if (canViewRequisition && requisition.isPending) return <p className="text-sm text-muted-foreground">Loading internal requisition…</p>
+  if (canViewRequisition && requisition.isPending) return <PageLoader />
   return (
     <PurchaseOrderForm
       title={`Edit purchase order ${order.purchaseOrderNumber}`}

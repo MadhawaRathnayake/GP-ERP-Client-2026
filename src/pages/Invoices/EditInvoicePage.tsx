@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -19,7 +20,7 @@ export function EditInvoicePage() {
         <BackButton to={`/invoices/${id}`} label="Invoice" />
       </TopBarActions>
       {invoice.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading invoice…</p>
+        <PageLoader />
       ) : invoice.isError ? (
         <QueryError error={invoice.error} />
       ) : invoice.data.status !== "draft" ? (

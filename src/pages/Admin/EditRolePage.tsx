@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom"
 import { z } from "zod"
 
 import { useMe, type PermissionKey } from "@/app/auth"
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -44,7 +45,7 @@ export function EditRolePage() {
         <BackButton to="/admin" label="Admin" />
       </TopBarActions>
       {role.isPending || roles.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading role…</p>
+        <PageLoader />
       ) : role.isError ? (
         <QueryError error={role.error} />
       ) : roles.isError ? (

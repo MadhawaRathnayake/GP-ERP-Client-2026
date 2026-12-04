@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
@@ -60,7 +61,7 @@ export function InternalRequisitionPage() {
         <TopBarActions>
           <BackButton to="/internal-requisitions" label="Internal requisitions" />
         </TopBarActions>
-        {isPending ? <p className="text-sm text-muted-foreground">Loading internal requisition…</p> : <QueryError error={error} />}
+        {isPending ? <DetailSkeleton label="Loading internal requisition" /> : <QueryError error={error} />}
       </div>
     )
   }

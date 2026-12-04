@@ -2,6 +2,7 @@ import { SaveIcon } from "lucide-react"
 import { useState } from "react"
 import { useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -21,7 +22,7 @@ export function GoodsReceivedNoteSerialsPage() {
   const [productId, setProductId] = useState<string | null>(null)
   const [units, setUnits] = useState<UnitInput[]>([])
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Loading GRN…</p>
+  if (isPending) return <PageLoader />
   if (isError) return <QueryError error={error} />
 
   const lines = note.items.filter((item) => item.product.trackingType === "serial" && item.receivedQuantity > 0)

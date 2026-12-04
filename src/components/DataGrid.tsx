@@ -22,6 +22,7 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
 import { useDeferredValue, useMemo, type ReactNode } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { Pagination } from "@/components/Pagination"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -188,7 +189,7 @@ export function DataGrid<T extends RowData>({
     )
   }
 
-  if (query.isPending) return <p className="text-sm text-muted-foreground">Loading {label}…</p>
+  if (query.isPending) return <PageLoader />
   if (query.error) {
     return (
       <p className="text-sm text-destructive">

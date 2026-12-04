@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
@@ -46,7 +47,7 @@ export function PurchaseOrderPage() {
         <TopBarActions>
           <BackButton to="/purchase-orders" label="Purchase orders" />
         </TopBarActions>
-        {isPending ? <p className="text-sm text-muted-foreground">Loading purchase order…</p> : <QueryError error={error} />}
+        {isPending ? <DetailSkeleton label="Loading purchase order" /> : <QueryError error={error} />}
       </div>
     )
   }

@@ -23,6 +23,7 @@ import { z } from "zod"
 import { useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
@@ -127,7 +128,7 @@ export function CreateQuotationPage() {
         </TopBarActions>
       )}
       {salesManagers.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading sales managers…</p>
+        <PageLoader />
       ) : salesManagers.isError ? (
         <QueryError error={salesManagers.error} />
       ) : salesManagers.data.length === 0 ? (

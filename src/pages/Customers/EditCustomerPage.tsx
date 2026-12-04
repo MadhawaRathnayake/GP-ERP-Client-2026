@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
 
+import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -22,7 +23,7 @@ export function EditCustomerPage() {
         </TopBarActions>
       )}
       {customer.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading customer…</p>
+        <PageLoader />
       ) : customer.isError ? (
         <QueryError error={customer.error} />
       ) : (
