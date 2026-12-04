@@ -10,7 +10,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { useBranchName } from "@/pages/Admin/api"
+import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 
@@ -27,6 +27,7 @@ export function GoodsReceivedNotePage() {
   const format = useFormat()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
   const branchName = useBranchName(note?.branchId)
+  const { data: warehouses } = useWarehouses()
   // For "Record delivery" while something is still to come.
   const receipt = useOrderReceipt(String(note?.internalRequisitionId), note !== undefined)
 
@@ -164,6 +165,7 @@ export function GoodsReceivedNotePage() {
               <li key={delivery.id} className="rounded-md border p-3 text-sm">
                 <p className="font-medium">
                   Delivery {delivery.deliveryNo} · {format.date(delivery.receivedDate)}
+                  {!delivery.isImported && ` · into ${warehouses?.find((warehouse) => warehouse.id === delivery.warehouseId)?.name ?? "…"}`}
                   {delivery.supplierInvoiceNumber && ` · supplier invoice ${delivery.supplierInvoiceNumber}`}
                   {delivery.isImported && <span className="font-normal text-muted-foreground"> · imported from the old system</span>}
                 </p>

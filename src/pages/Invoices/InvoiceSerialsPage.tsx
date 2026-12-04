@@ -7,8 +7,10 @@ import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
-import { scanFeedback } from "@/pages/SerialItems/scan"
+import { readScanWarehouse, saveScanWarehouse, scanFeedback } from "@/pages/SerialItems/scan"
 import { ScanInput } from "@/pages/SerialItems/ScanInput"
 
 import { useInvoice, useReleaseInvoiceSerial, useScanInvoiceSerial } from "./api"
@@ -17,12 +19,15 @@ import { invoiceNumberOf, serialProgress } from "./types"
 // The warehouse completes a draft on its phone (Zebra TC21): scan a serial for every unit of each serial-numbered line.
 // Anything works: the unit's serial, one of its accessory serials (e.g. the WiFi module's), or a pallet number (which
 // adds that pallet's units the line still needs). Each scan is saved at once, so nothing is lost if the phone drops.
+// Units are scanned in one warehouse (remembered on the phone): all units of an invoice come from the warehouse its
+// delivery note is issued from.
 export function InvoiceSerialsPage() {
   const { id = "" } = useParams()
   const { data: invoice, isPending, isError, error } = useInvoice(id)
   const scan = useScanInvoiceSerial()
   const release = useReleaseInvoiceSerial()
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
+  const [chosenWarehouseId, setChosenWarehouseId] = useState(readScanWarehouse)
 
   if (isPending) return <PageLoader />
   if (isError) return <QueryError error={error} />
@@ -30,14 +35,18 @@ export function InvoiceSerialsPage() {
   const lines = serialProgress(invoice)
   const unscanned = lines.reduce((total, line) => total + line.item.quantity - line.picks.length, 0)
   const isDraft = invoice.status === "draft"
+  // Once a unit is scanned, the rest must come from the same warehouse (the server refuses others).
+  const scannedIn = invoice.serialPicks.find((pick) => pick.serialItem.warehouseId !== null)?.serialItem.warehouseId ?? null
+  const warehouseId = scannedIn ?? chosenWarehouseId
 
   const report = (ok: boolean, text: string) => {
     scanFeedback(ok)
     setLast({ ok, text })
   }
-  const onScan = (code: string) =>
+  const onScan = (code: string) => {
+    if (warehouseId === null) return
     scan.mutate(
-      { id: invoice.id, code },
+      { id: invoice.id, code, warehouseId },
       {
         onSuccess: ({ added, skipped }) =>
           report(
@@ -49,6 +58,7 @@ export function InvoiceSerialsPage() {
         onError: (scanError) => report(false, scanError.message),
       },
     )
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -64,7 +74,27 @@ export function InvoiceSerialsPage() {
         <p className="text-sm text-muted-foreground">Serials are scanned on a draft; this invoice isn&apos;t one any more.</p>
       ) : (
         <>
-          <ScanInput onScan={onScan} disabled={scan.isPending || unscanned === 0} placeholder="Scan a serial, WiFi serial or pallet" />
+          <div className="space-y-1.5">
+            <Label htmlFor="scan-warehouse">Warehouse the units come from</Label>
+            <WarehouseSelect
+              id="scan-warehouse"
+              value={warehouseId}
+              disabled={scannedIn !== null}
+              onChange={(id) => {
+                setChosenWarehouseId(id)
+                saveScanWarehouse(id)
+              }}
+              className="h-12 w-full"
+            />
+            {scannedIn !== null && (
+              <p className="text-xs text-muted-foreground">All units of an invoice come from one warehouse. Take the scanned units off to change it.</p>
+            )}
+          </div>
+          <ScanInput
+            onScan={onScan}
+            disabled={scan.isPending || unscanned === 0 || warehouseId === null}
+            placeholder={warehouseId === null ? "Choose the warehouse first" : "Scan a serial, WiFi serial or pallet"}
+          />
           <p className={cn("text-sm font-medium", unscanned === 0 && "text-primary")}>
             {unscanned === 0 ? "Every unit is scanned: the invoice can be finalized." : `${unscanned} unit(s) still to scan`}
           </p>

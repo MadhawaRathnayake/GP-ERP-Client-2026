@@ -53,10 +53,11 @@ export async function cancelInvoice(id: number): Promise<Invoice> {
 }
 
 // One scan on a draft: a unit's serial, an accessory serial or a pallet number.
-export async function scanInvoiceSerial({ id, code }: { id: number; code: string }) {
+// One scan, in the warehouse the phone is in: the unit must be in stock there, as the invoice's other scanned units.
+export async function scanInvoiceSerial({ id, ...body }: { id: number; code: string; warehouseId: number }) {
   const { data } = await http.post<{ added: { serialItemId: number; serialNumber: string; sku: string }[]; skipped: number }>(
     `/invoices/${id}/serials/scan`,
-    { code },
+    body,
   )
   return data
 }

@@ -21,8 +21,10 @@ import {
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
-import { useBranchName } from "@/pages/Admin/api"
+import { useBranchName, useWarehouseName } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/Quotations/types"
@@ -39,10 +41,12 @@ export function DeliveryNotePage() {
   const format = useFormat()
   const { data: note, isPending, isError, error } = useDeliveryNote(id)
   const branchName = useBranchName(note?.branchId)
+  const warehouseName = useWarehouseName(note?.warehouseId)
   const isDraft = note?.status === "draft"
-  // The verifier can be added or changed while it's a draft; the issuer comes after the verifier and issues it.
+  // The verifier (with the warehouse) can be added or changed while it's a draft; the issuer comes after them and
+  // issues it. A note verified before warehouses were asked is verified again first.
   const canSetVerifier = isDraft && can("DELIVERY_NOTES.SET_VERIFIER")
-  const canSetIssuer = isDraft && note.itemVerifierId !== null && can("DELIVERY_NOTES.SET_ISSUER")
+  const canSetIssuer = isDraft && note.itemVerifierId !== null && note.warehouseId !== null && can("DELIVERY_NOTES.SET_ISSUER")
   const verifiers = useItemVerifiers(canSetVerifier)
   const issuers = useItemIssuers(canSetIssuer)
   const setVerifier = useSetItemVerifier()
@@ -61,6 +65,8 @@ export function DeliveryNotePage() {
 
   const { invoice } = note
   const { customer } = invoice
+  // The verifier's warehouse: the note's, else where the scanned units are (all in one warehouse), else asked.
+  const unitsIn = invoice.serialPicks.find((pick) => pick.serialItem.warehouseId !== null)?.serialItem.warehouseId ?? null
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
   // The printed "Order Date": the invoice's date in the company's timezone, "16-11-2026".
   const orderDate = new Intl.DateTimeFormat("en-GB", { timeZone: settings?.timezone, day: "2-digit", month: "2-digit", year: "numeric" })
@@ -88,25 +94,28 @@ export function DeliveryNotePage() {
           <PersonDialog
             icon={UserCheckIcon}
             label={note.itemVerifierId ? "Change verifier" : "Add verifier"}
-            description="The person who checks the items against the invoice."
+            description="The person who checks the items against the invoice, and the warehouse the items leave from. That warehouse must hold them."
             current={note.itemVerifierId}
+            warehouse={{ current: note.warehouseId, suggested: note.warehouseId ?? unitsIn }}
             users={verifiers.data}
             loadError={verifiers.error?.message}
             pending={setVerifier.isPending}
-            onSave={(userId, close) => setVerifier.mutate({ id: note.id, userId }, { onSuccess: close })}
+            onSave={(userId, warehouseId, close) =>
+              warehouseId !== null && setVerifier.mutate({ id: note.id, userId, warehouseId }, { onSuccess: close })
+            }
           />
         )}
         {canSetIssuer && (
           <PersonDialog
             icon={UserPlusIcon}
             label="Add issuer"
-            description={`The person who issues the items. It can't be the item verifier (${note.itemVerifier?.name}). This issues the delivery note: its items leave stock in the Main warehouse, and neither person can be changed after it.`}
+            description={`The person who issues the items. It can't be the item verifier (${note.itemVerifier?.name}). This issues the delivery note: its items leave stock in ${warehouseName ?? "the warehouse"}, and neither person nor the warehouse can be changed after it.`}
             current={null}
             // The issuer has to be someone other than the verifier.
             users={issuers.data?.filter((user) => user.id !== note.itemVerifierId)}
             loadError={issuers.error?.message}
             pending={setIssuer.isPending}
-            onSave={(userId, close) => setIssuer.mutate({ id: note.id, userId }, { onSuccess: close })}
+            onSave={(userId, _warehouseId, close) => setIssuer.mutate({ id: note.id, userId }, { onSuccess: close })}
           />
         )}
         {/* Two copies of the same note, as in the old system. A cancelled note has none. */}
@@ -264,6 +273,7 @@ export function DeliveryNotePage() {
           </Info>
           {note.isImported && <Info label="Source">Imported from the old system</Info>}
           <Info label="Branch">{branchName}</Info>
+          <Info label="Warehouse">{note.warehouseId !== null ? warehouseName : isDraft && note.itemVerifierId && "Not picked yet: change the verifier to pick it"}</Info>
           <Info label="Created">{`${format.dateTime(note.createdAt)}${note.creator ? ` by ${note.creator.name}` : ""}`}</Info>
           <Info label="Issued">{note.issuedAt && format.dateTime(note.issuedAt)}</Info>
         </dl>
@@ -327,20 +337,29 @@ interface PersonDialogProps {
   label: string
   description: string
   current: string | null
+  // Also asks the warehouse (the verifier): the note's current one, and the one to start with.
+  warehouse?: { current: number | null; suggested: number | null }
   // undefined while loading.
   users: DropdownUser[] | undefined
   loadError: string | undefined
   pending: boolean
-  onSave: (userId: string, close: () => void) => void
+  // warehouseId is null when the dialog doesn't ask it.
+  onSave: (userId: string, warehouseId: number | null, close: () => void) => void
 }
 
-// Picks one user from a dropdown set up in Admin → Dropdowns.
-function PersonDialog({ icon, label, description, current, users, loadError, pending, onSave }: PersonDialogProps) {
+// Picks one user from a dropdown set up in Admin → Dropdowns (and, for the verifier, the warehouse).
+function PersonDialog({ icon, label, description, current, warehouse, users, loadError, pending, onSave }: PersonDialogProps) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState("")
+  const [warehouseId, setWarehouseId] = useState<number | null>(null)
+  const unchanged = picked === current && warehouseId === (warehouse?.current ?? null)
+  const canSave = picked !== "" && (!warehouse || warehouseId !== null) && !unchanged && !pending
 
   const onOpenChange = (next: boolean) => {
-    if (next) setPicked(current ?? "")
+    if (next) {
+      setPicked(current ?? "")
+      setWarehouseId(warehouse?.suggested ?? null)
+    }
     setOpen(next)
   }
 
@@ -374,11 +393,17 @@ function PersonDialog({ icon, label, description, current, users, loadError, pen
             </SelectContent>
           </Select>
         )}
+        {warehouse && (
+          <div className="space-y-1.5">
+            <Label htmlFor="note-warehouse">Warehouse the items leave from</Label>
+            <WarehouseSelect id="note-warehouse" value={warehouseId} onChange={setWarehouseId} className="w-full" />
+          </div>
+        )}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">Back</Button>
           </DialogClose>
-          <Button disabled={!picked || picked === current || pending} onClick={() => onSave(picked, () => setOpen(false))}>
+          <Button disabled={!canSave} onClick={() => onSave(picked, warehouseId, () => setOpen(false))}>
             {pending ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>

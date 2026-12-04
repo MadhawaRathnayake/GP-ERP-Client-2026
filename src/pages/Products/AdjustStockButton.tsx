@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { useSerialItems } from "@/pages/SerialItems/api"
 import type { UnitInput } from "@/pages/SerialItems/types"
 import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
@@ -28,13 +29,15 @@ type Mode = "add" | "remove" | "register"
 
 // Adds stock or takes it out by hand, with a reason the server keeps on the stock movement. A quantity-tracked product
 // takes a number; a serial-tracked one adds units by scanning their serials, removes units it has in stock, or
-// registers serials for old stock that was counted without them (stock doesn't change).
+// registers serials for old stock that was counted without them (stock doesn't change). Always in one warehouse,
+// picked each time: the server refuses taking out more than that warehouse holds, or a unit that isn't in it.
 export function AdjustStockButton({ product }: { product: Product }) {
   const can = useCan()
   const adjustStock = useAdjustStock()
   const serial = product.trackingType === "serial"
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<Mode>("add")
+  const [warehouseId, setWarehouseId] = useState<number | null>(null)
   const [quantity, setQuantity] = useState("")
   const [reason, setReason] = useState("")
   const [units, setUnits] = useState<UnitInput[]>([])
@@ -51,6 +54,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
   const changeOpen = (next: boolean) => {
     if (!next) {
       setMode("add")
+      setWarehouseId(null)
       setQuantity("")
       setReason("")
       setUnits([])
@@ -69,10 +73,11 @@ export function AdjustStockButton({ product }: { product: Product }) {
   const tooMany = !serial && mode === "remove" && amount > product.stockAvailable
   const count = !serial ? amount : mode === "remove" ? removeIds.length : units.length
   const after = mode === "add" ? product.stockAvailable + count : mode === "remove" ? product.stockAvailable - count : product.stockAvailable
-  const ready = count > 0 && !tooMany && reason.trim() !== ""
+  const ready = count > 0 && !tooMany && reason.trim() !== "" && warehouseId !== null
 
   const save = () => {
-    const base = { id: product.id, reason: reason.trim() }
+    if (warehouseId === null) return
+    const base = { id: product.id, warehouseId, reason: reason.trim() }
     const body = !serial
       ? { ...base, quantity: mode === "add" ? amount : -amount }
       : mode === "add"
@@ -111,6 +116,11 @@ export function AdjustStockButton({ product }: { product: Product }) {
                 {label}
               </Button>
             ))}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="adjust-warehouse">Warehouse</Label>
+            <WarehouseSelect id="adjust-warehouse" value={warehouseId} onChange={setWarehouseId} />
           </div>
 
           {!serial && (

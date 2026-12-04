@@ -83,7 +83,8 @@ export type StockLevel = Pick<Product, "id" | "stockAvailable" | "stockVersion">
 // Stock changed by hand, with the reason (PRODUCTS.ADJUST_STOCK). Exactly one of: quantity (quantity-tracked: + adds,
 // - takes); add, remove or register (serial-tracked: its stock moves with its units; register gives serials to old
 // stock that was counted without them, and doesn't change stock).
-export type StockAdjustment = { id: string; reason: string } & (
+// warehouseId: the warehouse whose stock changes.
+export type StockAdjustment = { id: string; warehouseId: number; reason: string } & (
   | { quantity: number }
   | { add: UnitInput[] }
   | { remove: number[] }

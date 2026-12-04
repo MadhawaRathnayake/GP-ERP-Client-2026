@@ -71,6 +71,8 @@ export interface InvoiceSerialPick {
     id: number
     serialNumber: string
     palletNumber: string | null
+    // Where the unit is (all of an invoice's units are in one warehouse); null once its delivery note is issued.
+    warehouseId: number | null
     accessories: { serialNumber: string; accessory: { name: string } }[]
   }
 }

@@ -30,9 +30,17 @@ export async function addDelivery({ id, ...delivery }: DeliveryFields & { id: nu
   return data
 }
 
-// Serials for units of a serial-tracked line; each unit goes into stock.
-export async function addSerials({ id, productId, units }: { id: number; productId: string; units: UnitInput[] }): Promise<GoodsReceivedNote> {
-  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/serials`, { productId, units })
+// Serials for units of a serial-tracked line; each unit goes into stock in the warehouse.
+export async function addSerials({
+  id,
+  ...body
+}: {
+  id: number
+  warehouseId: number
+  productId: string
+  units: UnitInput[]
+}): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/serials`, body)
   return data
 }
 

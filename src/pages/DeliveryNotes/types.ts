@@ -34,6 +34,8 @@ export interface DeliveryNoteSummary {
   itemVerifier: Person | null
   itemIssuerId: string | null
   itemIssuer: Person | null
+  // Where the goods leave from: picked with the verifier, changeable until issued (useWarehouseName in pages/Admin/api.ts).
+  warehouseId: number | null
   // When the issuer was added.
   issuedAt: string | null
   // Imported from the old system, whose verifier and issuer were typed names (kept below); they're linked to users only
@@ -84,6 +86,8 @@ export interface DeliveryNote extends Omit<DeliveryNoteSummary, "invoice"> {
         id: number
         serialNumber: string
         palletNumber: string | null
+        // Where the unit is; null once issued.
+        warehouseId: number | null
         accessories: { serialNumber: string; accessory: { name: string } }[]
       }
     }[]

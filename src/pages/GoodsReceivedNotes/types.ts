@@ -71,6 +71,8 @@ export interface GoodsReceivedNoteDelivery {
   // Recorded in the old system: already in stock there, so its units aren't asked for serials (serialsMissing leaves
   // them out).
   isImported: boolean
+  // Where the goods arrived (useWarehouseName gives its name).
+  warehouseId: number
   items: { productId: string; product: { sku: string; title: string }; quantity: number; remarks: string | null }[]
   creator: Person | null
   createdAt: string
@@ -104,6 +106,8 @@ export interface OrderReceipt {
 }
 
 export interface DeliveryFields {
+  // Where the goods arrived; counted goods go into its stock.
+  warehouseId: number
   receivedDate: string
   supplierInvoiceNumber: string | null
   remarks: string | null

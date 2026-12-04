@@ -7,20 +7,25 @@ import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
+import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scan"
 import type { UnitInput } from "@/pages/SerialItems/types"
 import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
 
 import { useAddSerials, useGoodsReceivedNote } from "./api"
 
 // The last step of a delivery, on the warehouse's phone (Zebra TC21): pick a serial-tracked line, scan each unit (and
-// its accessories), save. Each saved unit goes into stock. Can be done in parts: what isn't saved yet stays on screen.
+// its accessories), save. Each saved unit goes into stock in the warehouse picked at the top (remembered on the
+// phone). Can be done in parts: what isn't saved yet stays on screen.
 export function GoodsReceivedNoteSerialsPage() {
   const { id = "" } = useParams()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
   const addSerials = useAddSerials()
   const [productId, setProductId] = useState<string | null>(null)
   const [units, setUnits] = useState<UnitInput[]>([])
+  const [warehouseId, setWarehouseId] = useState(readScanWarehouse)
 
   if (isPending) return <PageLoader />
   if (isError) return <QueryError error={error} />
@@ -35,6 +40,19 @@ export function GoodsReceivedNoteSerialsPage() {
         <BackButton to={`/goods-received-notes/${note.id}`} label={note.grnNumber} />
       </TopBarActions>
       <h1 className="text-xl font-semibold">Serial numbers for {note.grnNumber}</h1>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="scan-warehouse">Warehouse the units go into</Label>
+        <WarehouseSelect
+          id="scan-warehouse"
+          value={warehouseId}
+          onChange={(id) => {
+            setWarehouseId(id)
+            saveScanWarehouse(id)
+          }}
+          className="h-12 w-full"
+        />
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {lines.map((item) => (
@@ -68,13 +86,14 @@ export function GoodsReceivedNoteSerialsPage() {
           <UnitsEditor key={line.productId} productId={line.productId} units={units} onChange={setUnits} target={line.serialsMissing} />
           <Button
             className="h-12 w-full"
-            disabled={addSerials.isPending || units.length === 0}
+            disabled={addSerials.isPending || units.length === 0 || warehouseId === null}
             onClick={() =>
-              addSerials.mutate({ id: note.id, productId: line.productId, units }, { onSuccess: () => setUnits([]) })
+              warehouseId !== null &&
+              addSerials.mutate({ id: note.id, warehouseId, productId: line.productId, units }, { onSuccess: () => setUnits([]) })
             }
           >
             <SaveIcon />
-            {addSerials.isPending ? "Saving…" : `Save ${units.length} unit(s) into stock`}
+            {addSerials.isPending ? "Saving…" : warehouseId === null ? "Choose the warehouse first" : `Save ${units.length} unit(s) into stock`}
           </Button>
         </div>
       )}

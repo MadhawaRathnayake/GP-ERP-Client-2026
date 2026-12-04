@@ -9,6 +9,7 @@ import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
+import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -20,6 +21,8 @@ import { useAddDelivery, useCreateGoodsReceivedNote, useOrderReceipt } from "./a
 import type { DeliveryFields, OrderReceipt } from "./types"
 
 const schema = z.object({
+  // Starts empty (null). `: boolean` keeps the field's type number | null, so the form's input and output types match.
+  warehouseId: z.number().nullable().refine((id): boolean => id !== null, "Choose where the goods arrived"),
   receivedDate: z.string().min(1, "Choose the date"),
   supplierInvoiceNumber: z.string().trim().max(100),
   remarks: z.string().trim().max(500),
@@ -127,6 +130,8 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
   const form = useForm<DeliveryValues>({
     resolver: zodResolver(schema),
     defaultValues: {
+      // Asked every time (decision 7 of the warehouses plan): no default, so goods never land somewhere by accident.
+      warehouseId: null,
       // Dated today (company timezone, YYYY-MM-DD) unless changed.
       receivedDate: new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone }),
       supplierInvoiceNumber: "",
@@ -145,6 +150,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
 
   const submit = (values: DeliveryValues) =>
     onSubmit({
+      warehouseId: values.warehouseId!,
       receivedDate: values.receivedDate,
       supplierInvoiceNumber: values.supplierInvoiceNumber || null,
       remarks: values.remarks || null,
@@ -174,7 +180,20 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                 </div>
               ))}
             </dl>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <FormField
+                control={form.control}
+                name="warehouseId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Warehouse</FormLabel>
+                    <FormControl>
+                      <WarehouseSelect value={field.value} onChange={field.onChange} className="w-full" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="receivedDate"

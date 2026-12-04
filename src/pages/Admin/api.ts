@@ -315,6 +315,12 @@ export function useWarehouses() {
   return useQuery({ queryKey: ["warehouses"], queryFn: fetchWarehouses, staleTime: 30 * 60_000, gcTime: 60 * 60_000 })
 }
 
+// A warehouse's name, for a document or unit that names it by id (deleted ones included).
+export function useWarehouseName(id: number | null | undefined) {
+  const { data: warehouses } = useWarehouses()
+  return warehouses?.find((warehouse) => warehouse.id === id)?.name
+}
+
 export function useCreateWarehouse() {
   const queryClient = useQueryClient()
   return useMutation({
