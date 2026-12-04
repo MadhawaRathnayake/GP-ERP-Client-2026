@@ -16,13 +16,15 @@ export interface SerialItemFilter {
   search?: string
   productId?: string
   status?: SerialItemStatus
+  // Only the units in this warehouse.
+  warehouseId?: number
   limit?: number
 }
 
 // Searched on the server: there can be far too many units to load them all.
-export async function fetchSerialItems({ search, productId, status, limit = 50 }: SerialItemFilter): Promise<SerialItemPage> {
+export async function fetchSerialItems({ search, productId, status, warehouseId, limit = 50 }: SerialItemFilter): Promise<SerialItemPage> {
   const { data } = await http.get<SerialItemPage>("/serial-items", {
-    params: { search: search || undefined, productId, status, limit, page: 1 },
+    params: { search: search || undefined, productId, status, warehouseId, limit, page: 1 },
   })
   return data
 }

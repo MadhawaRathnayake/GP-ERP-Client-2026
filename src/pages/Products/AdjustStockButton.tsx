@@ -18,12 +18,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
+import { useWarehouseName } from "@/pages/Admin/api"
 import { useSerialItems } from "@/pages/SerialItems/api"
 import type { UnitInput } from "@/pages/SerialItems/types"
 import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
 
 import { useAdjustStock } from "./api"
-import type { Product } from "./types"
+import { onHandIn, type Product } from "./types"
 
 type Mode = "add" | "remove" | "register"
 
@@ -43,13 +44,18 @@ export function AdjustStockButton({ product }: { product: Product }) {
   const [units, setUnits] = useState<UnitInput[]>([])
   const [removeIds, setRemoveIds] = useState<number[]>([])
   const [search, setSearch] = useState("")
+  const warehouseName = useWarehouseName(warehouseId)
+  // Everything below is about the picked warehouse: what it holds, and its units.
+  const onHere = warehouseId === null ? 0 : onHandIn(product, warehouseId)
+  const loadUnits = open && serial && warehouseId !== null && can("SERIAL_ITEMS.VIEW")
   const inStock = useSerialItems(
-    { productId: product.id, status: "inStock", search, limit: 100 },
-    open && serial && can("SERIAL_ITEMS.VIEW"),
+    { productId: product.id, status: "inStock", warehouseId: warehouseId ?? undefined, search, limit: 100 },
+    loadUnits,
   )
-  // Units in stock without filtering, for the "without a serial" figure.
-  const unitCount = useSerialItems({ productId: product.id, status: "inStock", limit: 1 }, open && serial && can("SERIAL_ITEMS.VIEW"))
-  const withoutSerial = unitCount.data ? product.stockAvailable - unitCount.data.total : 0
+  // Every unit in the warehouse (in stock, or sold and not yet issued): on hand beyond them has no serial yet, as the
+  // server counts it for Register.
+  const unitCount = useSerialItems({ productId: product.id, warehouseId: warehouseId ?? undefined, limit: 1 }, loadUnits)
+  const withoutSerial = unitCount.data ? onHere - unitCount.data.total : 0
 
   const changeOpen = (next: boolean) => {
     if (!next) {
@@ -68,9 +74,16 @@ export function AdjustStockButton({ product }: { product: Product }) {
     setUnits([])
     setRemoveIds([])
   }
+  // Units chosen or scanned belong to the warehouse they were picked for.
+  const changeWarehouse = (next: number) => {
+    setWarehouseId(next)
+    switchMode(mode === "register" ? "add" : mode)
+  }
 
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : 0
-  const tooMany = !serial && mode === "remove" && amount > product.stockAvailable
+  // Taking out may lower neither on hand in the warehouse nor available stock below zero (committed goods stay).
+  const removable = Math.min(onHere, product.stockAvailable)
+  const tooMany = !serial && mode === "remove" && warehouseId !== null && amount > removable
   const count = !serial ? amount : mode === "remove" ? removeIds.length : units.length
   const after = mode === "add" ? product.stockAvailable + count : mode === "remove" ? product.stockAvailable - count : product.stockAvailable
   const ready = count > 0 && !tooMany && reason.trim() !== "" && warehouseId !== null
@@ -104,11 +117,17 @@ export function AdjustStockButton({ product }: { product: Product }) {
           <DialogTitle>Adjust stock of {product.sku}</DialogTitle>
           <DialogDescription>
             {product.stockAvailable} available now
-            {serial && withoutSerial > 0 && `, ${withoutSerial} of them without a serial`}. The change and its reason
+            {warehouseName && `, ${onHere} on hand in ${warehouseName}`}
+            {serial && withoutSerial > 0 && ` (${withoutSerial} of them without a serial)`}. The change and its reason
             are kept in the product&apos;s stock history.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="adjust-warehouse">Warehouse</Label>
+            <WarehouseSelect id="adjust-warehouse" value={warehouseId} onChange={changeWarehouse} />
+          </div>
+
           <div className="flex gap-2">
             {modes.map(({ mode: value, label, icon: Icon }) => (
               <Button key={value} type="button" variant={mode === value ? "default" : "outline"} onClick={() => switchMode(value)}>
@@ -118,16 +137,16 @@ export function AdjustStockButton({ product }: { product: Product }) {
             ))}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="adjust-warehouse">Warehouse</Label>
-            <WarehouseSelect id="adjust-warehouse" value={warehouseId} onChange={setWarehouseId} />
-          </div>
-
           {!serial && (
             <div className="space-y-2">
               <Label htmlFor="quantity">Quantity</Label>
               <Input id="quantity" inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-              {tooMany && <p className="text-sm text-destructive">Only {product.stockAvailable} available.</p>}
+              {tooMany && (
+                <p className="text-sm text-destructive">
+                  At most {removable} can be taken out of {warehouseName}: {onHere} on hand there, {product.stockAvailable}{" "}
+                  available in all.
+                </p>
+              )}
             </div>
           )}
 
@@ -147,7 +166,11 @@ export function AdjustStockButton({ product }: { product: Product }) {
             </div>
           )}
 
-          {serial && mode === "remove" && (
+          {serial && mode === "remove" && warehouseId === null && (
+            <p className="text-sm text-muted-foreground">Choose the warehouse to see its units.</p>
+          )}
+
+          {serial && mode === "remove" && warehouseId !== null && (
             <div className="space-y-2">
               <Input placeholder="Find a unit by serial or pallet" value={search} onChange={(event) => setSearch(event.target.value)} />
               <div className="max-h-64 space-y-1 overflow-auto rounded-md border p-2">
@@ -163,7 +186,9 @@ export function AdjustStockButton({ product }: { product: Product }) {
                     {unit.palletNumber && <span className="text-muted-foreground">pallet {unit.palletNumber}</span>}
                   </label>
                 ))}
-                {inStock.data?.data.length === 0 && <p className="text-sm text-muted-foreground">No units in stock found.</p>}
+                {inStock.data?.data.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No units in stock in {warehouseName} found.</p>
+                )}
               </div>
               <p className="text-sm">{removeIds.length} unit(s) chosen</p>
             </div>

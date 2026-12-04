@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { loadSavedList } from "@/app/browserStore"
@@ -7,7 +7,7 @@ import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
 
 import { withLatestStock, withLatestStockList } from "./stock"
-import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel } from "./types"
+import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel, type StockMovementPage } from "./types"
 
 // Every active product as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
 // browser plus what changed since, or every row in one request (app/browserStore.ts).
@@ -50,6 +50,12 @@ export async function fetchProductsByIds(ids: string[]): Promise<ProductRow[]> {
 
 export async function fetchStockLevels(): Promise<StockLevel[]> {
   const { data } = await http.get<StockLevel[]>("/stock")
+  return data
+}
+
+// One page of a product's stock movements, newest first.
+export async function fetchStockMovements(productId: string, page: number, limit: number): Promise<StockMovementPage> {
+  const { data } = await http.get<StockMovementPage>("/stock/movements", { params: { productId, page, limit } })
   return data
 }
 
@@ -149,6 +155,15 @@ export function useAdjustStock() {
     onError: (error) => {
       toast.error(`Could not adjust stock: ${error.message}`)
     },
+  })
+}
+
+// Keyed by the product's stockVersion, so the page reloads when live stock says the product's stock changed.
+export function useStockMovements(product: Pick<ProductRow, "id" | "stockVersion">, page: number, limit: number) {
+  return useQuery({
+    queryKey: ["products", "movements", product.id, product.stockVersion, page, limit],
+    queryFn: () => fetchStockMovements(product.id, page, limit),
+    placeholderData: keepPreviousData,
   })
 }
 

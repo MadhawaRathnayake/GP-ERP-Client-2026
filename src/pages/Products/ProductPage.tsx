@@ -5,6 +5,8 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
+import { DocumentLink } from "@/components/DocumentLink"
+import { PagedList, type PagedColumn } from "@/components/PagedList"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
@@ -19,11 +21,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { useListParams } from "@/lib/listParams"
+import { useWarehouses } from "@/pages/Admin/api"
 import { useCategories } from "@/pages/Categories/api"
 
 import { AdjustStockButton } from "./AdjustStockButton"
-import { useDeleteProduct, useProduct, useUpdateProduct } from "./api"
+import { useDeleteProduct, useProduct, useStockMovements, useUpdateProduct } from "./api"
 import { ProductUnits } from "./ProductUnits"
+import { stockMovementKindLabels, type Product, type StockMovement } from "./types"
 
 const trackingLabels = { quantity: "Quantity (counted only)", serial: "Serial number (every unit)" }
 
@@ -146,11 +151,116 @@ export function ProductPage() {
               </div>
             ))}
           </dl>
+          <ProductStock product={product} />
           {product.trackingType === "serial" && <ProductUnits product={product} />}
         </div>
       </div>
+      <StockMovements product={product} />
     </div>
   )
+}
+
+// The warehouse's name, from the cached warehouses list.
+function useWarehouseNames() {
+  const { data: warehouses } = useWarehouses()
+  return (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
+}
+
+// Where the product's stock is (warehouses plan §3): on the shelves of each warehouse, what of it is sold and waiting
+// for its delivery note, and what can still be sold. Stock in transit is on no shelf until a warehouse receives it.
+function ProductStock({ product }: { product: Product }) {
+  const warehouseName = useWarehouseNames()
+  const rows: [string, number][] = [
+    ...product.stockOnHand.map((level): [string, number] => [`On hand in ${warehouseName(level.warehouseId)}`, level.onHand]),
+    ...(product.stockOnHand.length === 0 ? [["On hand", 0] as [string, number]] : []),
+    ["Committed: sold, not yet issued on a delivery note", -product.stockCommitted],
+  ]
+
+  return (
+    <section className="space-y-3 rounded-md border p-4">
+      <h2 className="font-semibold">Stock</h2>
+      <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right tabular-nums">{value}</dd>
+          </div>
+        ))}
+        <dt className="border-t pt-1 font-medium">Available to sell</dt>
+        <dd className="border-t pt-1 text-right font-medium tabular-nums">{product.stockAvailable}</dd>
+        {product.stockInTransit > 0 && (
+          <>
+            <dt className="text-muted-foreground">In transit on stock transfers</dt>
+            <dd className="text-right tabular-nums">{product.stockInTransit}</dd>
+          </>
+        )}
+      </dl>
+    </section>
+  )
+}
+
+// Every change of the product's stock, newest first, paged on the server (?page= and ?size= in the URL). Reloads
+// when live stock reports a change.
+function StockMovements({ product }: { product: Product }) {
+  const format = useFormat()
+  const warehouseName = useWarehouseNames()
+  const list = useListParams()
+  const movements = useStockMovements(product, list.page, list.limit)
+
+  const columns: PagedColumn<StockMovement>[] = [
+    { id: "date", header: "Date", cell: (movement) => format.dateTime(movement.createdAt) },
+    { id: "kind", header: "Movement", cell: (movement) => stockMovementKindLabels[movement.kind] },
+    {
+      id: "warehouse",
+      header: "Warehouse",
+      cell: (movement) => (movement.warehouseId === null ? "—" : warehouseName(movement.warehouseId)),
+    },
+    {
+      id: "quantity",
+      header: "Change",
+      className: "text-right tabular-nums",
+      cell: (movement) => (movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity),
+    },
+    {
+      id: "balance",
+      header: "After",
+      className: "text-right tabular-nums",
+      cell: (movement) => `${movement.balanceAfter} ${movement.warehouseId === null ? "available" : "on hand"}`,
+    },
+    { id: "reference", header: "Document", cell: (movement) => <MovementSource movement={movement} /> },
+    {
+      id: "remarks",
+      header: "Remarks",
+      cell: (movement) => <div className="max-w-72 whitespace-normal">{movement.remarks ?? "—"}</div>,
+    },
+    { id: "by", header: "By", cell: (movement) => movement.creator?.name ?? "—" },
+  ]
+
+  return (
+    <section className="space-y-3">
+      <h2 className="font-semibold">Stock movements</h2>
+      <PagedList query={movements} params={list} columns={columns} label="stock movements" getKey={(movement) => movement.id} />
+    </section>
+  )
+}
+
+// The document that moved the stock: a link to its invoice or GRN, else its number (a stock adjustment's).
+function MovementSource({ movement }: { movement: StockMovement }) {
+  if (movement.invoiceId !== null) {
+    return (
+      <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${movement.invoiceId}`}>
+        {movement.reference ?? "Invoice"}
+      </DocumentLink>
+    )
+  }
+  if (movement.goodsReceivedNoteId !== null) {
+    return (
+      <DocumentLink permission="GOODS_RECEIVED_NOTES.VIEW" to={`/goods-received-notes/${movement.goodsReceivedNoteId}`}>
+        {movement.reference ?? "GRN"}
+      </DocumentLink>
+    )
+  }
+  return movement.reference ? <span className="font-mono">{movement.reference}</span> : "—"
 }
 
 // 120 → "10 years", 18 → "18 months"

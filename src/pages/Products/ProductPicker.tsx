@@ -7,6 +7,7 @@ import { useFormat } from "@/app/settings"
 import type { GridFeatures } from "@/components/DataGrid"
 import { PickerDialog } from "@/components/PickerDialog"
 import { Button } from "@/components/ui/button"
+import { useWarehouses } from "@/pages/Admin/api"
 import { useCategories } from "@/pages/Categories/api"
 
 import { useProducts } from "./api"
@@ -21,6 +22,23 @@ export function ProductThumbnail({ src, alt }: { src: string | null; alt: string
   ) : (
     <div className="flex size-16 items-center justify-center rounded-md bg-muted text-muted-foreground">
       <ImageIcon className="size-6" />
+    </div>
+  )
+}
+
+// Available stock as the main figure: what can be sold, from any warehouse. Under it, what is on the shelves of each
+// warehouse, and what of that isn't available (committed to invoices, or in transit) (warehouses plan, decision 8).
+function StockFigures({ product, warehouseName }: { product: ProductRow; warehouseName: (id: number) => string }) {
+  const onHand = product.stockOnHand.map((level) => `${warehouseName(level.warehouseId)} ${level.onHand}`)
+  const apart = [
+    product.stockCommitted > 0 && `${product.stockCommitted} committed`,
+    product.stockInTransit > 0 && `${product.stockInTransit} in transit`,
+  ].filter(Boolean)
+  return (
+    <div className="whitespace-nowrap">
+      <div className="font-medium">{product.stockAvailable}</div>
+      {onHand.length > 0 && <div className="text-xs text-muted-foreground">{onHand.join(" · ")}</div>}
+      {apart.length > 0 && <div className="text-xs text-muted-foreground">{apart.join(", ")}</div>}
     </div>
   )
 }
@@ -49,6 +67,7 @@ export function ProductPickerDialog({
   const [, setSearchParams] = useSearchParams()
   const products = useProducts()
   const categories = useCategories()
+  const warehouses = useWarehouses()
   const [categoryId, setCategoryId] = useState("")
 
   const activeCategories = (categories.data ?? []).filter((category) => !category.isDeleted)
@@ -57,44 +76,46 @@ export function ProductPickerDialog({
     [products.data, categoryId],
   )
 
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        columnHelper.display({
-          id: "image",
-          header: "Image",
-          cell: (info) => <ProductThumbnail src={info.row.original.imageUrl} alt={info.row.original.title} />,
-        }),
-        columnHelper.accessor("sku", { header: "SKU" }),
-        columnHelper.accessor("title", {
-          header: "Product",
-          cell: (info) => <div className="max-w-56 whitespace-normal">{info.getValue()}</div>,
-        }),
-        columnHelper.accessor((product) => product.description ?? "", {
-          id: "description",
-          header: "Description",
-          cell: (info) => <div className="max-w-56 whitespace-normal">{info.getValue()}</div>,
-        }),
-        columnHelper.accessor(
-          (product) => categories.data?.find((category) => category.id === product.categoryId)?.name ?? product.categoryId,
-          { id: "category", header: "Category" },
-        ),
-        columnHelper.accessor((product) => product.manufacturer ?? "", {
-          id: "manufacturer",
-          header: "Manufacturer",
-          cell: (info) => <div className="max-w-48 whitespace-normal">{info.getValue() || "—"}</div>,
-        }),
-        columnHelper.accessor("warrantyMonths", { header: "Warranty", cell: (info) => warrantyLabel(info.getValue()) }),
-        columnHelper.accessor((product) => product.countryOfOrigin ?? "", {
-          id: "countryOfOrigin",
-          header: "Origin",
-          cell: (info) => info.getValue() || "—",
-        }),
-        columnHelper.accessor("stockAvailable", { header: "Stock" }),
-        columnHelper.accessor("price", { header: "Price", cell: (info) => format.money(info.getValue()) }),
-      ]),
-    [categories.data, format],
-  )
+  const columns = useMemo(() => {
+    const warehouseName = (id: number) => warehouses.data?.find((warehouse) => warehouse.id === id)?.name ?? "…"
+    return columnHelper.columns([
+      columnHelper.display({
+        id: "image",
+        header: "Image",
+        cell: (info) => <ProductThumbnail src={info.row.original.imageUrl} alt={info.row.original.title} />,
+      }),
+      columnHelper.accessor("sku", { header: "SKU" }),
+      columnHelper.accessor("title", {
+        header: "Product",
+        cell: (info) => <div className="max-w-56 whitespace-normal">{info.getValue()}</div>,
+      }),
+      columnHelper.accessor((product) => product.description ?? "", {
+        id: "description",
+        header: "Description",
+        cell: (info) => <div className="max-w-56 whitespace-normal">{info.getValue()}</div>,
+      }),
+      columnHelper.accessor(
+        (product) => categories.data?.find((category) => category.id === product.categoryId)?.name ?? product.categoryId,
+        { id: "category", header: "Category" },
+      ),
+      columnHelper.accessor((product) => product.manufacturer ?? "", {
+        id: "manufacturer",
+        header: "Manufacturer",
+        cell: (info) => <div className="max-w-48 whitespace-normal">{info.getValue() || "—"}</div>,
+      }),
+      columnHelper.accessor("warrantyMonths", { header: "Warranty", cell: (info) => warrantyLabel(info.getValue()) }),
+      columnHelper.accessor((product) => product.countryOfOrigin ?? "", {
+        id: "countryOfOrigin",
+        header: "Origin",
+        cell: (info) => info.getValue() || "—",
+      }),
+      columnHelper.accessor("stockAvailable", {
+        header: "Available",
+        cell: (info) => <StockFigures product={info.row.original} warehouseName={warehouseName} />,
+      }),
+      columnHelper.accessor("price", { header: "Price", cell: (info) => format.money(info.getValue()) }),
+    ])
+  }, [categories.data, warehouses.data, format])
 
   const selectCategory = (id: string) => {
     setCategoryId(id)

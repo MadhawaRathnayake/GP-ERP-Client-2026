@@ -9,6 +9,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { useWarehouses } from "@/pages/Admin/api"
 
 import { useSerialItems, useStockCheck } from "./api"
 import { serialItemStatusLabels, type SerialItemStatus } from "./types"
@@ -33,7 +34,11 @@ export function SerialItemsPage() {
   const search = searchParams.get("q") ?? ""
   const productId = searchParams.get("productId") ?? undefined
   const status = (searchParams.get("status") as SerialItemStatus | null) ?? undefined
-  const items = useSerialItems({ search, productId, status })
+  const warehouseId = Number(searchParams.get("warehouse")) || undefined
+  const items = useSerialItems({ search, productId, status, warehouseId })
+  const warehouses = useWarehouses()
+  const warehouseName = (id: number | null) =>
+    id === null ? "—" : (warehouses.data?.find((warehouse) => warehouse.id === id)?.name ?? "…")
   const stockCheck = useStockCheck(can("SERIAL_ITEMS.VIEW"))
 
   const setParam = (key: string, value: string | undefined) =>
@@ -106,6 +111,24 @@ export function SerialItemsPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={warehouseId === undefined ? ALL : String(warehouseId)}
+          onValueChange={(value) => setParam("warehouse", value === ALL ? undefined : value)}
+        >
+          <SelectTrigger className="w-48" aria-label="Warehouse">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Any warehouse</SelectItem>
+            {warehouses.data
+              ?.filter((warehouse) => !warehouse.isDeleted || warehouse.id === warehouseId)
+              .map((warehouse) => (
+                <SelectItem key={warehouse.id} value={String(warehouse.id)}>
+                  {warehouse.name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
         {productId && (
           <button type="button" className="text-sm underline underline-offset-4" onClick={() => setParam("productId", undefined)}>
             Showing one product only: show all
@@ -132,19 +155,20 @@ export function SerialItemsPage() {
                 <TableHead>Accessories</TableHead>
                 <TableHead>Pallet</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Warehouse</TableHead>
                 <TableHead>Registered</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.isPending ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="text-muted-foreground">
                     Loading…
                   </TableCell>
                 </TableRow>
               ) : items.data.data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="text-muted-foreground">
                     No units found.
                   </TableCell>
                 </TableRow>
@@ -164,6 +188,7 @@ export function SerialItemsPage() {
                     <TableCell>
                       <SerialItemStatusLabel status={item.status} />
                     </TableCell>
+                    <TableCell>{warehouseName(item.warehouseId)}</TableCell>
                     <TableCell>{format.date(item.createdAt)}</TableCell>
                   </TableRow>
                 ))

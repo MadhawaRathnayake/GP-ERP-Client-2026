@@ -7,6 +7,16 @@ export type TrackingType = "quantity" | "serial"
 export const warrantyLabel = (months: number) =>
   months > 0 && months % 12 === 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} months`
 
+// On hand in one warehouse; its name from `useWarehouses()` (pages/Admin/api.ts).
+export interface StockOnHand {
+  warehouseId: number
+  onHand: number
+}
+
+// On hand in one warehouse, 0 when it holds none.
+export const onHandIn = (product: Pick<Product, "stockOnHand">, warehouseId: number) =>
+  product.stockOnHand.find((level) => level.warehouseId === warehouseId)?.onHand ?? 0
+
 export interface Product {
   // "PROD000001"
   id: string
@@ -24,9 +34,16 @@ export interface Product {
   // Current price, cost and stock. The server records every change to them as a price, cost or stock movement.
   price: number
   cost: number
-  // What can still be sold: on hand in every warehouse − committed to finalized invoices not yet issued. Not on the
-  // product form: it changes through GRNs, invoices, delivery notes and stock adjustments.
+  // The stock figures (GP-ERP-Server docs/plans/warehouses.md §3). Not on the product form: they change through GRNs,
+  // invoices, delivery notes and stock adjustments.
+  // What can still be sold: on hand in every warehouse − committed.
   stockAvailable: number
+  // Sold on a finalized invoice, still on a shelf until its delivery note is issued.
+  stockCommitted: number
+  // Sent on a stock transfer, not yet received.
+  stockInTransit: number
+  // What is physically in each warehouse holding some, in warehouse id order.
+  stockOnHand: StockOnHand[]
   // Set by the server; goes up with every stock change of any product. Of two copies, the higher one has newer stock.
   stockVersion: number
   additionalInfo: string | null
@@ -53,6 +70,9 @@ export const productRowFields = [
   "warrantyMonths",
   "price",
   "stockAvailable",
+  "stockCommitted",
+  "stockInTransit",
+  "stockOnHand",
   "stockVersion",
   "trackingType",
   "isDeleted",
@@ -78,7 +98,47 @@ export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrant
   >
 
 // One product's current stock, as GET /stock and the live stock stream send it.
-export type StockLevel = Pick<Product, "id" | "stockAvailable" | "stockVersion">
+export type StockLevel = Pick<
+  Product,
+  "id" | "stockAvailable" | "stockCommitted" | "stockInTransit" | "stockOnHand" | "stockVersion"
+>
+
+// One change of a product's stock (GET /stock/movements), newest first. Which figure each kind changes: GP-ERP-Server
+// docs/plans/warehouses.md §3.
+export type StockMovementKind = "received" | "committed" | "released" | "issued" | "returned" | "adjusted" | "imported"
+
+export const stockMovementKindLabels: Record<StockMovementKind, string> = {
+  received: "Received",
+  committed: "Committed",
+  released: "Released",
+  issued: "Issued",
+  returned: "Returned",
+  adjusted: "Adjusted",
+  imported: "Imported",
+}
+
+export interface StockMovement {
+  id: number
+  kind: StockMovementKind
+  // The warehouse whose on hand changed; null when only committed and available changed.
+  warehouseId: number | null
+  // Signed change of the figure balanceAfter is about.
+  quantity: number
+  // On hand in the warehouse when it has one, else available stock.
+  balanceAfter: number
+  // The source document's number, or a stock adjustment's.
+  reference: string | null
+  remarks: string | null
+  invoiceId: number | null
+  goodsReceivedNoteId: number | null
+  creator: { id: string; name: string } | null
+  createdAt: string
+}
+
+export interface StockMovementPage {
+  data: StockMovement[]
+  total: number
+}
 
 // Stock changed by hand, with the reason (PRODUCTS.ADJUST_STOCK). Exactly one of: quantity (quantity-tracked: + adds,
 // - takes); add, remove or register (serial-tracked: its stock moves with its units; register gives serials to old

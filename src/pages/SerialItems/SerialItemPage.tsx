@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useWarehouseName } from "@/pages/Admin/api"
 
 import { useSerialItem, useUpdateSerialItem } from "./api"
 import { SerialItemStatusLabel } from "./SerialItemsPage"
@@ -32,6 +33,7 @@ export function SerialItemPage() {
   const can = useCan()
   const format = useFormat()
   const { data: item, isPending, isError, error } = useSerialItem(Number(id))
+  const warehouseName = useWarehouseName(item?.warehouseId)
 
   if (isPending || isError) {
     return (
@@ -55,6 +57,7 @@ export function SerialItemPage() {
       </Link>,
     ],
     ["Status", <SerialItemStatusLabel status={item.status} />],
+    ["Warehouse", item.warehouseId === null ? "— (not in a warehouse)" : (warehouseName ?? "…")],
     ["Pallet", item.palletNumber ?? "—"],
     ...item.accessories.map(
       ({ accessory, serialNumber }): [string, ReactNode] => [accessory.name, <span className="font-mono">{serialNumber}</span>],

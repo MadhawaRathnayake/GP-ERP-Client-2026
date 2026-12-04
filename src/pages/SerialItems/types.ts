@@ -16,6 +16,8 @@ export interface SerialItemSummary {
   serialNumber: string
   palletNumber: string | null
   status: SerialItemStatus
+  // Where it is (useWarehouseName in pages/Admin/api.ts): set while in stock or sold and not yet issued.
+  warehouseId: number | null
   productId: string
   product: { id: string; sku: string; title: string }
   invoiceId: number | null
