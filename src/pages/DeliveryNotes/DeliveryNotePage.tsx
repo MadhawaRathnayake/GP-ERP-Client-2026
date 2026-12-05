@@ -1,4 +1,4 @@
-import { UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftRightIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 
@@ -117,6 +117,11 @@ export function DeliveryNotePage() {
             pending={setIssuer.isPending}
             onSave={(userId, _warehouseId, close) => setIssuer.mutate({ id: note.id, userId }, { onSuccess: close })}
           />
+        )}
+        {/* A note is issued from one warehouse: goods elsewhere are moved there first, still sold to this invoice
+            (warehouses plan, decision 10). The transfer form loads the invoice. */}
+        {isDraft && can("STOCK_TRANSFERS.CREATE") && can("INVOICES.VIEW") && (
+          <TopBarButton to={`/stock-transfers/create?invoiceId=${invoice.id}`} icon={ArrowLeftRightIcon} label="Move goods to another warehouse" />
         )}
         {/* Two copies of the same note, as in the old system. A cancelled note has none. */}
         {note.status !== "cancelled" &&

@@ -37,6 +37,12 @@ const PurchaseOrdersPage = lazy(() => import("@/pages/PurchaseOrders/PurchaseOrd
 const CreateGoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage").then((m) => ({ default: m.CreateGoodsReceivedNotePage })))
 const GoodsReceivedNoteSerialsPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage").then((m) => ({ default: m.GoodsReceivedNoteSerialsPage })))
 const GoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotePage").then((m) => ({ default: m.GoodsReceivedNotePage })))
+const StockTransfersPage = lazy(() => import("@/pages/StockTransfers/StockTransfersPage").then((m) => ({ default: m.StockTransfersPage })))
+const CreateStockTransferPage = lazy(() => import("@/pages/StockTransfers/CreateStockTransferPage").then((m) => ({ default: m.CreateStockTransferPage })))
+const EditStockTransferPage = lazy(() => import("@/pages/StockTransfers/EditStockTransferPage").then((m) => ({ default: m.EditStockTransferPage })))
+const StockTransferPage = lazy(() => import("@/pages/StockTransfers/StockTransferPage").then((m) => ({ default: m.StockTransferPage })))
+const StockTransferShipmentPage = lazy(() => import("@/pages/StockTransfers/StockTransferShipmentPage").then((m) => ({ default: m.StockTransferShipmentPage })))
+const StockTransferReceiptPage = lazy(() => import("@/pages/StockTransfers/StockTransferReceiptPage").then((m) => ({ default: m.StockTransferReceiptPage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
 const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
 const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
@@ -414,6 +420,58 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="GOODS_RECEIVED_NOTES.ADD_SERIALS">
             <GoodsReceivedNoteSerialsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.VIEW">
+            <StockTransfersPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers/create",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.CREATE">
+            <RequireMasterData lists={["products"]}>
+              <CreateStockTransferPage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers/:id",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.VIEW">
+            <StockTransferPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers/:id/edit",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.EDIT">
+            <RequireMasterData lists={["products"]}>
+              <EditStockTransferPage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers/:id/send",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.SEND">
+            <StockTransferShipmentPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-transfers/:id/receive",
+        element: (
+          <RequirePermission permission="STOCK_TRANSFERS.RECEIVE">
+            <StockTransferReceiptPage />
           </RequirePermission>
         ),
       },

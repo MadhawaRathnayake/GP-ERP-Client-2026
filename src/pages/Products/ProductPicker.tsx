@@ -27,11 +27,13 @@ export function ProductThumbnail({ src, alt }: { src: string | null; alt: string
 }
 
 // Available stock as the main figure: what can be sold, from any warehouse. Under it, what is on the shelves of each
-// warehouse, and what of that isn't available (committed to invoices, or in transit) (warehouses plan, decision 8).
+// warehouse, and what isn't available (committed to invoices, on transfers, in transit) (warehouses plan, decision 8).
 function StockFigures({ product, warehouseName }: { product: ProductRow; warehouseName: (id: number) => string }) {
   const onHand = product.stockOnHand.map((level) => `${warehouseName(level.warehouseId)} ${level.onHand}`)
+  const reserved = product.stockOnHand.reduce((sum, level) => sum + level.reserved, 0)
   const apart = [
     product.stockCommitted > 0 && `${product.stockCommitted} committed`,
+    reserved > 0 && `${reserved} on transfers`,
     product.stockInTransit > 0 && `${product.stockInTransit} in transit`,
   ].filter(Boolean)
   return (

@@ -11,6 +11,8 @@ export const warrantyLabel = (months: number) =>
 export interface StockOnHand {
   warehouseId: number
   onHand: number
+  // Of on hand, what is on stock transfers from here, not yet sent: it can't be sold or issued.
+  reserved: number
 }
 
 // On hand in one warehouse, 0 when it holds none.
@@ -36,7 +38,7 @@ export interface Product {
   cost: number
   // The stock figures (GP-ERP-Server docs/plans/warehouses.md §3). Not on the product form: they change through GRNs,
   // invoices, delivery notes and stock adjustments.
-  // What can still be sold: on hand in every warehouse − committed.
+  // What can still be sold: on hand in every warehouse − committed − reserved on stock transfers.
   stockAvailable: number
   // Sold on a finalized invoice, still on a shelf until its delivery note is issued.
   stockCommitted: number
@@ -105,7 +107,21 @@ export type StockLevel = Pick<
 
 // One change of a product's stock (GET /stock/movements), newest first. Which figure each kind changes: GP-ERP-Server
 // docs/plans/warehouses.md §3.
-export type StockMovementKind = "received" | "committed" | "released" | "issued" | "returned" | "adjusted" | "imported"
+export type StockMovementKind =
+  | "received"
+  | "committed"
+  | "released"
+  | "issued"
+  | "returned"
+  | "adjusted"
+  | "imported"
+  | "reserved"
+  | "unreserved"
+  | "reservedForInvoice"
+  | "unreservedForInvoice"
+  | "sent"
+  | "transferReceived"
+  | "receivedForInvoice"
 
 export const stockMovementKindLabels: Record<StockMovementKind, string> = {
   received: "Received",
@@ -115,6 +131,13 @@ export const stockMovementKindLabels: Record<StockMovementKind, string> = {
   returned: "Returned",
   adjusted: "Adjusted",
   imported: "Imported",
+  reserved: "Reserved for a transfer",
+  unreserved: "Transfer reservation given back",
+  reservedForInvoice: "Invoice's stock reserved for a transfer",
+  unreservedForInvoice: "Invoice's stock given back from a transfer",
+  sent: "Sent on a transfer",
+  transferReceived: "Received from a transfer",
+  receivedForInvoice: "Received from a transfer, for its invoice",
 }
 
 export interface StockMovement {
@@ -124,13 +147,14 @@ export interface StockMovement {
   warehouseId: number | null
   // Signed change of the figure balanceAfter is about.
   quantity: number
-  // On hand in the warehouse when it has one, else available stock.
+  // On hand in the warehouse when it changed, else available stock, else reserved in the warehouse.
   balanceAfter: number
   // The source document's number, or a stock adjustment's.
   reference: string | null
   remarks: string | null
   invoiceId: number | null
   goodsReceivedNoteId: number | null
+  stockTransferId: number | null
   creator: { id: string; name: string } | null
   createdAt: string
 }

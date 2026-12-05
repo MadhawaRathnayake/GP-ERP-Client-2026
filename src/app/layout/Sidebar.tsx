@@ -33,7 +33,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           className={cn("hidden h-9 w-9 object-cover object-left dark:block", !collapsed && "md:h-10 md:w-auto md:object-contain")}
         />
       </div>
-      <nav className="flex flex-1 flex-col gap-1 p-2">
+      {/* Only the links scroll when they don't fit; the logo and the collapse button stay in place. */}
+      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {appPages
           .filter((page) => canOpen(can, page.permission))
           .map(({ to, label, icon: Icon, end, section }, i, pages) => (

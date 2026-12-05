@@ -5,7 +5,7 @@ import { http, type SyncResult } from "@/lib/http"
 //   - Correct before fast: a saved list is never used as it is. It's always brought up to date with the server first
 //     (GET /<list>/sync?since=…, the rows changed since it was saved, deleted ones included), and only then shown.
 //   - Owned by one user: wiped on sign-out, and on sign-in by anyone else (claimSavedData).
-//   - Expires: after 7 days, or when the row's fields change in a new release, the whole list loads again.
+//   - Expires: after 7 days, or when the row's fields or FORMAT change in a new release, the whole list loads again.
 //   - Holds only list rows (no cost or other sensitive fields; the server never sends them in a row).
 // If the browser can't store (private mode, blocked site data), lists simply load from the server every time.
 
@@ -13,6 +13,9 @@ const DB_NAME = "gp-erp"
 const STORE = "saved"
 const OWNER_KEY = "owner"
 const MAX_AGE_MS = 7 * 24 * 60 * 60_000
+// The saved rows' format. A change of a row's field names is seen by itself; raise this when a field's inner shape
+// changes, which the names don't show (2: each product's stockOnHand gained `reserved`, stock transfers).
+const FORMAT = 2
 
 interface SavedList<T> {
   // The row's fields when saved; a release that changes them makes the saved rows unusable.
@@ -68,7 +71,7 @@ export async function claimSavedData(userId: string) {
  */
 export async function loadSavedList<T extends LiveRow>(name: string, path: string, rowFields: readonly string[]): Promise<T[]> {
   const key = `list:${name}`
-  const fields = rowFields.join(",")
+  const fields = `${FORMAT}:${rowFields.join(",")}`
   const saved = await read<SavedList<T>>(key)
   const copy = saved?.fields === fields && Date.now() - saved.fullAt < MAX_AGE_MS ? saved : undefined
 

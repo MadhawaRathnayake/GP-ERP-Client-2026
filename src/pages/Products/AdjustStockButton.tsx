@@ -82,8 +82,10 @@ export function AdjustStockButton({ product }: { product: Product }) {
   }
 
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : 0
-  // Taking out may lower neither on hand in the warehouse nor available stock below zero (committed goods stay).
-  const removable = Math.min(onHere, product.stockAvailable)
+  // Taking out may lower neither free stock in the warehouse (on hand − reserved on transfers) nor available stock
+  // below zero (committed and reserved goods stay).
+  const reservedHere = product.stockOnHand.find((level) => level.warehouseId === warehouseId)?.reserved ?? 0
+  const removable = Math.min(onHere - reservedHere, product.stockAvailable)
   const tooMany = !serial && mode === "remove" && warehouseId !== null && amount > removable
   const count = !serial ? amount : mode === "remove" ? removeIds.length : units.length
   const after = mode === "add" ? product.stockAvailable + count : mode === "remove" ? product.stockAvailable - count : product.stockAvailable

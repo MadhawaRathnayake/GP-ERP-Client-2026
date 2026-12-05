@@ -1,4 +1,4 @@
-import { BarChart3Icon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldIcon, ShoppingCartIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftRightIcon, BarChart3Icon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldIcon, ShoppingCartIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
 
 import type { PermissionKey } from "@/app/auth"
 
@@ -28,15 +28,16 @@ export const appPages: AppPage[] = [
   { label: "Customers", to: "/customers", icon: UsersIcon, end: false, permission: "CUSTOMERS.VIEW", section: "Master data" },
   { label: "Suppliers", to: "/suppliers", icon: TruckIcon, end: false, permission: "SUPPLIERS.VIEW", section: "Master data" },
   { label: "Products", to: "/products", icon: PackageIcon, end: false, permission: "PRODUCTS.VIEW", section: "Master data" },
-  { label: "Serial numbers", to: "/serial-items", icon: ScanBarcodeIcon, end: false, permission: "SERIAL_ITEMS.VIEW", section: "Master data" },
   { label: "Sales overview", to: "/sales-overview", icon: ChartGanttIcon, end: false, permission: "SALES_OVERVIEW.VIEW", section: "Sales" },
   { label: "Quotations", to: "/quotations", icon: ReceiptTextIcon, end: false, permission: "QUOTATIONS.VIEW", section: "Sales" },
   { label: "Invoices", to: "/invoices", icon: FileTextIcon, end: false, permission: "INVOICES.VIEW", section: "Sales" },
-  { label: "Delivery notes", to: "/delivery-notes", icon: PackageCheckIcon, end: false, permission: "DELIVERY_NOTES.VIEW", section: "Sales" },
   { label: "Purchase overview", to: "/purchase-overview", icon: ChartGanttIcon, end: false, permission: "PURCHASE_OVERVIEW.VIEW", section: "Procurement" },
   { label: "Internal requisitions", to: "/internal-requisitions", icon: ClipboardListIcon, end: false, permission: "INTERNAL_REQUISITIONS.VIEW", section: "Procurement" },
   { label: "Purchase orders", to: "/purchase-orders", icon: ShoppingCartIcon, end: false, permission: "PURCHASE_ORDERS.VIEW", section: "Procurement" },
   { label: "Goods received notes", to: "/goods-received-notes", icon: PackageOpenIcon, end: false, permission: "GOODS_RECEIVED_NOTES.VIEW", section: "Procurement" },
+  { label: "Delivery notes", to: "/delivery-notes", icon: PackageCheckIcon, end: false, permission: "DELIVERY_NOTES.VIEW", section: "Warehouse" },
+  { label: "Serial numbers", to: "/serial-items", icon: ScanBarcodeIcon, end: false, permission: "SERIAL_ITEMS.VIEW", section: "Warehouse" },
+  { label: "Stock transfers", to: "/stock-transfers", icon: ArrowLeftRightIcon, end: false, permission: "STOCK_TRANSFERS.VIEW", section: "Warehouse" },
   { label: "Reports", to: "/reports", icon: BarChart3Icon, end: false, permission: "REPORTS.VIEW", section: "Analysis" },
 ]
 

@@ -28,7 +28,7 @@ import { useCategories } from "@/pages/Categories/api"
 import { AdjustStockButton } from "./AdjustStockButton"
 import { useDeleteProduct, useProduct, useStockMovements, useUpdateProduct } from "./api"
 import { ProductUnits } from "./ProductUnits"
-import { stockMovementKindLabels, type Product, type StockMovement } from "./types"
+import { stockMovementKindLabels, type Product, type StockMovement, type StockMovementKind } from "./types"
 
 const trackingLabels = { quantity: "Quantity (counted only)", serial: "Serial number (every unit)" }
 
@@ -167,13 +167,17 @@ function useWarehouseNames() {
 }
 
 // Where the product's stock is (warehouses plan §3): on the shelves of each warehouse, what of it is sold and waiting
-// for its delivery note, and what can still be sold. Stock in transit is on no shelf until a warehouse receives it.
+// for its delivery note or reserved on a stock transfer, and what can still be sold. Stock in transit is on no shelf
+// until a warehouse receives it.
 function ProductStock({ product }: { product: Product }) {
   const warehouseName = useWarehouseNames()
   const rows: [string, number][] = [
     ...product.stockOnHand.map((level): [string, number] => [`On hand in ${warehouseName(level.warehouseId)}`, level.onHand]),
     ...(product.stockOnHand.length === 0 ? [["On hand", 0] as [string, number]] : []),
     ["Committed: sold, not yet issued on a delivery note", -product.stockCommitted],
+    ...product.stockOnHand
+      .filter((level) => level.reserved > 0)
+      .map((level): [string, number] => [`Reserved on transfers from ${warehouseName(level.warehouseId)}`, -level.reserved]),
   ]
 
   return (
@@ -225,7 +229,7 @@ function StockMovements({ product }: { product: Product }) {
       id: "balance",
       header: "After",
       className: "text-right tabular-nums",
-      cell: (movement) => `${movement.balanceAfter} ${movement.warehouseId === null ? "available" : "on hand"}`,
+      cell: (movement) => `${movement.balanceAfter} ${balanceLabel(movement)}`,
     },
     { id: "reference", header: "Document", cell: (movement) => <MovementSource movement={movement} /> },
     {
@@ -243,6 +247,18 @@ function StockMovements({ product }: { product: Product }) {
     </section>
   )
 }
+
+// Which figure balanceAfter is (server stock.service.ts, shownFigure): on hand when the movement changed it, else
+// available, else reserved. These kinds leave on hand alone; the others change it (old imports had no warehouse yet).
+const balanceOf: Partial<Record<StockMovementKind, string>> = {
+  committed: "available",
+  released: "available",
+  reserved: "available",
+  unreserved: "available",
+  reservedForInvoice: "reserved",
+  unreservedForInvoice: "reserved",
+}
+const balanceLabel = (movement: StockMovement) => balanceOf[movement.kind] ?? (movement.warehouseId === null ? "available" : "on hand")
 
 // The document that moved the stock: a link to its invoice or GRN, else its number (a stock adjustment's).
 function MovementSource({ movement }: { movement: StockMovement }) {
