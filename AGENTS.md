@@ -298,7 +298,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/login` | `pages/Login/LoginPage.tsx` (sign in; outside the layout) |
 | `/products` | `pages/Products/ProductsPage.tsx` (DataGrid over all products) |
 | `/products/create` | `pages/Products/CreateProductPage.tsx` (form; also exports `ProductForm`) |
-| `/products/:id` | `pages/Products/ProductPage.tsx` (detail card, edit/delete; "Adjust stock" (`AdjustStockButton.tsx`, `PRODUCTS.ADJUST_STOCK`): a quantity, or for a serial product add units by scanning, remove units in stock (a unit scanned on a draft invoice, `pickedOn`, is greyed out), or register serials for old stock; serial products also show `ProductUnits.tsx` (units in stock, what comes with each unit, edit with `PRODUCTS.EDIT`). A Stock section (on hand per warehouse, committed, available, in transit) and the stock movements (`PagedList` over `GET /stock/movements`, reloaded when the product's `stockVersion` changes). Stock isn't on the product form: it changes through GRNs, invoices, delivery notes and adjustments. `stockAvailable` is what can still be sold; finalizing an invoice commits stock and issuing its delivery note takes it out of the warehouse its verifier picked (`../GP-ERP-Server/docs/plans/warehouses.md` §3). Adjust stock asks the warehouse first, then shows its on hand and units) |
+| `/products/:id` | `pages/Products/ProductPage.tsx` (detail card, edit/delete (refused while it holds stock, on hand or in transit: the dialog says to adjust it to 0 first); "Adjust stock" (`AdjustStockButton.tsx`, `PRODUCTS.ADJUST_STOCK`): a quantity, or for a serial product add units by scanning, remove units in stock (a unit scanned on a draft invoice, `pickedOn`, is greyed out), or register serials for old stock; serial products also show `ProductUnits.tsx` (units in stock, what comes with each unit, edit with `PRODUCTS.EDIT`). A Stock section (on hand per warehouse, committed, available, in transit) and the stock movements (`PagedList` over `GET /stock/movements`, reloaded when the product's `stockVersion` changes). Stock isn't on the product form: it changes through GRNs, invoices, delivery notes and adjustments. `stockAvailable` is what can still be sold; finalizing an invoice commits stock and issuing its delivery note takes it out of the warehouse its verifier picked (`../GP-ERP-Server/docs/plans/warehouses.md` §3). Adjust stock asks the warehouse first, then shows its on hand and units) |
 | `/products/:id/edit` | `pages/Products/EditProductPage.tsx` (edit form) |
 | `/products/accessories` | `pages/Accessories/AccessoriesPage.tsx` (DataGrid, create/edit dialog `AccessoryDialog.tsx`, delete/restore; what can come in a box with its own serial. What comes with a product: the Units section on its page) |
 | `/serial-items` | `pages/SerialItems/SerialItemsPage.tsx` (server-side search over serial, accessory serial and pallet, newest 50; status and warehouse (`?warehouse=`) filters, each unit's warehouse; `?productId=`; the stock check of serial products whose stock isn't their units) |
@@ -360,9 +360,9 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 
 ## Not built yet
 
-**In progress: branches, warehouses, stock transfers and the new document numbers**, from
-`../GP-ERP-Server/docs/plans/warehouses.md` (both repos). Read its §0 first: it holds the progress table and work log,
-and how to save your work there as you go. Anything about stock, branches or numbering follows that plan.
+**Done: branches, warehouses, stock transfers and the new document numbers** (2026-12-05), from
+`../GP-ERP-Server/docs/plans/warehouses.md` (both repos): its §2 holds the owner's decisions and §8 the work log.
+Anything about stock, branches or numbering follows that plan.
 
 **Repairs and Troubleshoots don't exist yet.** Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
 quotations and invoices already have fields for Repairs and Troubleshoots (`repairReceiveNoteId`, `troubleshootId`).

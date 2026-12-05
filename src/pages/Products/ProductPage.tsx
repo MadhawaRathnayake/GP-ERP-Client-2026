@@ -63,6 +63,9 @@ export function ProductPage() {
   }
 
   const category = categories.data?.find((item) => item.id === product.categoryId)
+  // The server refuses deleting a product that still holds stock; the dialog says so before anyone tries.
+  const onHand = product.stockOnHand.reduce((sum, level) => sum + level.onHand, 0)
+  const holdsStock = onHand > 0 || product.stockInTransit > 0
   const details: [string, ReactNode][] = [
     ["SKU", product.sku],
     ["Title", product.title],
@@ -102,7 +105,9 @@ export function ProductPage() {
                     <DialogHeader>
                       <DialogTitle>Delete {product.sku}?</DialogTitle>
                       <DialogDescription>
-                        It is hidden from the products list and keeps its history. You can restore it from this page.
+                        {holdsStock
+                          ? `It still has ${onHand} on hand${product.stockInTransit > 0 ? ` and ${product.stockInTransit} in transit` : ""}. Adjust its stock to 0 first, then delete it.`
+                          : "It is hidden from the products list and keeps its history. You can restore it from this page."}
                       </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -111,7 +116,7 @@ export function ProductPage() {
                       </DialogClose>
                       <Button
                         variant="destructive"
-                        disabled={deleteProduct.isPending}
+                        disabled={holdsStock || deleteProduct.isPending}
                         onClick={() =>
                           deleteProduct.mutate(product.id, { onSuccess: () => navigate("/products", { replace: true }) })
                         }
