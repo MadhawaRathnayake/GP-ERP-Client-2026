@@ -364,7 +364,10 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 `../GP-ERP-Server/docs/plans/warehouses.md` (both repos): its §2 holds the owner's decisions and §8 the work log.
 Anything about stock, branches or numbering follows that plan.
 
-**Repairs and Troubleshoots don't exist yet.** Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
+**Repairs and Troubleshoots don't exist yet.** Repair received notes have their server part
+(`/api/v1/repair-received-notes`, `REPAIR_RECEIVED_NOTES.*`, not yet in `PermissionKey`); their screens are the plan's
+step 2. They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
+(repairs and warranty replacements; service and warranty leave the sales quotation and invoice at its step 11). Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
 quotations and invoices already have fields for Repairs and Troubleshoots (`repairReceiveNoteId`, `troubleshootId`).
 The old invoice and old serial number are links, picked with `OldInvoicePicker` / `OldSerialPicker`
 (`pages/Quotations/ReferenceLinks.tsx`; picking a unit fills its invoice and, on warranty, the product model). Their selects (`referenceOptions` in `pages/Quotations/lines.ts`)
