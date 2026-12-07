@@ -153,7 +153,12 @@ export function AdminPage() {
     matches([branch.code, branch.name, branch.isDeleted ? "Deleted" : "Active", branch.createdAt]),
   ).length
   const warehouseMatches = warehouses.data?.filter((warehouse) =>
-    matches([warehouse.name, warehouse.isDeleted ? "Deleted" : "Active", warehouse.createdAt]),
+    matches([
+      warehouse.name,
+      warehouse.separateVerifierAndIssuer ? "Two people" : "One person may do both",
+      warehouse.isDeleted ? "Deleted" : "Active",
+      warehouse.createdAt,
+    ]),
   ).length
 
   const sections = [

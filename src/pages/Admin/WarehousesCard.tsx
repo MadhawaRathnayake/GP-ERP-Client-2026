@@ -11,6 +11,7 @@ import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { StatusPill } from "@/components/StatusPill"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogClose,
@@ -21,7 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
 import { useCreateWarehouse, useDeleteWarehouse, useUpdateWarehouse, useWarehouses } from "./api"
@@ -43,6 +44,10 @@ export function WarehousesCard() {
         columnHelper.accessor("name", {
           header: "Name",
           cell: (info) => <span className="font-medium">{info.getValue()}</span>,
+        }),
+        columnHelper.accessor((warehouse) => (warehouse.separateVerifierAndIssuer ? "Two people" : "One person may do both"), {
+          id: "deliveryNotes",
+          header: "Delivery note verifier and issuer",
         }),
         columnHelper.accessor((warehouse) => (warehouse.isDeleted ? "Deleted" : "Active"), {
           id: "status",
@@ -96,9 +101,9 @@ export function WarehousesCard() {
                       <WarehouseDialog
                         warehouse={warehouse}
                         trigger={
-                          <Button variant="outline" size="sm" aria-label={`Rename ${warehouse.name}`}>
+                          <Button variant="outline" size="sm" aria-label={`Edit ${warehouse.name}`}>
                             <PencilIcon />
-                            Rename
+                            Edit
                           </Button>
                         }
                       />
@@ -128,17 +133,19 @@ export function WarehousesCard() {
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Use at most 100 characters"),
+  separateVerifierAndIssuer: z.boolean(),
 })
 
 type WarehouseValues = z.infer<typeof schema>
 
-// Create a warehouse or rename one.
+// Create a warehouse, or rename one and set its rules.
 function WarehouseDialog({ warehouse, trigger }: { warehouse?: Warehouse; trigger: ReactNode }) {
   const [open, setOpen] = useState(false)
   const createWarehouse = useCreateWarehouse()
   const updateWarehouse = useUpdateWarehouse()
   const pending = createWarehouse.isPending || updateWarehouse.isPending
-  const saved = { name: warehouse?.name ?? "" }
+  // A new warehouse keeps the stricter rule until an admin turns it off.
+  const saved = { name: warehouse?.name ?? "", separateVerifierAndIssuer: warehouse?.separateVerifierAndIssuer ?? true }
   const form = useForm<WarehouseValues>({ resolver: zodResolver(schema), defaultValues: saved })
 
   // Reset to the latest saved values each time, so a reopened rename dialog shows what was just saved.
@@ -158,10 +165,10 @@ function WarehouseDialog({ warehouse, trigger }: { warehouse?: Warehouse; trigge
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{warehouse ? `Rename ${warehouse.name}` : "Create warehouse"}</DialogTitle>
+          <DialogTitle>{warehouse ? `Edit ${warehouse.name}` : "Create warehouse"}</DialogTitle>
           <DialogDescription>
             {warehouse
-              ? "Screens and printed documents show the new name."
+              ? "Screens and printed documents show a new name. A changed rule applies to delivery notes issued from now on."
               : "A place where stock is kept. Staff can pick it when they receive, issue or move goods."}
           </DialogDescription>
         </DialogHeader>
@@ -177,6 +184,24 @@ function WarehouseDialog({ warehouse, trigger }: { warehouse?: Warehouse; trigge
                     <Input placeholder="Kandy Store" {...field} />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="separateVerifierAndIssuer"
+              render={({ field }) => (
+                <FormItem className="flex items-start gap-3 rounded-lg border p-3">
+                  <FormControl>
+                    <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                  </FormControl>
+                  <div className="space-y-1">
+                    <FormLabel>Delivery notes need two people</FormLabel>
+                    <FormDescription>
+                      The person who issues a delivery note from this warehouse can't be the one who verified its items.
+                      Untick it for a small warehouse one person runs.
+                    </FormDescription>
+                  </div>
                 </FormItem>
               )}
             />

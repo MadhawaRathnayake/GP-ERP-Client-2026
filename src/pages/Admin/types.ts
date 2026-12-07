@@ -106,6 +106,9 @@ export type BranchUpdate = Partial<NewBranch & { isDeleted: boolean }> & { id: n
 export interface Warehouse {
   id: number
   name: string
+  // A delivery note issued from here needs an item issuer who isn't its item verifier. Off for a small warehouse one
+  // person runs; the server checks it when a note is issued.
+  separateVerifierAndIssuer: boolean
   createdBy: string | null
   createdAt: string
   modifiedBy: string | null
@@ -116,6 +119,7 @@ export interface Warehouse {
 
 export interface NewWarehouse {
   name: string
+  separateVerifierAndIssuer: boolean
 }
 
 // `isDeleted: false` restores a deleted warehouse.
