@@ -228,3 +228,77 @@ export type InvoiceUpdate = Partial<InvoiceFields> & { id: number }
 
 export const invoiceNumberOf = (invoice: Pick<InvoiceSummary, "invoiceNumber" | "draftNumber">) =>
   invoice.invoiceNumber ?? invoice.draftNumber
+
+// ─── Finding the invoice an item was sold on (GET /invoices/find, InvoiceFinder.tsx) ───
+
+// Every detail given must match; at least one is needed. Text needs 3+ characters.
+export interface InvoiceFinderParams {
+  // A whole number, exactly (any case): a unit's, an accessory's or a pallet's serial, or an invoice, quotation,
+  // delivery note or sales order number.
+  reference?: string
+  // Part of any of those numbers.
+  number?: string
+  // Part of the customer's name or code, or their phone in any format.
+  customer?: string
+  // Part of a product's name or SKU.
+  product?: string
+  // Finalized from / to these days ("2026-05-25"), both included.
+  from?: string
+  to?: string
+  // The invoice total exactly, e.g. "245000.50".
+  amount?: string
+  limit?: number
+}
+
+export interface FoundUnit {
+  id: number
+  serialNumber: string
+  // Its serial, an accessory's serial or its pallet matched the number searched for.
+  matched: boolean
+}
+
+export interface FoundInvoiceLine {
+  id: number
+  lineNo: number
+  productId: string
+  product: { sku: string; title: string }
+  description: string
+  quantity: number
+  unitPrice: number
+  lineTotal: number
+  warrantyEndsAt: string | null
+  // The product's units sold on the invoice, how many matched, and at most 10 of them (the matched first).
+  unitCount: number
+  matchedCount: number
+  units: FoundUnit[]
+}
+
+// A finalized invoice, with what tells a technician it is the customer's purchase.
+export interface FoundInvoice {
+  id: number
+  invoiceNumber: string | null
+  type: QuotationType
+  finalizedAt: string | null
+  grandTotal: number
+  // Made in the old system.
+  isImported: boolean
+  branchId: number
+  customer: { id: string; code: string; name: string; phones: string[] }
+  salesOrder: { id: number; orderNumber: string }
+  quotation: { id: number; quotationNumber: string } | null
+  deliveryNote: { id: number; deliveryNoteNumber: string; status: DeliveryNoteStatus; issuedAt: string | null } | null
+  lines: FoundInvoiceLine[]
+}
+
+// Newest first; `total` is how many match, which can be more than were sent.
+export interface FoundInvoices {
+  invoices: FoundInvoice[]
+  total: number
+}
+
+// What a technician picked: the item, on its invoice line, and the unit when it has a serial the system knows.
+export interface InvoicePick {
+  invoice: FoundInvoice
+  line: FoundInvoiceLine
+  unit: FoundUnit | null
+}

@@ -9,6 +9,7 @@ import { liveInternalRequisitions } from "@/pages/InternalRequisitions/live"
 import { livePurchaseOrders } from "@/pages/PurchaseOrders/live"
 import { liveGoodsReceivedNotes } from "@/pages/GoodsReceivedNotes/live"
 import { liveStockTransfers } from "@/pages/StockTransfers/live"
+import { liveRepairReceivedNotes } from "@/pages/RepairReceivedNotes/live"
 import { liveCustomers } from "@/pages/Customers/live"
 import { liveProducts } from "@/pages/Products/live"
 import { liveQuotations } from "@/pages/Quotations/live"
@@ -44,6 +45,7 @@ export function useLiveEvents() {
   const purchaseOrders = can("PURCHASE_ORDERS.VIEW")
   const goodsReceivedNotes = can("GOODS_RECEIVED_NOTES.VIEW")
   const stockTransfers = can("STOCK_TRANSFERS.VIEW")
+  const repairReceivedNotes = can("REPAIR_RECEIVED_NOTES.VIEW")
   const customers = can("CUSTOMERS.VIEW")
   const suppliers = can("SUPPLIERS.VIEW")
   const salesOverview = can("SALES_OVERVIEW.VIEW")
@@ -60,6 +62,7 @@ export function useLiveEvents() {
       ...(purchaseOrders ? [livePurchaseOrders(queryClient)] : []),
       ...(goodsReceivedNotes ? [liveGoodsReceivedNotes(queryClient)] : []),
       ...(stockTransfers ? [liveStockTransfers(queryClient)] : []),
+      ...(repairReceivedNotes ? [liveRepairReceivedNotes(queryClient)] : []),
       // The overviews refresh on their documents' events, which the server sends only to users who may view those
       // documents; for the others they refresh when the window regains focus.
       ...(salesOverview ? [liveSalesOrders(queryClient)] : []),
@@ -77,6 +80,7 @@ export function useLiveEvents() {
     purchaseOrders,
     goodsReceivedNotes,
     stockTransfers,
+    repairReceivedNotes,
     customers,
     suppliers,
     salesOverview,

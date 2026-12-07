@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
-import { QueryError } from "@/components/StatusView"
+import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
-import { useBranchName, useWarehouseName } from "@/pages/Admin/api"
+import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/Quotations/types"
@@ -41,7 +41,11 @@ export function DeliveryNotePage() {
   const format = useFormat()
   const { data: note, isPending, isError, error } = useDeliveryNote(id)
   const branchName = useBranchName(note?.branchId)
-  const warehouseName = useWarehouseName(note?.warehouseId)
+  const warehouse = useWarehouses().data?.find((row) => row.id === note?.warehouseId)
+  const warehouseName = warehouse?.name
+  // Whether the issuer must be someone other than the verifier: the note's warehouse decides (Admin → Warehouses).
+  // Strict until the warehouses load; the server checks it again when issuing.
+  const separatePeople = warehouse?.separateVerifierAndIssuer ?? true
   const isDraft = note?.status === "draft"
   // The verifier (with the warehouse) can be added or changed while it's a draft; the issuer comes after them and
   // issues it. A note verified before warehouses were asked is verified again first.
@@ -99,6 +103,7 @@ export function DeliveryNotePage() {
             warehouse={{ current: note.warehouseId, suggested: note.warehouseId ?? unitsIn }}
             users={verifiers.data}
             loadError={verifiers.error?.message}
+            setup={{ blocks: "add the item verifier", list: "Item verifier on delivery notes" }}
             pending={setVerifier.isPending}
             onSave={(userId, warehouseId, close) =>
               warehouseId !== null && setVerifier.mutate({ id: note.id, userId, warehouseId }, { onSuccess: close })
@@ -109,11 +114,19 @@ export function DeliveryNotePage() {
           <PersonDialog
             icon={UserPlusIcon}
             label="Add issuer"
-            description={`The person who issues the items. It can't be the item verifier (${note.itemVerifier?.name}). This issues the delivery note: its items leave stock in ${warehouseName ?? "the warehouse"}, and neither person nor the warehouse can be changed after it.`}
+            description={`The person who issues the items.${separatePeople ? ` In ${warehouseName ?? "this warehouse"} it can't be the item verifier (${note.itemVerifier?.name}).` : ""} This issues the delivery note: its items leave stock in ${warehouseName ?? "the warehouse"}, and neither person nor the warehouse can be changed after it.`}
             current={null}
-            // The issuer has to be someone other than the verifier.
-            users={issuers.data?.filter((user) => user.id !== note.itemVerifierId)}
+            users={separatePeople ? issuers.data?.filter((user) => user.id !== note.itemVerifierId) : issuers.data}
             loadError={issuers.error?.message}
+            setup={{
+              blocks: "issue this delivery note",
+              list: "Item issuer on delivery notes",
+              // The list isn't empty: its only person verified these items, and this warehouse needs someone else.
+              reason:
+                separatePeople && issuers.data && issuers.data.length > 0
+                  ? `The only item issuer, ${note.itemVerifier?.name ?? "the verifier"}, verified these items, and ${warehouseName ?? "this warehouse"} needs a different person to issue them.`
+                  : undefined,
+            }}
             pending={setIssuer.isPending}
             onSave={(userId, _warehouseId, close) => setIssuer.mutate({ id: note.id, userId }, { onSuccess: close })}
           />
@@ -347,13 +360,15 @@ interface PersonDialogProps {
   // undefined while loading.
   users: DropdownUser[] | undefined
   loadError: string | undefined
+  // What to say when there is nobody to pick (SetupNeeded).
+  setup: { blocks: string; list: string; reason?: string }
   pending: boolean
   // warehouseId is null when the dialog doesn't ask it.
   onSave: (userId: string, warehouseId: number | null, close: () => void) => void
 }
 
 // Picks one user from a dropdown set up in Admin → Dropdowns (and, for the verifier, the warehouse).
-function PersonDialog({ icon, label, description, current, warehouse, users, loadError, pending, onSave }: PersonDialogProps) {
+function PersonDialog({ icon, label, description, current, warehouse, users, loadError, setup, pending, onSave }: PersonDialogProps) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState("")
   const [warehouseId, setWarehouseId] = useState<number | null>(null)
@@ -383,7 +398,7 @@ function PersonDialog({ icon, label, description, current, warehouse, users, loa
         ) : !users ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : users.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No one can be picked yet. An admin adds people in Admin → Dropdowns.</p>
+          <SetupNeeded inline {...setup} />
         ) : (
           <Select value={picked} onValueChange={setPicked}>
             <SelectTrigger className="w-full">
@@ -398,7 +413,7 @@ function PersonDialog({ icon, label, description, current, warehouse, users, loa
             </SelectContent>
           </Select>
         )}
-        {warehouse && (
+        {warehouse && users && users.length > 0 && (
           <div className="space-y-1.5">
             <Label htmlFor="note-warehouse">Warehouse the items leave from</Label>
             <WarehouseSelect id="note-warehouse" value={warehouseId} onChange={setWarehouseId} className="w-full" />

@@ -43,6 +43,10 @@ const EditStockTransferPage = lazy(() => import("@/pages/StockTransfers/EditStoc
 const StockTransferPage = lazy(() => import("@/pages/StockTransfers/StockTransferPage").then((m) => ({ default: m.StockTransferPage })))
 const StockTransferShipmentPage = lazy(() => import("@/pages/StockTransfers/StockTransferShipmentPage").then((m) => ({ default: m.StockTransferShipmentPage })))
 const StockTransferReceiptPage = lazy(() => import("@/pages/StockTransfers/StockTransferReceiptPage").then((m) => ({ default: m.StockTransferReceiptPage })))
+const RepairReceivedNotesPage = lazy(() => import("@/pages/RepairReceivedNotes/RepairReceivedNotesPage").then((m) => ({ default: m.RepairReceivedNotesPage })))
+const CreateRepairReceivedNotePage = lazy(() => import("@/pages/RepairReceivedNotes/CreateRepairReceivedNotePage").then((m) => ({ default: m.CreateRepairReceivedNotePage })))
+const EditRepairReceivedNotePage = lazy(() => import("@/pages/RepairReceivedNotes/EditRepairReceivedNotePage").then((m) => ({ default: m.EditRepairReceivedNotePage })))
+const RepairReceivedNotePage = lazy(() => import("@/pages/RepairReceivedNotes/RepairReceivedNotePage").then((m) => ({ default: m.RepairReceivedNotePage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
 const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
 const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
@@ -472,6 +476,42 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="STOCK_TRANSFERS.RECEIVE">
             <StockTransferReceiptPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-received-notes",
+        element: (
+          <RequirePermission permission="REPAIR_RECEIVED_NOTES.VIEW">
+            <RepairReceivedNotesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-received-notes/create",
+        element: (
+          <RequirePermission permission="REPAIR_RECEIVED_NOTES.CREATE">
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateRepairReceivedNotePage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-received-notes/:id",
+        element: (
+          <RequirePermission permission="REPAIR_RECEIVED_NOTES.VIEW">
+            <RepairReceivedNotePage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-received-notes/:id/edit",
+        element: (
+          <RequirePermission permission="REPAIR_RECEIVED_NOTES.EDIT">
+            <RequireMasterData lists={["customers", "products"]}>
+              <EditRepairReceivedNotePage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },

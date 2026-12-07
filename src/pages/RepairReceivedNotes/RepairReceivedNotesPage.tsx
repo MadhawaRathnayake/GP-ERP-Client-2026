@@ -1,0 +1,115 @@
+import { createColumnHelper } from "@tanstack/react-table"
+import { PlusIcon } from "lucide-react"
+import { useMemo } from "react"
+import { Link } from "react-router-dom"
+
+import { useCan } from "@/app/auth"
+import { useFormat } from "@/app/settings"
+import { BranchFilter } from "@/components/BranchFilter"
+import { DataGrid, type GridFeatures } from "@/components/DataGrid"
+import { SearchInput } from "@/components/SearchInput"
+import { StatusPill } from "@/components/StatusPill"
+import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { TopBarActions } from "@/components/TopBarActions"
+import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
+import { cn } from "@/lib/utils"
+
+import { useRepairReceivedNoteCount, useRepairReceivedNoteSearch, useRepairReceivedNotes } from "./api"
+import { customerNameOf, statusLabels, type RepairReceivedNoteStatus, type RepairReceivedNoteSummary } from "./types"
+
+const statusColours: Record<RepairReceivedNoteStatus, string> = {
+  received: "text-status-open",
+  repairConfirmed: "text-status-confirmed",
+  cancelled: "text-muted-foreground",
+}
+
+export function RepairReceivedNoteStatusLabel({ status }: { status: RepairReceivedNoteStatus }) {
+  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
+}
+
+const columnHelper = createColumnHelper<GridFeatures, RepairReceivedNoteSummary>()
+
+export function RepairReceivedNotesPage() {
+  const can = useCan()
+  const format = useFormat()
+  const notes = useRepairReceivedNotes()
+  const count = useRepairReceivedNoteCount()
+  const advanced = useAdvancedSearch()
+  const branch = useBranchFilter()
+  const found = useRepairReceivedNoteSearch(advanced.query, { limit: advanced.limit })
+
+  // The items' models and serials are searchable columns, so a serial typed in the box finds its note.
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor("repairReceivedNoteNumber", {
+          header: "RRN No.",
+          cell: (info) => (
+            <Link to={`/repair-received-notes/${info.row.original.id}`} className="font-medium hover:underline">
+              {info.getValue()}
+            </Link>
+          ),
+        }),
+        columnHelper.accessor("receivedAt", { header: "Received", cell: (info) => format.date(info.getValue()) }),
+        columnHelper.accessor((note) => customerNameOf(note), {
+          id: "customer",
+          header: "Customer",
+          cell: (info) => (
+            <div className="max-w-64 whitespace-normal">
+              {info.getValue()}
+              {info.row.original.isNonGp && (
+                <span className="ml-2">
+                  <StatusPill>Non-GP</StatusPill>
+                </span>
+              )}
+            </div>
+          ),
+        }),
+        columnHelper.accessor((note) => note.items.map((item) => [item.model, item.serialNumber].filter(Boolean).join(" ")).join(", "), {
+          id: "items",
+          header: "Items",
+          cell: (info) => (
+            <ul className="max-w-80 space-y-0.5 whitespace-normal">
+              {info.row.original.items.map((item, index) => (
+                <li key={index}>
+                  {item.model}
+                  {item.serialNumber && <span className="ml-1 font-mono text-xs text-muted-foreground">{item.serialNumber}</span>}
+                </li>
+              ))}
+            </ul>
+          ),
+        }),
+        columnHelper.accessor((note) => note.oldInvoiceNumber ?? "", { id: "invoice", header: "Invoice", cell: (info) => info.getValue() || "—" }),
+        columnHelper.accessor((note) => note.receivedBy.name, { id: "receivedBy", header: "Received by" }),
+        columnHelper.accessor((note) => statusLabels[note.status], {
+          id: "status",
+          header: "Status",
+          cell: (info) => <RepairReceivedNoteStatusLabel status={info.row.original.status} />,
+        }),
+      ]),
+    [format],
+  )
+
+  return (
+    <div className="space-y-4">
+      <TopBarActions>
+        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
+        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Repair received notes</h1>
+        <SearchInput placeholder="Search RRN no., customer, model, serial…" />
+        <AdvancedSearchButton search={advanced} />
+        <BranchFilter filter={branch} />
+        {can("REPAIR_RECEIVED_NOTES.CREATE") && <TopBarButton tone="main" to="/repair-received-notes/create" icon={PlusIcon} label="Create new" />}
+        <ListWindowInfo loaded={notes.data?.length} total={count.data} label="repair received notes" />
+      </TopBarActions>
+      <DataGrid
+        columns={columns}
+        query={notes}
+        found={found}
+        rowFilter={branch.matches}
+        label="repair received notes"
+        getRowId={(note) => String(note.id)}
+        rowHref={(note) => `/repair-received-notes/${note.id}`}
+      />
+    </div>
+  )
+}

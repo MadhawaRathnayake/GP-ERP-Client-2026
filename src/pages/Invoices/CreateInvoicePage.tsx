@@ -8,7 +8,7 @@ import { z } from "zod"
 import { useCan, useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
-import { NoAccessPage, QueryError } from "@/components/StatusView"
+import { NoAccessPage, QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
@@ -187,11 +187,7 @@ function CreateDirect() {
   if (salesManagers.isPending) return <PageLoader />
   if (salesManagers.isError) return <QueryError error={salesManagers.error} />
   if (salesManagers.data.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        No sales managers are set up yet, so an invoice can't be created. An admin chooses them in Admin → Dropdowns.
-      </p>
-    )
+    return <SetupNeeded blocks="create an invoice without a quotation" list="Sales manager on quotations" />
   }
   return (
     <InvoiceForm

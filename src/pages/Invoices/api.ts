@@ -8,7 +8,9 @@ import type { SalesManager } from "@/pages/Quotations/types"
 
 import {
   invoiceNumberOf,
+  type FoundInvoices,
   type Invoice,
+  type InvoiceFinderParams,
   type InvoiceStatus,
   type InvoiceSummary,
   type InvoiceUpdate,
@@ -88,6 +90,12 @@ export async function fetchRecentInvoices(): Promise<InvoiceSummary[]> {
 // matches (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
 export async function searchInvoices(params: { q: string; status?: InvoiceStatus; limit?: number }) {
   const { data } = await http.get<{ data: InvoiceSummary[]; total: number }>("/invoices", { params: { limit: 250, ...params } })
+  return data
+}
+
+// Finalized invoices matching every detail given, newest first: the invoice an item was sold on (InvoiceFinder.tsx).
+export async function findInvoices(params: InvoiceFinderParams): Promise<FoundInvoices> {
+  const { data } = await http.get<FoundInvoices>("/invoices/find", { params })
   return data
 }
 
@@ -242,6 +250,15 @@ export function useReleaseInvoiceSerial() {
     onError: (error) => {
       toast.error(`Could not take the unit off: ${error.message}`)
     },
+  })
+}
+
+// Searches only when asked (`params` not null). The results are a moment's answer, not kept live.
+export function useInvoiceFinder(params: InvoiceFinderParams | null) {
+  return useQuery({
+    queryKey: ["invoices", "find", params],
+    queryFn: () => findInvoices(params!),
+    enabled: params !== null,
   })
 }
 

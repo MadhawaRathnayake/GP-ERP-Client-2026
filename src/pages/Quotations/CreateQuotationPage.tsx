@@ -24,7 +24,7 @@ import { useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
-import { QueryError } from "@/components/StatusView"
+import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
@@ -132,9 +132,7 @@ export function CreateQuotationPage() {
       ) : salesManagers.isError ? (
         <QueryError error={salesManagers.error} />
       ) : salesManagers.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No sales managers are set up yet, so a quotation can't be created. An admin chooses them in Admin → Dropdowns.
-        </p>
+        <SetupNeeded blocks="create a quotation" list="Sales manager on quotations" />
       ) : (
         <QuotationForm
           title="New quotation"
