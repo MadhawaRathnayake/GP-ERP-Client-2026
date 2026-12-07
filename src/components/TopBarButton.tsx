@@ -137,7 +137,7 @@ export function ListWindowInfo({ loaded, total, label }: { loaded?: number; tota
 // never loads just to open a page. The preview uses the browser's own PDF viewer.
 // `name` labels the pair when a page has more than one document ("Preview customer copy").
 export function PdfButtons({
-  fileName,
+  fileName: givenName,
   document: load,
   name = "PDF",
 }: {
@@ -145,6 +145,8 @@ export function PdfButtons({
   document: () => Promise<ReactElement<DocumentProps>>
   name?: string
 }) {
+  // A name ending in a full stop ("… (Pvt) Ltd.") would give "Ltd..pdf".
+  const fileName = givenName.replace(/\.+\.pdf$/i, ".pdf")
   const [busy, setBusy] = useState<"preview" | "download" | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
 

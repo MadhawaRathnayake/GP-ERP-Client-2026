@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ClipboardListIcon, PackageIcon, PlusIcon, SaveIcon, SearchIcon, Trash2Icon, UserIcon, XIcon } from "lucide-react"
+import { ClipboardListIcon, PackageIcon, PlusIcon, SaveIcon, SearchIcon, Trash2Icon, UserIcon, UserRoundCheckIcon, XIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { InvoiceLookup } from "@/pages/Invoices/InvoiceFinder"
@@ -55,6 +56,12 @@ const schema = z
     customerPhone: z.string().max(50, "Up to 50 characters"),
     customerAddress: z.string().max(500, "Up to 500 characters"),
     customerEmail: z.union([z.literal(""), z.email("Not an email address")]),
+    // GP item brought in by someone who isn't the customer: who they are (kept in case the claim is questioned).
+    hasRequester: z.boolean(),
+    requesterName: z.string().max(200, "Up to 200 characters"),
+    requesterPhone: z.string().max(50, "Up to 50 characters"),
+    requesterAddress: z.string().max(500, "Up to 500 characters"),
+    requesterNote: z.string().max(1000, "Up to 1,000 characters"),
     // Set only by picking the item from its invoice (Find the purchase), so it is always a finalized invoice.
     oldInvoiceId: z.number().nullable(),
     oldInvoiceNumber: z.string().nullable(),
@@ -72,8 +79,9 @@ const schema = z
     if (values.isNonGp) {
       if (!values.customerName.trim()) problem(["customerName"], "Type the customer's name")
       if (!values.customerPhone.trim()) problem(["customerPhone"], "Type the customer's phone number")
-    } else if (!values.customerId) {
-      problem(["customerId"], "Choose the customer, or find the purchase above")
+    } else {
+      if (!values.customerId) problem(["customerId"], "Choose the customer, or find the purchase above")
+      if (values.hasRequester && !values.requesterName.trim()) problem(["requesterName"], "Type the name of the person who brought it")
     }
     const seen = new Set<string>()
     values.items.forEach((item, index) => {
@@ -161,6 +169,7 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
   const isNonGp = useWatch({ control: form.control, name: "isNonGp" })
   const oldInvoiceNumber = useWatch({ control: form.control, name: "oldInvoiceNumber" })
   const savedCustomer = useWatch({ control: form.control, name: "savedCustomer" })
+  const hasRequester = useWatch({ control: form.control, name: "hasRequester" })
   const itemsError = form.formState.errors.items?.message ?? form.formState.errors.items?.root?.message
 
   // A technician making a note takes the item in themselves, unless they choose another.
@@ -188,6 +197,11 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
     form.setValue("savedCustomer", { id: invoice.customer.id, code: invoice.customer.code, name: invoice.customer.name })
     form.setValue("oldInvoiceId", invoice.id, options)
     form.setValue("oldInvoiceNumber", invoice.invoiceNumber, options)
+    // The invoice alone (no products recorded on it): the technician types the item.
+    if (!line) {
+      toast.success(`Found ${invoice.invoiceNumber} (${invoice.customer.name}): add the item below`)
+      return
+    }
     const item: ItemValues = {
       ...blankItem,
       productId: line.productId,
@@ -218,6 +232,15 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
       customerPhone: values.isNonGp ? text(values.customerPhone) : null,
       customerAddress: values.isNonGp ? text(values.customerAddress) : null,
       customerEmail: values.isNonGp ? text(values.customerEmail) : null,
+      // A non-GP item's typed customer is the person who brought it.
+      ...(values.isNonGp || !values.hasRequester
+        ? { requesterName: null, requesterPhone: null, requesterAddress: null, requesterNote: null }
+        : {
+            requesterName: text(values.requesterName),
+            requesterPhone: text(values.requesterPhone),
+            requesterAddress: text(values.requesterAddress),
+            requesterNote: text(values.requesterNote),
+          }),
       // The input shows minutes only: an edit keeps the saved moment unless it was changed.
       receivedAt: note && !form.getFieldState("receivedAt").isDirty ? note.receivedAt : new Date(values.receivedAt).toISOString(),
       oldInvoiceId: values.isNonGp ? null : values.oldInvoiceId,
@@ -406,6 +429,87 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
             )}
           </FormSection>
 
+          {!isNonGp && (
+            <FormSection
+              title="Brought in by"
+              description="When the person bringing the item isn't the customer (e.g. the homeowner of a dealer's sale). Their details are kept with the note."
+              icon={UserRoundCheckIcon}
+              tone="rose"
+            >
+              <FormField
+                control={form.control}
+                name="hasRequester"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
+                    <FormControl>
+                      <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                    </FormControl>
+                    <FormLabel>Someone other than the customer brought it in</FormLabel>
+                  </FormItem>
+                )}
+              />
+              {hasRequester && (
+                <>
+                  <FormField
+                    control={form.control}
+                    name="requesterName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Name
+                          <RequiredMark />
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Kamal Silva" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="requesterPhone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone</FormLabel>
+                        <FormControl>
+                          <Input inputMode="tel" placeholder="e.g. 0771234567" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="requesterAddress"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Address</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. 45, Lake Road, Kandy" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="requesterNote"
+                    render={({ field }) => (
+                      <FormItem className="sm:col-span-2 lg:col-span-3">
+                        <FormLabel>Note</FormLabel>
+                        <FormControl>
+                          <Textarea rows={2} placeholder="e.g. Homeowner of the installation; NIC 901234567V shown" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
+            </FormSection>
+          )}
+
           <FormSection title="Receipt" description="When the item came in and who took it." icon={ClipboardListIcon} tone="amber">
             <FormField
               control={form.control}
@@ -461,7 +565,7 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                 <FormItem className="sm:col-span-2 lg:col-span-3">
                   <FormLabel>Initial observations</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. No display; fan noisy; casing scratched" {...field} />
+                    <Textarea rows={3} placeholder="e.g. No display, fan noisy, casing scratched (one per line)" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -477,7 +581,8 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
               <div>
                 <h2 className="font-medium">Items received</h2>
                 <p className="text-xs text-muted-foreground">
-                  A serial the system knows is linked to its unit when saved, which sets the product.
+                  A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when
+                  saved, which sets the product.
                 </p>
               </div>
             </div>
@@ -634,6 +739,11 @@ function emptyValues(): NoteValues {
     customerPhone: "",
     customerAddress: "",
     customerEmail: "",
+    hasRequester: false,
+    requesterName: "",
+    requesterPhone: "",
+    requesterAddress: "",
+    requesterNote: "",
     oldInvoiceId: null,
     oldInvoiceNumber: null,
     receivedAt: localDateTime(new Date()),
@@ -652,6 +762,11 @@ function valuesOf(note: RepairReceivedNote): NoteValues {
     customerPhone: note.customerPhone ?? "",
     customerAddress: note.customerAddress ?? "",
     customerEmail: note.customerEmail ?? "",
+    hasRequester: note.requesterName !== null,
+    requesterName: note.requesterName ?? "",
+    requesterPhone: note.requesterPhone ?? "",
+    requesterAddress: note.requesterAddress ?? "",
+    requesterNote: note.requesterNote ?? "",
     oldInvoiceId: note.oldInvoiceId,
     oldInvoiceNumber: note.oldInvoiceNumber,
     receivedAt: localDateTime(new Date(note.receivedAt)),

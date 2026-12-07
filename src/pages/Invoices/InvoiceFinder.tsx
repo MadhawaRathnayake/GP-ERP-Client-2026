@@ -286,6 +286,19 @@ function FoundInvoiceCard({ invoice, onPick }: { invoice: FoundInvoice; onPick: 
         {invoice.lines.map((line) => (
           <FoundLine key={line.id} line={line} onPick={(unit) => onPick({ invoice, line, unit })} />
         ))}
+        {/* An invoice imported from the old system with its header only: it is picked as a whole, the item typed. */}
+        {invoice.lines.length === 0 && (
+          <li className="space-y-2 px-4 py-3">
+            <p className="text-sm text-muted-foreground">No products are recorded on this invoice: pick it, then type the item.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Pick</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => onPick({ invoice, line: null, unit: null })}>
+                <CheckIcon />
+                This invoice
+              </Button>
+            </div>
+          </li>
+        )}
       </ul>
     </div>
   )
@@ -322,38 +335,39 @@ function FoundLine({ line, onPick }: { line: FoundInvoiceLine; onPick: (unit: Fo
           <span className="text-sm whitespace-nowrap tabular-nums">
             {line.quantity} × {format.money(line.unitPrice)} = <span className="font-medium">{format.money(line.lineTotal)}</span>
           </span>
-          {line.unitCount === 0 && (
-            <Button type="button" size="sm" onClick={() => onPick(null)}>
-              <CheckIcon />
-              Pick
-            </Button>
-          )}
         </div>
       </div>
-      {line.units.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {line.units.map((unit) => (
+      {/* Every line ends the same way: what to pick from it. A serial-numbered product is picked by its unit (the ones
+          matching the search are filled in), any other as the product. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Pick</span>
+        {line.unitCount === 0 ? (
+          <Button type="button" size="sm" variant="outline" onClick={() => onPick(null)}>
+            <CheckIcon />
+            This product
+          </Button>
+        ) : (
+          line.units.map((unit) => (
             <Button
               key={unit.id}
               type="button"
               size="sm"
               variant={unit.matched ? "default" : "outline"}
-              className="font-mono"
-              title={`Pick unit ${unit.serialNumber}`}
+              aria-label={`Pick unit ${unit.serialNumber}`}
               onClick={() => onPick(unit)}
             >
-              {unit.matched && <CheckIcon />}
-              {unit.serialNumber}
+              <CheckIcon />
+              <span className="font-mono">{unit.serialNumber}</span>
             </Button>
-          ))}
-          {hidden > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {hidden} more not shown{line.matchedCount > line.units.length && `, ${line.matchedCount} matched in all`}. Search the
-              unit&apos;s serial to pick one of them.
-            </span>
-          )}
-        </div>
-      )}
+          ))
+        )}
+        {hidden > 0 && (
+          <span className="text-xs text-muted-foreground">
+            {hidden} more not shown{line.matchedCount > line.units.length && `, ${line.matchedCount} matched in all`}. Search the
+            unit&apos;s serial to pick one of them.
+          </span>
+        )}
+      </div>
     </li>
   )
 }

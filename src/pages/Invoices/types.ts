@@ -299,6 +299,7 @@ export interface FoundInvoices {
 // What a technician picked: the item, on its invoice line, and the unit when it has a serial the system knows.
 export interface InvoicePick {
   invoice: FoundInvoice
-  line: FoundInvoiceLine
+  // null: the invoice itself, picked from one with no product lines (imported from the old system with its header only).
+  line: FoundInvoiceLine | null
   unit: FoundUnit | null
 }

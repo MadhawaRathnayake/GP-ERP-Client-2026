@@ -1,4 +1,4 @@
-import { BanIcon, CalendarIcon, ClipboardListIcon, FingerprintIcon, PackageIcon, PencilIcon, ShieldCheckIcon, UserIcon, WrenchIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, ClipboardListIcon, FingerprintIcon, PackageIcon, PencilIcon, ShieldCheckIcon, UserIcon, UserRoundCheckIcon, WrenchIcon } from "lucide-react"
 import { useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
@@ -180,6 +180,21 @@ export function RepairReceivedNotePage() {
                 ))}
             </Field>
           </DetailCard>
+          {/* Someone other than the customer brought it in: who, in case the claim is questioned. */}
+          {note.requesterName && (
+            <DetailCard title="Brought in by" icon={UserRoundCheckIcon} tone="rose" single>
+              <Field label="Name">{note.requesterName}</Field>
+              <Field label="Phone">
+                {note.requesterPhone && (
+                  <a href={`tel:${note.requesterPhone}`} className="text-primary hover:underline">
+                    {note.requesterPhone}
+                  </a>
+                )}
+              </Field>
+              <Field label="Address">{note.requesterAddress}</Field>
+              <Field label="Note">{note.requesterNote && <span className="whitespace-pre-line">{note.requesterNote}</span>}</Field>
+            </DetailCard>
+          )}
           <DetailCard title="Record" icon={FingerprintIcon} tone="violet" single>
             <Field label="RRN number">
               <span className="font-mono">{number}</span>

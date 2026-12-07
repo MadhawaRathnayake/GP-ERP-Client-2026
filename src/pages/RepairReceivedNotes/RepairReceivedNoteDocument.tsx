@@ -18,6 +18,8 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
         customer.email,
       ]
     : [note.customerName, note.customerAddress, note.customerPhone, note.customerEmail]
+  // Someone other than the customer brought it in.
+  const requesterLines = note.requesterName ? [note.requesterName, note.requesterAddress, note.requesterPhone, note.requesterNote] : []
   const infoRows: [string, string][] = [
     ["Date Received", formatDateTime(note.receivedAt)],
     ["RRN No #", note.repairReceivedNoteNumber],
@@ -56,6 +58,16 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
                 </Text>
               ))}
             </View>
+            {requesterLines.length > 0 && (
+              <View style={styles.customerSection}>
+                <Text style={styles.sectionHeader}>Brought In By</Text>
+                {requesterLines.filter(Boolean).map((line, index) => (
+                  <Text key={index} style={styles.cell}>
+                    {line}
+                  </Text>
+                ))}
+              </View>
+            )}
           </View>
         </View>
 

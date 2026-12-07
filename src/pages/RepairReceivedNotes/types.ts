@@ -56,6 +56,11 @@ export interface RepairReceivedNoteSummary {
   customerPhone: string | null
   customerAddress: string | null
   customerEmail: string | null
+  // A GP item brought in by someone who isn't the customer (an end user of a dealer's sale): who they are.
+  requesterName: string | null
+  requesterPhone: string | null
+  requesterAddress: string | null
+  requesterNote: string | null
   receivedAt: string
   // The invoice the item was sold on (GP items).
   oldInvoiceId: number | null
@@ -117,6 +122,11 @@ export interface NewRepairReceivedNote {
   customerPhone: string | null
   customerAddress: string | null
   customerEmail: string | null
+  // GP items only: who brought it in, when not the customer. The name is required when any is set.
+  requesterName: string | null
+  requesterPhone: string | null
+  requesterAddress: string | null
+  requesterNote: string | null
   // When the item came in (ISO, with offset); not in the future.
   receivedAt: string
   // A finalized invoice; GP items only.

@@ -51,19 +51,24 @@ export function RepairReceivedNotesPage() {
           ),
         }),
         columnHelper.accessor("receivedAt", { header: "Received", cell: (info) => format.date(info.getValue()) }),
-        columnHelper.accessor((note) => customerNameOf(note), {
+        // Also holds who brought it in, so the search finds a note by that person's name or phone.
+        columnHelper.accessor((note) => [customerNameOf(note), note.requesterName, note.requesterPhone].filter(Boolean).join(" "), {
           id: "customer",
           header: "Customer",
-          cell: (info) => (
-            <div className="max-w-64 whitespace-normal">
-              {info.getValue()}
-              {info.row.original.isNonGp && (
-                <span className="ml-2">
-                  <StatusPill>Non-GP</StatusPill>
-                </span>
-              )}
-            </div>
-          ),
+          cell: (info) => {
+            const note = info.row.original
+            return (
+              <div className="max-w-64 whitespace-normal">
+                {customerNameOf(note)}
+                {note.isNonGp && (
+                  <span className="ml-2">
+                    <StatusPill>Non-GP</StatusPill>
+                  </span>
+                )}
+                {note.requesterName && <p className="text-xs text-muted-foreground">Brought in by {note.requesterName}</p>}
+              </div>
+            )
+          },
         }),
         columnHelper.accessor((note) => note.items.map((item) => [item.model, item.serialNumber].filter(Boolean).join(" ")).join(", "), {
           id: "items",
@@ -95,7 +100,7 @@ export function RepairReceivedNotesPage() {
       <TopBarActions>
         {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Repair received notes</h1>
-        <SearchInput placeholder="Search RRN no., customer, model, serial…" />
+        <SearchInput placeholder="Search RRN no., customer, who brought it, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         {can("REPAIR_RECEIVED_NOTES.CREATE") && <TopBarButton tone="main" to="/repair-received-notes/create" icon={PlusIcon} label="Create new" />}
