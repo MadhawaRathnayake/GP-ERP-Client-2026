@@ -416,6 +416,8 @@ const VAT_FROM = "2024-01-08"
 // Same colours as the status progress bar: draft blue, finalized teal, cancelled red.
 const statusBand: Record<Invoice["status"], string> = {
   draft: "bg-status-open",
+  paymentConfirmed: "bg-status-confirmed",
+  creditConfirmed: "bg-status-confirmed",
   finalized: "bg-status-done",
   cancelled: "bg-destructive",
   cancelledAfterFinalized: "bg-destructive",

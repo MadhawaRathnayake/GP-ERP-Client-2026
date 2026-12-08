@@ -36,6 +36,7 @@ const statusTones: Record<RepairReceivedNote["status"], PillTone> = {
   repairConfirmed: "good",
   repairCreated: "good",
   repairCompleted: "good",
+  issued: "good",
   cancelled: "bad",
 }
 

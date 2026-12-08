@@ -22,6 +22,7 @@ const statusColours: Record<RepairReceivedNoteStatus, string> = {
   repairConfirmed: "text-status-confirmed",
   repairCreated: "text-status-confirmed",
   repairCompleted: "text-status-done",
+  issued: "text-status-done",
   cancelled: "text-muted-foreground",
 }
 

@@ -13,11 +13,13 @@ import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 // number and commits its products (no longer available; issuing the delivery note takes them out of the warehouse);
 // cancelling makes them available again (finalized only) and gives the quotation
 // its status before it was invoiced. A cancelled draft is cancelled, a cancelled finalized invoice
-// cancelledAfterFinalized.
-export type InvoiceStatus = "draft" | "finalized" | "cancelled" | "cancelledAfterFinalized"
+// cancelledAfterFinalized. Only a repair invoice is paymentConfirmed or creditConfirmed, between draft and finalized.
+export type InvoiceStatus = "draft" | "paymentConfirmed" | "creditConfirmed" | "finalized" | "cancelled" | "cancelledAfterFinalized"
 
 export const statusLabels: Record<InvoiceStatus, string> = {
   draft: "Draft",
+  paymentConfirmed: "Payment confirmed",
+  creditConfirmed: "Credit confirmed",
   finalized: "Finalized",
   cancelled: "Cancelled",
   cancelledAfterFinalized: "Cancelled after finalized",

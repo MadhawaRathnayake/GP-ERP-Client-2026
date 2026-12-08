@@ -19,6 +19,8 @@ import { invoiceNumberOf, isCancelled, statusLabels, type InvoiceStatus, type In
 
 const statusColours: Record<InvoiceStatus, string> = {
   draft: "text-status-open",
+  paymentConfirmed: "text-status-confirmed",
+  creditConfirmed: "text-status-confirmed",
   finalized: "text-status-done",
   cancelled: "text-destructive",
   cancelledAfterFinalized: "text-destructive",

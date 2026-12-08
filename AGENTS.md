@@ -48,6 +48,26 @@ GP ERP holds the company's money and stock. Every design and every change follow
 **Agents:** do the right thing for performance and accuracy, not what pleases the person asking. Disagree when a
 request or idea is wrong, and say why.
 
+## Never delete data (mandatory, above every other rule)
+
+The company's data was lost once by an agent's delete. It must never happen again.
+
+1. **Never delete, remove, truncate, drop, overwrite or reset data, anywhere**: the database (`DELETE`, `TRUNCATE`,
+   `DROP`, `deleteMany`, `delete`, an `UPDATE` that blanks or replaces values, `prisma migrate reset`, `db push
+   --force-reset`, dropping or recreating a database or schema), backups (`C:\mongo-backups` and any other), files
+   the user made, uploads, Redis, browser storage, Contentful, Postman or any other service. Not for test data, not to
+   "clean up", not to re-run an import, not to make a script or a test pass, not even when it looks harmless.
+2. **Only the user deletes.** If a task seems to need a delete, stop and tell the user exactly what would be removed and
+   why. Do nothing until the user, in their own message, explicitly approves that one delete. An approval covers only
+   that delete, never the next one.
+3. **Repairs and imports only add.** A restore or import inserts what is missing and leaves every existing row as it is.
+   A script that would delete or replace rows to start over is not written or run.
+4. **Read before you write.** Before any command that writes to the database, check what it touches (`SELECT` first),
+   and say what it will change. Prefer read-only queries; use a transaction for writes so a failure leaves nothing half
+   done.
+5. Code that deletes as a feature (a user deleting a draft through the app, soft deletes) is fine to write; running it
+   against real data yourself is not.
+
 ## Rules for AI agents (mandatory)
 
 1. **Small, focused changes only.** Change only the files the task needs. Do not refactor, rename, move, reformat, or "clean up" other code unless the user explicitly asks for it.
@@ -193,7 +213,9 @@ Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest 
 - Colours: use theme tokens (`text-muted-foreground`, `bg-background`, `text-destructive`, …), not raw colours.
 - Icons: `lucide-react`, named with the `Icon` suffix (`PlusIcon`).
 - Strings: double quotes, no semicolons (matches existing code).
-- Comments: only where the *why* is not obvious.
+- Comments: only where the *why* is not obvious. A comment must help the next reader (a developer or an agent) change
+  the code correctly. No counts or lists that go stale ("12 so far"), no history of the change, no restating what the
+  code says. If unsure, leave it out. (Existing comments are to be reviewed by the owner; don't clean them up unasked.)
 - TypeScript strict; no `any`, no `@ts-ignore`.
 - **One structure and style everywhere.** When code can be written several ways, every page writes it the same way
   (the way below), so a developer who knows one page can read and debug any other. Depart from it only when the
@@ -350,7 +372,10 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` (detail: the whole job's `LifecycleBar` (`jobLifecycle` in `types.ts`, shared with the repair page), items with serial and warranty, customer and invoice, its repair, the job's history (`JobHistoryCard`); Edit, Confirm Repair (`REPAIR_RECEIVED_NOTES.CONFIRM`), Create repair (`REPAIRS.CREATE`, once confirmed), Cancel job / Reopen job (reason; `.CANCEL` / `.REOPEN`); the PDF from `RepairReceivedNoteDocument.tsx`, the old RRN layout, lazy-loaded) |
 | `/repairs` | `pages/Repairs/RepairsPage.tsx` (`REPAIRS.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`); no Create button: a repair is made from its confirmed RRN) |
 | `/repairs/create`, `/:id/edit` | `pages/Repairs/CreateRepairPage.tsx` (`?repairReceivedNoteId=`; exports `RepairForm`: report date (today), technician (Admin → Dropdowns, the RRN's technicians), error description, types of repair (chips from the old per-item lists, `repairTypeOptions` in `types.ts`, or typed), service charge (without VAT), spare parts from `ProductPickerDialog` each with its warehouse (`WarehouseSelect`, Replacement by default) and free stock there. Saving holds the parts) and `EditRepairPage.tsx` (in progress only) |
-| `/repairs/:id` | `pages/Repairs/RepairPage.tsx` (detail: the job's `LifecycleBar` and history, parts with their warehouse and scanned units; while in progress a `ScanInput` scans each serial-tracked part's units and a wrong one is taken off; Edit, Complete (`REPAIRS.COMPLETE`, disabled until the service charge is entered and every unit scanned), Reopen repair (`REPAIRS.REOPEN`, reason), Cancel job / Reopen job (the RRN's); the repair report PDF from `RepairDocument.tsx`, the old `repairPDF.js` layout, lazy-loaded) |
+| `/repairs/:id` | `pages/Repairs/RepairPage.tsx` (detail: the job's `LifecycleBar` and history, parts with their warehouse and scanned units; while in progress a `ScanInput` scans each serial-tracked part's units and a wrong one is taken off; Edit, Complete (`REPAIRS.COMPLETE`, disabled until the service charge is entered and every unit scanned), Reopen repair (`REPAIRS.REOPEN`, reason), Cancel job / Reopen job (the RRN's; both hidden while it has a draft or finalized invoice), Create invoice (`REPAIR_INVOICES.CREATE`, once completed), its invoices; the repair report PDF from `RepairDocument.tsx`, the old `repairPDF.js` layout, lazy-loaded) |
+| `/repair-invoices` | `pages/RepairInvoices/RepairInvoicesPage.tsx` (`REPAIR_INVOICES.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`, the `repairInvoice` event); no Create button: a repair invoice is made from its completed repair. Not in `/invoices`, which leaves repair invoices out) |
+| `/repair-invoices/create`, `/:id/edit` | `pages/RepairInvoices/CreateRepairInvoicePage.tsx` (`?repairId=`; exports `RepairInvoiceForm`: customer (the GP note's customer; a non-GP note's typed name and phone shown to pick or create one), payment method (required), details, due date, notes, a price per spare part (its product's by default, 0 under warranty) and the service charge (the repair's), VAT preview with `lineAmounts`; no discounts. Saves a draft) and `EditRepairInvoicePage.tsx` (drafts only) |
+| `/repair-invoices/:id` | `pages/RepairInvoices/RepairInvoicePage.tsx` (detail: charges with the server's totals, the parts' serials and warranty end, its repair and note; Edit (drafts), Confirm payment / Confirm credit (`.CONFIRM_PAYMENT` / `.CONFIRM_CREDIT`; the one the payment method doesn't allow is disabled, saying why), Undo confirmation (`.UNDO_CONFIRMATION`, back to draft), Finalize (`.FINALIZE`, once confirmed: the job becomes issued), Cancel (`.CANCEL`, reason; a finalized one's repair goes back to completed); the PDF from `RepairInvoiceDocument.tsx`, the tax invoice's layout, DRAFT INVOICE on a draft (the customer's price), lazy-loaded) |
 | `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` (one order, by the IR's id: the full `LifecycleBar`, requisition, purchase order, goods received with every delivery, lines with ordered / received, approvals. Read only) |
 | `/reports` | `pages/Reports/ReportPage.tsx` (placeholder) |
 | `/admin` | `pages/Admin/AdminPage.tsx` (each card with its own VIEW: users (`USERS.VIEW`, each with a role and a branch), roles with their managing role (`ROLES.VIEW`), branches (`BranchesCard`, `BRANCHES.VIEW`: create, rename, delete one nobody belongs to and no document was made at, restore; the server gives the code), warehouses (`WarehousesCard`, `WAREHOUSES.VIEW`: create, edit (name, and "Delivery notes need two people": the issuer can't be the verifier; on by default, off for a small warehouse one person runs), delete, restore; Main and Replacement from the server; one holding stock can't be deleted), company settings incl. VAT (`SETTINGS.VIEW`), dropdowns (`DropdownsCard`, `DROPDOWNS.VIEW`), which screens need approval (`ApprovalsCard`, `APPROVALS.VIEW`); create dialogs; Edit only on the users and roles the user manages) |
@@ -372,10 +397,11 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 `../GP-ERP-Server/docs/plans/warehouses.md` (both repos): its §2 holds the owner's decisions and §8 the work log.
 Anything about stock, branches or numbering follows that plan.
 
-**Repair invoices and Troubleshoots don't exist yet.** Repair received notes and repairs are built (sidebar section After
-sales, the plan's steps 1 to 4); the repair invoice is step 5. The note is the head
-of its repair job (plan D20): its status follows the repair (`repairCreated`, `repairCompleted`), and Cancel / Reopen
-(`REPAIR_RECEIVED_NOTES.CANCEL` / `.REOPEN`) act on the whole job. They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
+**Troubleshoots don't exist yet.** Repair received notes, repairs and repair invoices are built (sidebar section After
+sales, the plan's steps 1 to 6). The note is the head
+of its repair job (plan D20): its status follows the repair (`repairCreated`, `repairCompleted`) and its invoice
+(`issued` once finalized, D22), and Cancel / Reopen (`REPAIR_RECEIVED_NOTES.CANCEL` / `.REOPEN`) act on the whole job
+(not once issued, nor while the repair has a draft invoice). They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
 (repairs and warranty replacements; service and warranty leave the sales quotation and invoice at its step 11). Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
 quotations and invoices already have fields for Repairs and Troubleshoots (`repairReceiveNoteId`, `troubleshootId`).
 The old invoice and old serial number are links, picked with `OldInvoicePicker` / `OldSerialPicker`

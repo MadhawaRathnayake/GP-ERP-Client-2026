@@ -1,19 +1,23 @@
+import type { InvoiceStatus } from "@/pages/Invoices/types"
 import type { RepairJobEvent, RepairReceivedNoteStatus } from "@/pages/RepairReceivedNotes/types"
 
 // Mirrors RepairStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md, D19–D21): a repair is made in
 // progress from a repair received note confirmed for repair; Complete makes it completed, Reopen brings it back in
-// progress; it is cancelled with its whole job, from its note (Cancel job).
-export type RepairStatus = "inProgress" | "completed" | "cancelled"
+// progress; finalizing its repair invoice makes it issued (D22), and cancelling that invoice brings it back to
+// completed; it is cancelled with its whole job, from its note (Cancel job).
+export type RepairStatus = "inProgress" | "completed" | "issued" | "cancelled"
 
 export const statusLabels: Record<RepairStatus, string> = {
   inProgress: "In progress",
   completed: "Completed",
+  issued: "Issued",
   cancelled: "Cancelled",
 }
 
 // What the server lets happen in each status (repairs.rules.ts).
 export const isEditable = (status: RepairStatus) => status === "inProgress"
 export const isReopenable = (status: RepairStatus) => status === "completed"
+export const canInvoice = (status: RepairStatus) => status === "completed"
 
 interface Person {
   id: string
@@ -85,6 +89,8 @@ export interface Repair extends Omit<RepairSummary, "repairReceivedNote"> {
   }
   parts: RepairPart[]
   completer: Person | null
+  // Its repair invoices, newest first; at most one isn't cancelled (a draft or finalized one).
+  invoices: { id: number; draftNumber: string; invoiceNumber: string | null; status: InvoiceStatus; grandTotal: number }[]
   // The whole job's history, oldest first.
   events: RepairJobEvent[]
 }

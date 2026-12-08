@@ -9,6 +9,7 @@ import {
   ListChecksIcon,
   PackageIcon,
   PencilIcon,
+  ReceiptIcon,
   RotateCcwIcon,
   Trash2Icon,
   UserIcon,
@@ -32,6 +33,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { InvoiceStatusLabel } from "@/pages/Invoices/InvoicesPage"
+import { invoiceNumberOf, isCancelled } from "@/pages/Invoices/types"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
 import { fetchRepairReceivedNote, useCancelRepairReceivedNote, useReopenRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { JobHistoryCard } from "@/pages/RepairReceivedNotes/RepairReceivedNotePage"
@@ -40,9 +43,9 @@ import { scanFeedback } from "@/pages/SerialItems/scan"
 import { ScanInput } from "@/pages/SerialItems/ScanInput"
 
 import { useCompleteRepair, useReleaseRepairSerial, useRepair, useReopenRepair, useScanRepairSerial } from "./api"
-import { isEditable, isReopenable, missingUnits, repairCustomerName, statusLabels, type Repair } from "./types"
+import { canInvoice, isEditable, isReopenable, missingUnits, repairCustomerName, statusLabels, type Repair } from "./types"
 
-const statusTones: Record<Repair["status"], PillTone> = { inProgress: "info", completed: "good", cancelled: "bad" }
+const statusTones: Record<Repair["status"], PillTone> = { inProgress: "info", completed: "good", issued: "good", cancelled: "bad" }
 
 export function RepairPage() {
   const { id = "" } = useParams()
@@ -68,6 +71,9 @@ export function RepairPage() {
 
   const { status, repairNumber: number, repairReceivedNote: note } = repair
   const customerName = repairCustomerName(repair)
+  // A draft or finalized invoice: while there is one, the job can't be cancelled nor the repair reopened (the server
+  // refuses them too); its invoice is cancelled first.
+  const liveInvoice = repair.invoices.find((invoice) => !isCancelled(invoice.status))
   const unscanned = missingUnits(repair)
   // What Complete still needs (the server refuses it without them too).
   const completeBlocker =
@@ -82,7 +88,7 @@ export function RepairPage() {
       <TopBarActions>
         <BackButton to="/repairs" label="Repairs" />
         {isEditable(status) && can("REPAIRS.EDIT") && <TopBarButton to={`/repairs/${repair.id}/edit`} icon={PencilIcon} label="Edit" />}
-        {isCancellable(note.status) && can("REPAIR_RECEIVED_NOTES.CANCEL") && (
+        {isCancellable(note.status) && !liveInvoice && can("REPAIR_RECEIVED_NOTES.CANCEL") && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel job"
@@ -103,7 +109,7 @@ export function RepairPage() {
             onConfirm={(reason, close) => reopenJob.mutate({ id: note.id, reason }, { onSuccess: close })}
           />
         )}
-        {isReopenable(status) && can("REPAIRS.REOPEN") && (
+        {isReopenable(status) && !liveInvoice && can("REPAIRS.REOPEN") && (
           <ReasonButton
             icon={RotateCcwIcon}
             label="Reopen repair"
@@ -127,6 +133,9 @@ export function RepairPage() {
               onConfirm={(close) => complete.mutate(repair.id, { onSuccess: close })}
             />
           ))}
+        {canInvoice(status) && !liveInvoice && can("REPAIR_INVOICES.CREATE") && (
+          <TopBarButton tone="main" to={`/repair-invoices/create?repairId=${repair.id}`} icon={ReceiptIcon} label="Create invoice" />
+        )}
         <PdfButtons
           fileName={`${number} ${customerName}.pdf`}
           // The full note (the customer's address and phones) only for users who may see it; the others print without.
@@ -249,6 +258,21 @@ export function RepairPage() {
               {note.initialObservations && <span className="whitespace-pre-line">{note.initialObservations}</span>}
             </Field>
           </DetailCard>
+          {repair.invoices.length > 0 && (
+            <DetailCard title="Invoice" icon={ReceiptIcon} tone="blue" single>
+              {repair.invoices.map((invoice) => (
+                <Field key={invoice.id} label={isCancelled(invoice.status) ? "Cancelled invoice" : "Invoice"}>
+                  <DocumentLink permission="REPAIR_INVOICES.VIEW" to={`/repair-invoices/${invoice.id}`}>
+                    {invoiceNumberOf(invoice)}
+                  </DocumentLink>
+                  <span className="ml-2 tabular-nums">{format.money(invoice.grandTotal)}</span>
+                  <span className="block text-sm">
+                    <InvoiceStatusLabel invoice={invoice} />
+                  </span>
+                </Field>
+              ))}
+            </DetailCard>
+          )}
           <DetailCard title="Record" icon={FingerprintIcon} tone="violet" single>
             <Field label="Repair number">
               <span className="font-mono">{number}</span>

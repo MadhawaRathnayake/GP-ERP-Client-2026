@@ -51,6 +51,10 @@ const RepairsPage = lazy(() => import("@/pages/Repairs/RepairsPage").then((m) =>
 const CreateRepairPage = lazy(() => import("@/pages/Repairs/CreateRepairPage").then((m) => ({ default: m.CreateRepairPage })))
 const EditRepairPage = lazy(() => import("@/pages/Repairs/EditRepairPage").then((m) => ({ default: m.EditRepairPage })))
 const RepairPage = lazy(() => import("@/pages/Repairs/RepairPage").then((m) => ({ default: m.RepairPage })))
+const RepairInvoicesPage = lazy(() => import("@/pages/RepairInvoices/RepairInvoicesPage").then((m) => ({ default: m.RepairInvoicesPage })))
+const CreateRepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/CreateRepairInvoicePage").then((m) => ({ default: m.CreateRepairInvoicePage })))
+const EditRepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/EditRepairInvoicePage").then((m) => ({ default: m.EditRepairInvoicePage })))
+const RepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/RepairInvoicePage").then((m) => ({ default: m.RepairInvoicePage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
 const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
 const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
@@ -551,6 +555,42 @@ export const router = createBrowserRouter([
           <RequirePermission permission="REPAIRS.EDIT">
             <RequireMasterData lists={["products"]}>
               <EditRepairPage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-invoices",
+        element: (
+          <RequirePermission permission="REPAIR_INVOICES.VIEW">
+            <RepairInvoicesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-invoices/create",
+        element: (
+          <RequirePermission permission="REPAIR_INVOICES.CREATE">
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateRepairInvoicePage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-invoices/:id",
+        element: (
+          <RequirePermission permission="REPAIR_INVOICES.VIEW">
+            <RepairInvoicePage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "repair-invoices/:id/edit",
+        element: (
+          <RequirePermission permission="REPAIR_INVOICES.EDIT">
+            <RequireMasterData lists={["customers"]}>
+              <EditRepairInvoicePage />
             </RequireMasterData>
           </RequirePermission>
         ),

@@ -19,6 +19,7 @@ import { repairCustomerName, statusLabels, type RepairStatus, type RepairSummary
 const statusColours: Record<RepairStatus, string> = {
   inProgress: "text-status-open",
   completed: "text-status-done",
+  issued: "text-status-done",
   cancelled: "text-muted-foreground",
 }
 
