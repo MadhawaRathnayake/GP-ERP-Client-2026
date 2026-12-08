@@ -1,18 +1,105 @@
-// Mirrors RepairReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md): an item a customer
-// brings in for repair is received; Confirm Repair makes it repairConfirmed; it can be cancelled, with a reason, until
-// its repair is made (a later step adds the repair and the statuses after it).
-export type RepairReceivedNoteStatus = "received" | "repairConfirmed" | "cancelled"
+import type { LifecycleStep } from "@/components/LifecycleBar"
+
+// Mirrors RepairReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md, D20). The note is
+// the head of its repair job, so its status says where the whole job is: received; Confirm Repair makes it
+// repairConfirmed; making its repair repairCreated; completing the repair repairCompleted. Cancel (with a reason) stops
+// the whole job at any step; Reopen brings it back to the step it was cancelled at.
+export type RepairReceivedNoteStatus = "received" | "repairConfirmed" | "repairCreated" | "repairCompleted" | "cancelled"
 
 export const statusLabels: Record<RepairReceivedNoteStatus, string> = {
   received: "Received",
   repairConfirmed: "Repair confirmed",
+  repairCreated: "Being repaired",
+  repairCompleted: "Repaired",
   cancelled: "Cancelled",
 }
 
 // What the server lets happen in each status (repair-received-notes.rules.ts).
 export const isEditable = (status: RepairReceivedNoteStatus) => status === "received"
 export const isConfirmable = (status: RepairReceivedNoteStatus) => status === "received"
-export const isCancellable = (status: RepairReceivedNoteStatus) => status === "received" || status === "repairConfirmed"
+export const canCreateRepair = (status: RepairReceivedNoteStatus) => status === "repairConfirmed"
+export const isCancellable = (status: RepairReceivedNoteStatus) => status !== "cancelled"
+export const isReopenable = (status: RepairReceivedNoteStatus) => status === "cancelled"
+
+// One step of a repair job's history (oldest first). repairReopened: a completed repair back in progress; reopened: a
+// cancelled job back where it was.
+export type RepairJobAction = "received" | "confirmed" | "repairCreated" | "repairCompleted" | "repairReopened" | "cancelled" | "reopened"
+
+export const jobActionLabels: Record<RepairJobAction, string> = {
+  received: "Received",
+  confirmed: "Repair confirmed",
+  repairCreated: "Repair created",
+  repairCompleted: "Repair completed",
+  repairReopened: "Repair reopened",
+  cancelled: "Job cancelled",
+  reopened: "Job reopened",
+}
+
+export interface RepairJobEvent {
+  id: number
+  action: RepairJobAction
+  // Set when it was about the repair.
+  repairId: number | null
+  // The job's status before; null when the note was saved.
+  fromStatus: RepairReceivedNoteStatus | null
+  toStatus: RepairReceivedNoteStatus
+  // Set on repairReopened, cancelled and reopened.
+  reason: string | null
+  creator: { id: string; name: string } | null
+  createdAt: string
+}
+
+// The job's steps in order, each with the history action that reaches it.
+const jobSteps = [
+  { status: "received", action: "received", label: "Received" },
+  { status: "repairConfirmed", action: "confirmed", label: "Repair confirmed" },
+  { status: "repairCreated", action: "repairCreated", label: "Repair created" },
+  { status: "repairCompleted", action: "repairCompleted", label: "Repair completed" },
+] as const satisfies readonly { status: RepairReceivedNoteStatus; action: RepairJobAction; label: string }[]
+
+interface JobState {
+  status: RepairReceivedNoteStatus
+  receivedAt: string
+  events: RepairJobEvent[]
+  // Only the note's own page knows them: for a note saved before the job's history was kept.
+  receivedBy?: string
+  confirmedAt?: string | null
+}
+
+// The whole job's life as LifecycleBar steps, the same on the note's and the repair's page (plan D20). When and who come
+// from the job's history, the latest time a step was reached. A cancelled job shows the steps it had reached, then
+// Cancelled. Invoicing and issuing come with the repair invoice (plan step 5).
+export function jobLifecycle(job: JobState): LifecycleStep[] {
+  const latest = (action: RepairJobAction) => job.events.findLast((event) => event.action === action)
+  const cancelled = job.status === "cancelled" ? latest("cancelled") : undefined
+  // A note cancelled before the history was kept never had a repair: it went as far as its confirmation.
+  const reachedStatus = job.status !== "cancelled" ? job.status : (cancelled?.fromStatus ?? (job.confirmedAt ? "repairConfirmed" : "received"))
+  const reached = jobSteps.findIndex((step) => step.status === reachedStatus)
+
+  const steps: LifecycleStep[] = []
+  jobSteps.forEach((step, index) => {
+    if (index > reached) {
+      // A cancelled job shows only the steps it reached.
+      if (job.status !== "cancelled") steps.push({ key: step.status, label: step.label, state: "pending" })
+      return
+    }
+    const event = latest(step.action)
+    // A note saved, or confirmed, before the history was kept has no event for it.
+    const fallback = step.status === "received" ? { at: job.receivedAt, by: job.receivedBy } : step.status === "repairConfirmed" ? { at: job.confirmedAt } : {}
+    steps.push({
+      key: step.status,
+      label: step.label,
+      state: index === reached && job.status !== "cancelled" ? "current" : "done",
+      at: event?.createdAt ?? fallback.at,
+      // The note's own page names the technician who took the item in, not who typed the note.
+      by: step.status === "received" ? (job.receivedBy ?? event?.creator?.name) : (event?.creator?.name ?? fallback.by),
+    })
+  })
+  if (job.status === "cancelled") {
+    steps.push({ key: "cancelled", label: "Cancelled", state: "stopped", at: cancelled?.createdAt, by: cancelled?.creator?.name })
+  }
+  return steps
+}
 
 interface Person {
   id: string
@@ -102,6 +189,10 @@ export interface RepairReceivedNote extends Omit<RepairReceivedNoteSummary, "cus
   items: RepairReceivedNoteItem[]
   confirmer: Person | null
   canceller: Person | null
+  // Its repair, once made (at most one, ever).
+  repair: { id: number; repairNumber: string; status: "inProgress" | "completed" | "cancelled" } | null
+  // The job's history, oldest first.
+  events: RepairJobEvent[]
 }
 
 export interface RepairReceivedNoteItemInput {

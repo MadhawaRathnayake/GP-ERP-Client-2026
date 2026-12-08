@@ -1,11 +1,11 @@
-import { BanIcon, CalendarIcon, ClipboardListIcon, FingerprintIcon, PackageIcon, PencilIcon, ShieldCheckIcon, UserIcon, UserRoundCheckIcon, WrenchIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, ClipboardListIcon, FingerprintIcon, HammerIcon, HistoryIcon, PackageIcon, PencilIcon, RotateCcwIcon, ShieldCheckIcon, UserIcon, UserRoundCheckIcon, WrenchIcon } from "lucide-react"
 import { useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
-import { LifecycleBar, type LifecycleStep } from "@/components/LifecycleBar"
+import { LifecycleBar } from "@/components/LifecycleBar"
 import { QueryError } from "@/components/StatusView"
 import { StatusPill, type PillTone } from "@/components/StatusPill"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -16,10 +16,28 @@ import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
 
-import { useCancelRepairReceivedNote, useConfirmRepair, useRepairReceivedNote } from "./api"
-import { customerNameOf, isCancellable, isConfirmable, isEditable, statusLabels, type RepairReceivedNote } from "./types"
+import { useCancelRepairReceivedNote, useConfirmRepair, useRepairReceivedNote, useReopenRepairReceivedNote } from "./api"
+import {
+  canCreateRepair,
+  customerNameOf,
+  isCancellable,
+  isConfirmable,
+  isEditable,
+  isReopenable,
+  jobActionLabels,
+  jobLifecycle,
+  statusLabels,
+  type RepairJobEvent,
+  type RepairReceivedNote,
+} from "./types"
 
-const statusTones: Record<RepairReceivedNote["status"], PillTone> = { received: "info", repairConfirmed: "good", cancelled: "bad" }
+const statusTones: Record<RepairReceivedNote["status"], PillTone> = {
+  received: "info",
+  repairConfirmed: "good",
+  repairCreated: "good",
+  repairCompleted: "good",
+  cancelled: "bad",
+}
 
 export function RepairReceivedNotePage() {
   const { id = "" } = useParams()
@@ -30,6 +48,7 @@ export function RepairReceivedNotePage() {
   const branchName = useBranchName(note?.branchId)
   const confirm = useConfirmRepair()
   const cancel = useCancelRepairReceivedNote()
+  const reopen = useReopenRepairReceivedNote()
 
   if (isPending || isError) {
     return (
@@ -58,12 +77,26 @@ export function RepairReceivedNotePage() {
         {isCancellable(status) && can("REPAIR_RECEIVED_NOTES.CANCEL") && (
           <ReasonButton
             icon={BanIcon}
-            label="Cancel note"
-            title={`Cancel ${number}?`}
-            description="The item is no longer with the technical team (e.g. the customer took it back). This can't be undone."
+            label="Cancel job"
+            title={`Cancel the repair job of ${number}?`}
+            description={
+              note.repair
+                ? `Cancels this note and repair ${note.repair.repairNumber} (e.g. the customer took the item back). Held spare parts go back to stock. It can be reopened later.`
+                : "The item is no longer with the technical team (e.g. the customer took it back). It can be reopened later."
+            }
             destructive
             pending={cancel.isPending}
             onConfirm={(reason, close) => cancel.mutate({ id: note.id, reason }, { onSuccess: close })}
+          />
+        )}
+        {isReopenable(status) && can("REPAIR_RECEIVED_NOTES.REOPEN") && (
+          <ReasonButton
+            icon={RotateCcwIcon}
+            label="Reopen job"
+            title={`Reopen the repair job of ${number}?`}
+            description="The job goes back to the step it was cancelled at, with its repair's spare parts held again."
+            pending={reopen.isPending}
+            onConfirm={(reason, close) => reopen.mutate({ id: note.id, reason }, { onSuccess: close })}
           />
         )}
         {isConfirmable(status) && can("REPAIR_RECEIVED_NOTES.CONFIRM") && (
@@ -76,6 +109,9 @@ export function RepairReceivedNotePage() {
             pending={confirm.isPending}
             onConfirm={(close) => confirm.mutate(note.id, { onSuccess: close })}
           />
+        )}
+        {canCreateRepair(status) && !note.repair && can("REPAIRS.CREATE") && (
+          <TopBarButton tone="main" to={`/repairs/create?repairReceivedNoteId=${note.id}`} icon={HammerIcon} label="Create repair" />
         )}
         <PdfButtons
           fileName={`${number} ${customerName}.pdf`}
@@ -113,7 +149,7 @@ export function RepairReceivedNotePage() {
       </Card>
 
       <Card className="p-5 shadow-card sm:p-6">
-        <LifecycleBar steps={lifecycle(note)} label={statusLabels[status]} />
+        <LifecycleBar steps={jobLifecycle({ ...note, receivedBy: note.receivedBy.name })} label={statusLabels[status]} />
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -123,7 +159,7 @@ export function RepairReceivedNotePage() {
             <Field label="Observed when received">
               {note.initialObservations && <span className="whitespace-pre-line">{note.initialObservations}</span>}
             </Field>
-            {status === "cancelled" && <Field label="Reason for cancelling">{note.cancelReason}</Field>}
+            {status === "cancelled" && <Field label="Reason the job was cancelled">{note.cancelReason}</Field>}
           </DetailCard>
         </div>
 
@@ -199,6 +235,13 @@ export function RepairReceivedNotePage() {
             <Field label="RRN number">
               <span className="font-mono">{number}</span>
             </Field>
+            <Field label="Repair">
+              {note.repair && (
+                <DocumentLink permission="REPAIRS.VIEW" to={`/repairs/${note.repair.id}`} note={note.repair.status === "cancelled" ? "cancelled" : undefined}>
+                  {note.repair.repairNumber}
+                </DocumentLink>
+              )}
+            </Field>
             <Field label="Branch">{branchName}</Field>
             <Field label="Received">{format.dateTime(note.receivedAt)}</Field>
             <Field label="Created">
@@ -218,9 +261,36 @@ export function RepairReceivedNotePage() {
               </Field>
             )}
           </DetailCard>
+          <JobHistoryCard events={note.events} />
         </div>
       </div>
     </div>
+  )
+}
+
+// The repair job's history (plan D20), newest first: each step, who and when, and why for reopening and cancelling.
+// Shown on the note's page and its repair's page.
+export function JobHistoryCard({ events }: { events: RepairJobEvent[] }) {
+  const format = useFormat()
+  return (
+    <DetailCard title="History" icon={HistoryIcon} tone="amber" single>
+      {events.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
+      ) : (
+        <ol className="space-y-3">
+          {events.toReversed().map((event) => (
+            <li key={event.id} className="text-sm">
+              <p className="font-medium">{jobActionLabels[event.action]}</p>
+              <p className="text-xs text-muted-foreground">
+                {format.dateTime(event.createdAt)}
+                {event.creator && ` by ${event.creator.name}`}
+              </p>
+              {event.reason && <p className="mt-0.5 whitespace-pre-line">{event.reason}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </DetailCard>
   )
 }
 
@@ -286,28 +356,4 @@ function ItemsCard({ note, today }: { note: RepairReceivedNote; today: string })
       </Table>
     </Card>
   )
-}
-
-// The note's life so far: received, then confirmed for repair, or cancelled from either. "current" is the step reached
-// last (LifecycleBar's meaning). The repair and handing the item back come with the Repairs screens.
-function lifecycle(note: RepairReceivedNote): LifecycleStep[] {
-  const { status } = note
-  const steps: LifecycleStep[] = [
-    { key: "received", label: "Received", state: status === "received" ? "current" : "done", at: note.receivedAt, by: note.receivedBy.name },
-  ]
-  if (note.confirmedAt) {
-    steps.push({
-      key: "confirmed",
-      label: "Repair confirmed",
-      state: status === "repairConfirmed" ? "current" : "done",
-      at: note.confirmedAt,
-      by: note.confirmer?.name,
-    })
-  } else if (status !== "cancelled") {
-    steps.push({ key: "confirmed", label: "Repair confirmed", state: "pending" })
-  }
-  if (status === "cancelled") {
-    steps.push({ key: "cancelled", label: "Cancelled", state: "stopped", at: note.cancelledAt, by: note.canceller?.name })
-  }
-  return steps
 }

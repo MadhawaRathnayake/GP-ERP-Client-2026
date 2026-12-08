@@ -9,7 +9,7 @@ import type { SalesManager } from "@/pages/Quotations/types"
 import type { NewRepairReceivedNote, RepairReceivedNote, RepairReceivedNoteSummary, RepairReceivedNoteUpdate } from "./types"
 
 // The list's window: the notes made in the last 3 months and every older one still open (received or confirmed for
-// repair), so the grid can search, sort and page them in the browser. Older ones are found with
+// repair, or being repaired), so the grid can search, sort and page them in the browser. Older ones are found with
 // searchRepairReceivedNotes.
 export function fetchRepairReceivedNotes(): Promise<RepairReceivedNoteSummary[]> {
   return fetchAll<RepairReceivedNoteSummary>("/repair-received-notes", { since: listSince })
@@ -35,8 +35,15 @@ export async function confirmRepair(id: number): Promise<RepairReceivedNote> {
   return data
 }
 
+// Cancels the whole job: the note and its repair, whose held parts go back to stock (plan D20).
 export async function cancelRepairReceivedNote({ id, reason }: { id: number; reason: string }): Promise<RepairReceivedNote> {
   const { data } = await http.post<RepairReceivedNote>(`/repair-received-notes/${id}/cancel`, { reason })
+  return data
+}
+
+// Brings a cancelled job back to the step it was cancelled at, its parts held again.
+export async function reopenRepairReceivedNote({ id, reason }: { id: number; reason: string }): Promise<RepairReceivedNote> {
+  const { data } = await http.post<RepairReceivedNote>(`/repair-received-notes/${id}/reopen`, { reason })
   return data
 }
 
@@ -155,10 +162,28 @@ export function useCancelRepairReceivedNote() {
     onSuccess: (note) => {
       queryClient.setQueryData<RepairReceivedNoteSummary[]>(["repair-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["repair-received-notes", "detail"] })
-      toast.success(`Cancelled repair received note ${note.repairReceivedNoteNumber}`)
+      // Its repair is cancelled with it.
+      void queryClient.invalidateQueries({ queryKey: ["repairs", "detail"] })
+      toast.success(`Cancelled the repair job of ${note.repairReceivedNoteNumber}`)
     },
     onError: (error) => {
-      toast.error(`Could not cancel the repair received note: ${error.message}`)
+      toast.error(`Could not cancel the repair job: ${error.message}`)
+    },
+  })
+}
+
+export function useReopenRepairReceivedNote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: reopenRepairReceivedNote,
+    onSuccess: (note) => {
+      queryClient.setQueryData<RepairReceivedNoteSummary[]>(["repair-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["repair-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["repairs", "detail"] })
+      toast.success(`Reopened the repair job of ${note.repairReceivedNoteNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not reopen the repair job: ${error.message}`)
     },
   })
 }

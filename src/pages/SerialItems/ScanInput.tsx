@@ -32,6 +32,14 @@ export function ScanInput({ onScan, placeholder = "Scan or type a serial number"
 
   useEffect(() => () => clearTimeout(idle.current), [])
 
+  // Pages disable the box while a scan saves, and a disabled field loses focus: take it back when it is enabled again,
+  // or the next scan (typed by the scanner into whatever has focus) would be lost.
+  const wasDisabled = useRef(disabled)
+  useEffect(() => {
+    if (wasDisabled.current && !disabled) input.current?.focus()
+    wasDisabled.current = disabled
+  }, [disabled])
+
   const commit = (text: string) => {
     clearTimeout(idle.current)
     burst.current = 0

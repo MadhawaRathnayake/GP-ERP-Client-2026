@@ -20,6 +20,8 @@ import { customerNameOf, statusLabels, type RepairReceivedNoteStatus, type Repai
 const statusColours: Record<RepairReceivedNoteStatus, string> = {
   received: "text-status-open",
   repairConfirmed: "text-status-confirmed",
+  repairCreated: "text-status-confirmed",
+  repairCompleted: "text-status-done",
   cancelled: "text-muted-foreground",
 }
 
