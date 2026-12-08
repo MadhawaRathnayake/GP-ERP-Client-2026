@@ -122,6 +122,7 @@ export type StockMovementKind =
   | "sent"
   | "transferReceived"
   | "receivedForInvoice"
+  | "unissued"
 
 export const stockMovementKindLabels: Record<StockMovementKind, string> = {
   received: "Received",
@@ -138,6 +139,7 @@ export const stockMovementKindLabels: Record<StockMovementKind, string> = {
   sent: "Sent on a transfer",
   transferReceived: "Received from a transfer",
   receivedForInvoice: "Received from a transfer, for its invoice",
+  unissued: "Back from a reopened or cancelled repair",
 }
 
 export interface StockMovement {

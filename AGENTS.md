@@ -369,8 +369,10 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 `../GP-ERP-Server/docs/plans/warehouses.md` (both repos): its §2 holds the owner's decisions and §8 the work log.
 Anything about stock, branches or numbering follows that plan.
 
-**Repairs and Troubleshoots don't exist yet.** Repair received notes are built (sidebar section After sales, the
-plan's steps 1 and 2). They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
+**Repair screens and Troubleshoots don't exist yet.** Repair received notes are built (sidebar section After sales, the
+plan's steps 1 and 2); repairs exist on the server (`/repairs`, step 3; their screens are step 4). The note is the head
+of its repair job (plan D20): its status follows the repair (`repairCreated`, `repairCompleted`), and Cancel / Reopen
+(`REPAIR_RECEIVED_NOTES.CANCEL` / `.REOPEN`) act on the whole job. They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
 (repairs and warranty replacements; service and warranty leave the sales quotation and invoice at its step 11). Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty). Service and warranty
 quotations and invoices already have fields for Repairs and Troubleshoots (`repairReceiveNoteId`, `troubleshootId`).
 The old invoice and old serial number are links, picked with `OldInvoicePicker` / `OldSerialPicker`
