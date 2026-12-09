@@ -139,14 +139,14 @@ export function WarrantyInvoicePage() {
             onConfirm={(close) => undoConfirmation.mutate(invoice.id, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && can("WARRANTY_INVOICES.CANCEL") && (
+        {!isCancelled(status) && can("WARRANTY_INVOICES.CANCEL") && (status !== "finalized" || can("WARRANTY_INVOICES.REVERSE_ISSUE")) && (
           <ReasonButton
             icon={BanIcon}
             label={status === "finalized" ? "Reverse issue" : "Cancel"}
             title={status === "finalized" ? `Reverse the issue on ${number}?` : `Cancel ${number}?`}
             description={
               status === "finalized"
-                ? `The invoice is cancelled and its delivery note too. The replacement unit goes back into stock (into the warehouse it left from, if it was issued), the faulty unit is no longer marked replaced, and ${claim.troubleshootNumber} goes back to emailed, to be invoiced again or cancelled.`
+                ? `The invoice is cancelled and its delivery note too. The replacement unit goes back into stock (into the warehouse it left from, if it was issued), the faulty unit is no longer marked replaced, and ${claim.troubleshootNumber} goes back to waiting for its invoice, to be invoiced again or cancelled.`
                 : `The invoice is cancelled and its scanned units are released. ${claim.troubleshootNumber} can be invoiced again.`
             }
             destructive

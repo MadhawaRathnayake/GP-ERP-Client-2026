@@ -7,7 +7,7 @@ import { BackButton } from "@/components/TopBarButton"
 
 import { useTroubleshoot, useUpdateTroubleshoot } from "./api"
 import { TroubleshootForm } from "./CreateTroubleshootPage"
-import { allows } from "./types"
+import { allows, liveInvoiceOf } from "./types"
 
 export function EditTroubleshootPage() {
   const { id = "" } = useParams()
@@ -16,7 +16,7 @@ export function EditTroubleshootPage() {
   const updateTroubleshoot = useUpdateTroubleshoot()
   const back = { to: `/troubleshoots/${id}`, label: "Troubleshoot" }
 
-  if (troubleshoot.isPending || troubleshoot.isError || !allows("edit", troubleshoot.data.status)) {
+  if (troubleshoot.isPending || troubleshoot.isError || !allows("edit", troubleshoot.data.status) || liveInvoiceOf(troubleshoot.data)) {
     return (
       <div className="space-y-4">
         <TopBarActions>
@@ -28,7 +28,10 @@ export function EditTroubleshootPage() {
           <QueryError error={troubleshoot.error} />
         ) : (
           // The server refuses the edit too; say why instead of showing a form that can't be saved.
-          <p className="text-sm text-muted-foreground">A troubleshoot can be edited only until the replacement email is sent to the customer.</p>
+          <p className="text-sm text-muted-foreground">
+            A troubleshoot can be edited only until the replacement email is sent to the customer and while it has no warranty invoice (cancel the
+            invoice first).
+          </p>
         )}
       </div>
     )

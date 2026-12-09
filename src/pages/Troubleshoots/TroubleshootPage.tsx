@@ -96,15 +96,18 @@ export function TroubleshootPage() {
 
   const { status, troubleshootNumber: number } = troubleshoot
   const customerName = customerNameOf(troubleshoot)
-  // While it has a warranty invoice that isn't cancelled, the fee and the cancel go through that invoice (the server
-  // refuses them here too).
+  // While it has a warranty invoice that isn't cancelled, editing, the fee and the cancel go through that invoice (the
+  // server refuses them here too).
   const liveInvoice = liveInvoiceOf(troubleshoot)
+  // Sent once; again only by someone who may resend it (plan D28).
+  const emailed = troubleshoot.emailSentAt !== null
+  const canEmail = allows("sendEmail", status) && can("TROUBLESHOOTS.SEND_EMAIL") && (!emailed || can("TROUBLESHOOTS.RESEND_EMAIL"))
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <TopBarActions>
         <BackButton to="/troubleshoots" label="Troubleshoots" />
-        {allows("edit", status) && can("TROUBLESHOOTS.EDIT") && <TopBarButton to={`/troubleshoots/${troubleshoot.id}/edit`} icon={PencilIcon} label="Edit" />}
+        {allows("edit", status) && !liveInvoice && can("TROUBLESHOOTS.EDIT") && <TopBarButton to={`/troubleshoots/${troubleshoot.id}/edit`} icon={PencilIcon} label="Edit" />}
         {allows("delete", status) && can("TROUBLESHOOTS.DELETE") && (
           <ConfirmButton
             icon={Trash2Icon}
@@ -135,14 +138,7 @@ export function TroubleshootPage() {
           />
         )}
         {allows("confirmReplacement", status) && can("TROUBLESHOOTS.CONFIRM_REPLACEMENT") && <ConfirmReplacementButton troubleshoot={troubleshoot} />}
-        {allows("sendEmail", status) && can("TROUBLESHOOTS.SEND_EMAIL") && (
-          <TopBarButton
-            tone={status === "replacementConfirmed" ? "main" : "soft"}
-            to={`/troubleshoots/${troubleshoot.id}/email`}
-            icon={MailIcon}
-            label={status === "emailSent" ? "Send email again" : "Send email"}
-          />
-        )}
+        {canEmail && <TopBarButton to={`/troubleshoots/${troubleshoot.id}/email`} icon={MailIcon} label={emailed ? "Send email again" : "Send email"} />}
         {allows("setFee", status) && !liveInvoice && can("TROUBLESHOOTS.SET_FEE") && <FeeButton troubleshoot={troubleshoot} />}
         {allows("createInvoice", status) && !liveInvoice && can("WARRANTY_INVOICES.CREATE") && (
           <TopBarButton tone="main" to={`/warranty-invoices/create?troubleshootId=${troubleshoot.id}`} icon={ShieldCheckIcon} label="Create warranty invoice" />

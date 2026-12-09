@@ -88,7 +88,11 @@ export function RepairPage() {
       <TopBarActions>
         <BackButton to="/repairs" label="Repairs" />
         {isEditable(status) && can("REPAIRS.EDIT") && <TopBarButton to={`/repairs/${repair.id}/edit`} icon={PencilIcon} label="Edit" />}
-        {isCancellable(note.status) && !liveInvoice && can("REPAIR_RECEIVED_NOTES.CANCEL") && (
+        {/* A completed repair's parts have left stock: cancelling its job also needs CANCEL_COMPLETED (plan D27). */}
+        {isCancellable(note.status) &&
+          !liveInvoice &&
+          can("REPAIR_RECEIVED_NOTES.CANCEL") &&
+          (note.status !== "repairCompleted" || can("REPAIR_RECEIVED_NOTES.CANCEL_COMPLETED")) && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel job"

@@ -19,7 +19,7 @@ export async function fetchWarrantyInvoice(id: string): Promise<WarrantyInvoice>
   return data
 }
 
-// A draft for an emailed claim: the replacement lines at 0.00 with their warranty, and the claim's fee unless sent.
+// A draft for a claim confirmed for replacement (emailed or not): the replacement lines at 0.00 with their warranty, and the claim's fee unless sent.
 export async function createWarrantyInvoice(body: NewWarrantyInvoice): Promise<WarrantyInvoice> {
   const { data } = await http.post<WarrantyInvoice>("/warranty-invoices", body)
   return data
@@ -57,7 +57,7 @@ export async function finalizeWarrantyInvoice(id: number): Promise<WarrantyInvoi
 }
 
 // Any that isn't cancelled. A finalized one is the Reverse issue: the units come back into stock and the claim goes back
-// to emailed.
+// to waiting for its invoice. It also needs WARRANTY_INVOICES.REVERSE_ISSUE.
 export async function cancelWarrantyInvoice({ id, reason }: { id: number; reason: string }): Promise<WarrantyInvoice> {
   const { data } = await http.post<WarrantyInvoice>(`/warranty-invoices/${id}/cancel`, { reason })
   return data

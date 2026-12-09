@@ -75,7 +75,8 @@ export function RepairReceivedNotePage() {
         {isEditable(status) && can("REPAIR_RECEIVED_NOTES.EDIT") && (
           <TopBarButton to={`/repair-received-notes/${note.id}/edit`} icon={PencilIcon} label="Edit" />
         )}
-        {isCancellable(status) && can("REPAIR_RECEIVED_NOTES.CANCEL") && (
+        {/* A completed repair's parts have left stock: cancelling its job also needs CANCEL_COMPLETED (plan D27). */}
+        {isCancellable(status) && can("REPAIR_RECEIVED_NOTES.CANCEL") && (status !== "repairCompleted" || can("REPAIR_RECEIVED_NOTES.CANCEL_COMPLETED")) && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel job"

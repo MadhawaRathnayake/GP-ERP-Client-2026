@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 
+import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
@@ -155,6 +156,10 @@ interface RepairInvoiceFormProps {
 // The totals here are a preview; the server works out the saved ones.
 export function RepairInvoiceForm({ title, submitLabel, back, pending, job, initial, isEdit = false, onSubmit }: RepairInvoiceFormProps) {
   const format = useFormat()
+  const can = useCan()
+  // Without it the prices are the server's to keep (the product's, the repair's charge), so they aren't sent: a stale
+  // product price in this browser can't then be refused as a change (plan D27).
+  const mayChangePrices = can("REPAIR_INVOICES.CHANGE_PRICES")
   const { data: settings } = useSettings()
   const vatRate = settings?.vatRate ?? 0
   const form = useForm<RepairInvoiceValues>({ resolver: zodResolver(schema), defaultValues: initial })
@@ -180,8 +185,10 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
       paymentDetails: (paymentDetailsLabels[values.paymentMethod as PaymentMethod] && values.paymentDetails) || null,
       dueDate: values.dueDate,
       notes: values.notes || null,
-      serviceCharge: Number(values.serviceCharge),
-      prices: values.lines.map((line) => ({ productId: line.productId, unitPrice: Number(line.unitPrice) })),
+      ...(mayChangePrices && {
+        serviceCharge: Number(values.serviceCharge),
+        prices: values.lines.map((line) => ({ productId: line.productId, unitPrice: Number(line.unitPrice) })),
+      }),
     })
 
   return (
@@ -334,7 +341,10 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
               <div>
                 <h2 className="font-medium">Charges</h2>
                 <p className="text-xs text-muted-foreground">
-                  The repair&apos;s spare parts and its service charge, without VAT. Enter 0 for what the customer doesn&apos;t pay (e.g. under warranty).
+                  The repair&apos;s spare parts and its service charge, without VAT.{" "}
+                  {mayChangePrices
+                    ? "Enter 0 for what the customer doesn't pay (e.g. under warranty)."
+                    : "Each part at its product's price and the repair's charge: only someone allowed to change prices can change them."}
                 </p>
               </div>
             </div>
@@ -363,7 +373,7 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <Input className="w-36" inputMode="decimal" aria-label={`Unit price of ${line.sku}`} {...field} />
+                              <Input className="w-36" inputMode="decimal" aria-label={`Unit price of ${line.sku}`} disabled={!mayChangePrices} {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -387,7 +397,7 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input className="w-36" inputMode="decimal" aria-label="Service charge" {...field} />
+                            <Input className="w-36" inputMode="decimal" aria-label="Service charge" disabled={!mayChangePrices} {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

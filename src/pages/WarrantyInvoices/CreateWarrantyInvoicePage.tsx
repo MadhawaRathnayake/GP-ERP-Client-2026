@@ -5,6 +5,7 @@ import { useFieldArray, useForm, useWatch, type Control } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 
+import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
@@ -14,7 +15,7 @@ import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
@@ -113,7 +114,7 @@ export interface ClaimInfo {
   faultyWarrantyEndsAt: string | null
 }
 
-// Opened from an emailed troubleshoot (?troubleshootId=), by its Create warranty invoice button.
+// Opened from a troubleshoot confirmed for replacement (?troubleshootId=), by its Create warranty invoice button.
 export function CreateWarrantyInvoicePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -130,7 +131,7 @@ export function CreateWarrantyInvoicePage() {
   const live = claim.data && liveInvoiceOf(claim.data)
   const blocked = (() => {
     if (!troubleshootId) {
-      return <p className="text-sm text-muted-foreground">A warranty invoice is made from its troubleshoot: open the emailed claim and use Create warranty invoice.</p>
+      return <p className="text-sm text-muted-foreground">A warranty invoice is made from its troubleshoot: open the confirmed claim and use Create warranty invoice.</p>
     }
     if (claim.isPending) return <PageLoader />
     if (claim.isError) return <QueryError error={claim.error} />
@@ -146,7 +147,7 @@ export function CreateWarrantyInvoicePage() {
       )
     }
     if (!allows("createInvoice", claim.data.status)) {
-      return <p className="text-sm text-muted-foreground">A warranty invoice is made once the customer has been emailed the replacement letter.</p>
+      return <p className="text-sm text-muted-foreground">A warranty invoice is made once the replacement is confirmed, until it is invoiced or cancelled.</p>
     }
     return null
   })()
@@ -245,6 +246,9 @@ interface WarrantyInvoiceFormProps {
 // confirmed first). The totals here are a preview; the server works out the saved ones.
 export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, initial, isEdit = false, onSubmit }: WarrantyInvoiceFormProps) {
   const format = useFormat()
+  const can = useCan()
+  // The fee and its VAT are the troubleshoot's unless the user may change them (the server checks it too, plan D27).
+  const mayChangeFee = can("WARRANTY_INVOICES.CHANGE_FEE")
   const { data: settings } = useSettings()
   const products = useProducts()
   const vatRate = settings?.vatRate ?? 0
@@ -469,8 +473,9 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
                 <FormItem>
                   <FormLabel>Fee (without VAT)</FormLabel>
                   <FormControl>
-                    <Input inputMode="decimal" placeholder="e.g. 2500 (empty: no fee)" {...field} />
+                    <Input inputMode="decimal" placeholder="e.g. 2500 (empty: no fee)" disabled={!mayChangeFee} {...field} />
                   </FormControl>
+                  {!mayChangeFee && <FormDescription>The troubleshoot's fee. Only someone allowed to change fees can change it or its VAT.</FormDescription>}
                   <FormMessage />
                 </FormItem>
               )}
@@ -481,7 +486,7 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
               render={({ field }) => (
                 <FormItem className="flex items-center gap-2 sm:mt-7">
                   <FormControl>
-                    <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                    <Checkbox checked={field.value} disabled={!mayChangeFee} onCheckedChange={(checked) => field.onChange(checked === true)} />
                   </FormControl>
                   <FormLabel>Add VAT ({vatRate}%) to the fee</FormLabel>
                 </FormItem>

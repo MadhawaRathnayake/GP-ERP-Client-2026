@@ -5,10 +5,11 @@ import { isCancelled, type InvoiceStatus } from "@/pages/Invoices/types"
 
 // Mirrors TroubleshootStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md §3.2): a warranty claim for
 // a faulty inverter. inProgress (the fault report is being made and sent to the manufacturer) → replacementConfirmed
-// (Confirm Replacement: the manufacturer approved it) → emailSent (the customer was emailed the acceptance letter; it can
-// be sent again) → invoiced (its warranty invoice finalized, pages/WarrantyInvoices) → issued (that invoice's delivery
-// note issued: the replacement unit went out). Reversing the issue (cancelling the finalized invoice) brings it back to
-// emailSent. Cancelled, with a reason, before it is invoiced.
+// (Confirm Replacement: the manufacturer approved it) → invoiced (its warranty invoice finalized, pages/WarrantyInvoices)
+// → issued (that invoice's delivery note issued: the replacement unit went out). The email with the acceptance letter is
+// optional and sent once, any time from Confirm Replacement on (plan D28); sent before the invoice, the claim is
+// emailSent, which waits for its invoice as replacementConfirmed does. Reversing the issue (cancelling the finalized
+// invoice) brings it back to waiting for its invoice. Cancelled, with a reason, before it is invoiced.
 export type TroubleshootStatus = "inProgress" | "replacementConfirmed" | "emailSent" | "invoiced" | "issued" | "cancelled"
 
 export const statusLabels: Record<TroubleshootStatus, string> = {
@@ -25,14 +26,14 @@ const statusesFor = {
   // Until the customer is emailed: the report and the letter may still be corrected.
   edit: ["inProgress", "replacementConfirmed"],
   confirmReplacement: ["inProgress"],
-  // Sent again from emailSent (e.g. to another address).
-  sendEmail: ["replacementConfirmed", "emailSent"],
-  // Set fee and Cancel are also refused while it has a warranty invoice that isn't cancelled (liveInvoiceOf): the fee is
-  // then the invoice's, and the invoice is cancelled first.
+  // Any time from Confirm Replacement on, once; again only with TROUBLESHOOTS.RESEND_EMAIL.
+  sendEmail: ["replacementConfirmed", "emailSent", "invoiced", "issued"],
+  // Edit, Set fee and Cancel are also refused while it has a warranty invoice that isn't cancelled (liveInvoiceOf): the
+  // invoice was made from it, the fee is then the invoice's, and the invoice is cancelled first.
   setFee: ["inProgress", "replacementConfirmed", "emailSent"],
   cancel: ["inProgress", "replacementConfirmed", "emailSent"],
-  // Its warranty invoice, once the customer has been emailed.
-  createInvoice: ["emailSent"],
+  // Its warranty invoice, emailed or not.
+  createInvoice: ["replacementConfirmed", "emailSent"],
   // Nothing has happened yet; after that it is cancelled, so its history stays.
   delete: ["inProgress"],
 } as const satisfies Record<string, readonly TroubleshootStatus[]>
@@ -311,11 +312,11 @@ export const knownErrorCodes: Record<string, string> = {
   IFC010: "Some MPPT Not working",
 }
 
-// The claim's steps in order, each with the history action that reaches it.
+// The claim's steps in order, each with the history action that reaches it. The email isn't one: it is optional and may
+// come at any point from Confirm Replacement on (its card on the page says when).
 const claimSteps = [
   { status: "inProgress", action: "created", label: "Reported" },
   { status: "replacementConfirmed", action: "replacementConfirmed", label: "Replacement confirmed" },
-  { status: "emailSent", action: "emailSent", label: "Customer emailed" },
   { status: "invoiced", action: "invoiced", label: "Invoiced" },
   { status: "issued", action: "issued", label: "Replacement issued" },
 ] as const satisfies readonly { status: TroubleshootStatus; action: TroubleshootEventAction | null; label: string }[]
@@ -327,7 +328,9 @@ export function claimLifecycle(troubleshoot: Pick<Troubleshoot, "status" | "even
   const latest = (action: TroubleshootEventAction) => events.findLast((event) => event.action === action)
   const cancelled = status === "cancelled" ? latest("cancelled") : undefined
   const reachedStatus = status === "cancelled" ? (cancelled?.fromStatus ?? "inProgress") : status
-  const reached = claimSteps.findIndex((step) => step.status === reachedStatus)
+  // Emailed, it still waits for its invoice, at the Replacement confirmed step.
+  const reachedStep = reachedStatus === "emailSent" ? "replacementConfirmed" : reachedStatus
+  const reached = claimSteps.findIndex((step) => step.status === reachedStep)
 
   const steps: LifecycleStep[] = []
   claimSteps.forEach((step, index) => {

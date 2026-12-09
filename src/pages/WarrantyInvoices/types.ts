@@ -6,7 +6,7 @@ import type { TroubleshootStatus } from "@/pages/Troubleshoots/types"
 // gets; the claim's fee, if any, is its charge (VAT unless left off). The unit is scanned on the draft; a 0.00 draft is
 // finalized at once, one with a fee once its payment or credit is confirmed. Finalizing sells the unit to the customer
 // and makes a delivery note; issuing that note issues the claim. Cancelling a finalized one is the Reverse issue: the
-// unit goes back into stock and the claim back to emailed. Status and payment labels are the invoice's
+// unit goes back into stock and the claim back to waiting for its invoice. Status and payment labels are the invoice's
 // (pages/Invoices/types.ts).
 interface Person {
   id: string
@@ -130,7 +130,7 @@ export interface WarrantyInvoiceFields {
 }
 
 export interface NewWarrantyInvoice extends WarrantyInvoiceFields {
-  // An emailed troubleshoot without a live warranty invoice.
+  // A troubleshoot confirmed for replacement (emailed or not) without a live warranty invoice.
   troubleshootId: number
 }
 

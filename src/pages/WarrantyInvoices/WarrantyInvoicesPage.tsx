@@ -18,7 +18,7 @@ import type { WarrantyInvoiceSummary } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, WarrantyInvoiceSummary>()
 
-// No Create button: a warranty invoice is made from its emailed troubleshoot.
+// No Create button: a warranty invoice is made from its troubleshoot, once the replacement is confirmed.
 export function WarrantyInvoicesPage() {
   const format = useFormat()
   const invoices = useWarrantyInvoices()

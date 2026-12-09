@@ -5,7 +5,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 
-import { useMe } from "@/app/auth"
+import { useCan, useMe } from "@/app/auth"
 import { useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
@@ -64,6 +64,7 @@ type RepairValues = z.infer<typeof schema>
 // What the form shows of the repair received note it repairs.
 export interface NoteInfo {
   repairReceivedNoteNumber: string
+  isNonGp: boolean
   customerName: string
   items: { model: string; serialNumber: string | null }[]
   initialObservations: string | null
@@ -149,6 +150,10 @@ interface RepairFormProps {
 // sale); completing the repair takes them out of their warehouses.
 export function RepairForm({ title, submitLabel, back, pending, note, repair, suggested, onSubmit }: RepairFormProps) {
   const { data: me } = useMe()
+  const can = useCan()
+  // A non-GP item repaired for no charge needs REPAIRS.NO_CHARGE (the server checks it too, plan D27); keeping a charge
+  // that is already 0 isn't making it free.
+  const mayChargeNothing = !note.isNonGp || can("REPAIRS.NO_CHARGE") || repair?.serviceCharge === 0
   const { data: settings } = useSettings()
   const technicians = useRepairTechnicians()
   const products = useProducts()
@@ -193,7 +198,11 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
     parts.append({ productId: product.id, sku: product.sku, title: product.title, scanned: 0, warehouseId: partsWarehouseId, quantity: "1" })
   }
 
-  const submit = (values: RepairValues) =>
+  const submit = (values: RepairValues) => {
+    if (!mayChargeNothing && values.serviceCharge !== "" && Number(values.serviceCharge) === 0) {
+      form.setError("serviceCharge", { message: "A non-GP item can't be repaired for no charge: enter the charge, or ask someone allowed to" })
+      return
+    }
     onSubmit({
       reportDate: values.reportDate,
       technicianId: values.technicianId,
@@ -203,6 +212,7 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
       // warehouseId is checked by the schema.
       parts: values.parts.map((part) => ({ productId: part.productId, warehouseId: part.warehouseId!, quantity: Number(part.quantity) })),
     })
+  }
 
   return (
     <Form {...form}>
@@ -322,7 +332,11 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
 
           <FormSection
             title="Service charge"
-            description="Without VAT. Needed to complete the repair: enter 0 when there is no charge."
+            description={
+              mayChargeNothing
+                ? "Without VAT. Needed to complete the repair: enter 0 when there is no charge."
+                : "Without VAT. Needed to complete the repair. A non-GP item is repaired for no charge only by someone allowed to."
+            }
             icon={BanknoteIcon}
             tone="teal"
           >

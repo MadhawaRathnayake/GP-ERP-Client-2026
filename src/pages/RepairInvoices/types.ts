@@ -105,10 +105,11 @@ export interface RepairInvoiceFields {
   paymentDetails: string | null
   dueDate: string
   notes: string | null
-  // Without VAT.
-  serviceCharge: number
-  // A spare part's price without VAT; a part left out keeps its price (on create: its product's).
-  prices: { productId: string; unitPrice: number }[]
+  // Without VAT. Left out, it keeps its own (on create: the repair's). Changing it needs REPAIR_INVOICES.CHANGE_PRICES.
+  serviceCharge?: number
+  // A spare part's price without VAT; a part left out keeps its price (on create: its product's). Changing one needs
+  // REPAIR_INVOICES.CHANGE_PRICES.
+  prices?: { productId: string; unitPrice: number }[]
 }
 
 export interface NewRepairInvoice extends RepairInvoiceFields {

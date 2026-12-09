@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form"
 import { useNavigate, useParams } from "react-router-dom"
 import { z } from "zod"
 
+import { useCan } from "@/app/auth"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
@@ -39,8 +40,12 @@ type EmailValues = z.infer<typeof schema>
 // it, to check and change before sending. The acceptance letter and the After Sales signature are added by the server.
 export function TroubleshootEmailPage() {
   const { id = "" } = useParams()
+  const can = useCan()
   const troubleshoot = useTroubleshoot(id)
-  const canSend = troubleshoot.data !== undefined && allows("sendEmail", troubleshoot.data.status)
+  const allowed = troubleshoot.data !== undefined && allows("sendEmail", troubleshoot.data.status)
+  // Sent once; again only by someone who may resend it (plan D28).
+  const alreadySent = troubleshoot.data?.emailSentAt != null && !can("TROUBLESHOOTS.RESEND_EMAIL")
+  const canSend = allowed && !alreadySent
   const draft = useEmailDraft(id, canSend)
   const back = { to: `/troubleshoots/${id}`, label: "Troubleshoot" }
 
@@ -52,8 +57,13 @@ export function TroubleshootEmailPage() {
         </TopBarActions>
         {troubleshoot.isError ? (
           <QueryError error={troubleshoot.error} />
-        ) : troubleshoot.data && !canSend ? (
-          <p className="text-sm text-muted-foreground">The replacement email is sent once the replacement is confirmed, and until it is issued or cancelled.</p>
+        ) : troubleshoot.data && !allowed ? (
+          <p className="text-sm text-muted-foreground">The replacement email can be sent once the replacement is confirmed, until the claim is cancelled.</p>
+        ) : troubleshoot.data?.emailSentAt && alreadySent ? (
+          <p className="text-sm text-muted-foreground">
+            The replacement email was already sent to {troubleshoot.data.emailTo}. It is sent once: to send it again (e.g. to another address), ask
+            someone who may resend it.
+          </p>
         ) : draft.isError ? (
           <QueryError error={draft.error} />
         ) : (
@@ -114,7 +124,7 @@ function EmailForm({ troubleshoot, draft, back }: EmailFormProps) {
         )}
         {troubleshoot.emailSentAt && (
           <p className="text-sm text-muted-foreground">
-            Already sent to {troubleshoot.emailTo}. Sending it again doesn't change the claim; the last one sent is kept.
+            Already sent to {troubleshoot.emailTo}. Sending it again doesn't change the claim; every one sent is in its history.
           </p>
         )}
         <Card className="gap-0 divide-y py-0 shadow-card">
