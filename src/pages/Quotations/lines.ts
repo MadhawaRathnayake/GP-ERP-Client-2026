@@ -1,9 +1,7 @@
 import { z } from "zod"
 
-import type { TypeField } from "./types"
-
-// Product lines and references, shared by the quotation form (CreateQuotationPage.tsx) and the invoice form
-// (pages/Invoices/InvoiceForm.tsx), which edit lines the same way.
+// Product lines, shared by the quotation form (CreateQuotationPage.tsx) and the invoice form
+// (pages/Invoices/CreateInvoicePage.tsx), which edit lines the same way.
 
 export const optionalAmount = z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter an amount, e.g. 1250.50")
 
@@ -50,16 +48,3 @@ export const lineSchema = z
       if (discount > subtotal) ctx.addIssue({ code: "custom", path: ["discount"], message: "More than the line" })
     }
   })
-
-export interface ReferenceOption {
-  id: string
-  label: string
-}
-
-// NOT BUILT YET: the Repairs and Troubleshoots modules don't exist, so these selects have no options and show as
-// unavailable. When a module is built, load its records here (e.g. from its useX() hook) and check the id on the server
-// (quotations.types.ts there). The old invoice and the old serial are links, picked in ReferenceLinks.tsx.
-export const referenceOptions: Record<Exclude<TypeField, "productModel" | "oldInvoiceId" | "oldSerialItemId">, ReferenceOption[]> = {
-  repairReceiveNoteId: [],
-  troubleshootId: [],
-}

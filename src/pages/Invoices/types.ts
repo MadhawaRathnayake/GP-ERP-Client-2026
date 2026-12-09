@@ -1,12 +1,5 @@
 import type { TrackingType } from "@/pages/Products/types"
-import type {
-  DiscountType,
-  PaymentTerms,
-  QuotationItemInput,
-  QuotationStatus,
-  QuotationType,
-  SalesManager,
-} from "@/pages/Quotations/types"
+import type { DiscountType, PaymentTerms, QuotationItemInput, QuotationStatus, SalesManager } from "@/pages/Quotations/types"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 
 // Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; finalizing gives it its invoice
@@ -27,7 +20,43 @@ export const statusLabels: Record<InvoiceStatus, string> = {
 
 export const isCancelled = (status: InvoiceStatus) => status === "cancelled" || status === "cancelledAfterFinalized"
 
-// Required on sales and service invoices, optional on warranty ones. The labels are the old system's.
+// Mirrors SalesDocumentType in GP-ERP-Server/prisma/schema.prisma. The invoices made here (pages/Invoices) are sales;
+// service is a repair's invoice (pages/RepairInvoices), warranty a warranty claim's (pages/WarrantyInvoices), or either
+// one imported from the old system, which /invoices shows read only.
+export type InvoiceType = "sales" | "service" | "warranty"
+
+export const typeLabels: Record<InvoiceType, string> = { sales: "Sales", service: "Service", warranty: "Warranty" }
+
+// What a service or warranty invoice is about. oldInvoiceId and oldSerialItemId are links to the invoice the item was
+// sold on and the unit, shown by their numbers; repairReceiveNoteId and troubleshootId are old-system numbers (text).
+export type TypeField = "repairReceiveNoteId" | "troubleshootId" | "oldInvoiceId" | "oldSerialItemId" | "productModel"
+
+export const typeFieldLabels: Record<TypeField, string> = {
+  repairReceiveNoteId: "Repair received note",
+  troubleshootId: "Troubleshoot",
+  oldInvoiceId: "Old invoice",
+  oldSerialItemId: "Old serial number",
+  productModel: "Product model",
+}
+
+// The fields each type has. Same as the server's CHECK "Invoice_type_fields_check".
+export const fieldsOfType: Record<InvoiceType, TypeField[]> = {
+  sales: [],
+  service: ["repairReceiveNoteId", "oldInvoiceId", "oldSerialItemId"],
+  warranty: ["troubleshootId", "oldInvoiceId", "oldSerialItemId", "productModel"],
+}
+
+// What a type field shows: the links show their number.
+export function typeFieldText(
+  invoice: Pick<InvoiceSummary, "repairReceiveNoteId" | "troubleshootId" | "productModel" | "oldInvoiceNumber" | "oldSerialNumber">,
+  field: TypeField,
+): string | null {
+  if (field === "oldInvoiceId") return invoice.oldInvoiceNumber
+  if (field === "oldSerialItemId") return invoice.oldSerialNumber
+  return invoice[field]
+}
+
+// Required on sales and repair invoices, optional on warranty ones. The labels are the old system's.
 export type PaymentMethod = "cash" | "credit" | "cheque" | "bankTransfer"
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
@@ -110,11 +139,11 @@ export interface InvoiceSummary {
   customer: { id: string; code: string; name: string }
   salesManagerId: string
   salesManager: SalesManager
-  // The header is the quotation's: type, references, payment terms and delivery location.
-  type: QuotationType
+  // Sales, unless imported from the old system (see InvoiceType). The type's fields (fieldsOfType) are null on a sale.
+  type: InvoiceType
   repairReceiveNoteId: string | null
   troubleshootId: string | null
-  // Links to the invoice the item was sold on and the unit itself, with their numbers; an imported quotation may have
+  // Links to the invoice the item was sold on and the unit itself, with their numbers; an imported invoice may have
   // only the number (old-system text, no link).
   oldInvoiceId: number | null
   oldInvoiceNumber: string | null
@@ -127,6 +156,7 @@ export interface InvoiceSummary {
   paymentDetails: string | null
   // "2026-11-04"
   dueDate: string
+  // An imported old service or warranty invoice's charge, with its VAT rate; null on a sale.
   serviceCharge: number | null
   serviceTaxRate: number | null
   subtotal: number
@@ -189,13 +219,11 @@ export interface Invoice extends Omit<InvoiceSummary, "customer" | "quotation"> 
     id: number
     quotationNumber: string
     status: QuotationStatus
-    serviceCharge: number | null
     grandTotal: number
     createdAt: string
     items: QuotationLine[]
   } | null
-  // Made on finalize for sales and warranty invoices; null for drafts, service invoices and ones finalized before
-  // delivery notes existed.
+  // Made on finalize; null for drafts and old invoices finalized without one.
   deliveryNote: { id: number; deliveryNoteNumber: string; status: DeliveryNoteStatus } | null
   creator: Person | null
   finalizer: Person | null
@@ -204,12 +232,11 @@ export interface Invoice extends Omit<InvoiceSummary, "customer" | "quotation"> 
 
 // What can change on a draft. The rest comes from the quotation.
 export interface InvoiceFields {
-  paymentMethod: PaymentMethod | null
+  paymentMethod: PaymentMethod
   paymentDetails: string | null
   dueDate: string
   notes: string | null
-  // Required on service invoices, which have no items; null on the others, which need at least one item.
-  serviceCharge: number | null
+  // At least one.
   items: QuotationItemInput[]
 }
 
@@ -221,13 +248,6 @@ export interface NewInvoice extends InvoiceFields {
 export interface NewDirectInvoice extends InvoiceFields {
   customerId: string
   salesManagerId: string
-  type: QuotationType
-  repairReceiveNoteId: string | null
-  troubleshootId: string | null
-  // Ids; the server copies the numbers.
-  oldInvoiceId: number | null
-  oldSerialItemId: number | null
-  productModel: string | null
   paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
 }
@@ -286,7 +306,7 @@ export interface FoundInvoiceLine {
 export interface FoundInvoice {
   id: number
   invoiceNumber: string | null
-  type: QuotationType
+  type: InvoiceType
   finalizedAt: string | null
   grandTotal: number
   // Made in the old system.

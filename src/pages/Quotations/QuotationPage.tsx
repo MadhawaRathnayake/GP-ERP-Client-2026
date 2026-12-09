@@ -38,17 +38,7 @@ import { invoiceNumberOf, statusLabels as invoiceStatusLabels, type InvoiceSumma
 import { useDeleteQuotation, useQuotation, useUpdateQuotation } from "./api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { QuotationProgress } from "./QuotationsPage"
-import {
-  fieldsOfType,
-  isCancelled,
-  paymentTermsLabels,
-  typeFieldLabels,
-  typeFieldText,
-  typeLabels,
-  type Quotation,
-  type QuotationStatus,
-  type SettableStatus,
-} from "./types"
+import { isCancelled, paymentTermsLabels, type Quotation, type QuotationStatus, type SettableStatus } from "./types"
 
 export function QuotationPage() {
   const countryName = useCountryName()
@@ -252,11 +242,8 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
   const countryName = useCountryName()
   const { customer, items } = quotation
   const isVatApplicable = quotation.quotationDate >= VAT_FROM
-  const vatRate = items[0]?.taxRate ?? quotation.serviceTaxRate ?? 0
+  const vatRate = items[0]?.taxRate ?? 0
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
-  const typeFields = fieldsOfType[quotation.type]
-    .map((field) => [typeFieldLabels[field], typeFieldText(quotation, field)] as const)
-    .filter(([, value]) => value)
 
   const info: [string, string][] = [
     ["Quotation No", quotation.quotationNumber],
@@ -267,16 +254,10 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
     ["Customer Code", customer.code],
   ]
   // The old screen's Subtotal is the lines after their discounts, before VAT.
-  const totals: [string, number][] =
-    quotation.type === "service"
-      ? [
-          ["Service Charge", quotation.serviceCharge ?? 0],
-          [`${vatRate}% VAT`, quotation.taxTotal],
-        ]
-      : [
-          ["Subtotal", quotation.subtotal - quotation.discountTotal],
-          [`${vatRate}% VAT`, quotation.taxTotal],
-        ]
+  const totals: [string, number][] = [
+    ["Subtotal", quotation.subtotal - quotation.discountTotal],
+    [`${vatRate}% VAT`, quotation.taxTotal],
+  ]
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -396,7 +377,7 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
-                      {quotation.type === "service" ? "Service quotation: priced by its service charge." : "No lines."}
+                      No lines.
                     </td>
                   </tr>
                 )}
@@ -419,12 +400,6 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
       {/* What the printed quotation leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Info label="Type">{typeLabels[quotation.type]}</Info>
-          {typeFields.map(([label, value]) => (
-            <Info key={label} label={label}>
-              {value}
-            </Info>
-          ))}
           <Info label="Delivery location">{quotation.deliveryLocation}</Info>
           {invoices.length > 0 && (
             <Info label="Invoices">

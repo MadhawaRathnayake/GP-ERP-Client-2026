@@ -10,10 +10,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { typeLabels } from "@/pages/Quotations/types"
 
 import { findInvoices, useInvoiceFinder } from "./api"
-import type { FoundInvoice, FoundInvoiceLine, FoundUnit, InvoiceFinderParams, InvoicePick } from "./types"
+import { typeLabels, type FoundInvoice, type FoundInvoiceLine, type FoundUnit, type InvoiceFinderParams, type InvoicePick } from "./types"
 
 // Finding the invoice an item was sold on, from whatever the customer remembers (finalized invoices only, of any age,
 // the old system's too). InvoiceLookup is the quick box: one exact number, usually a scanned serial. InvoiceFinderDialog

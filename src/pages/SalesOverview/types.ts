@@ -1,7 +1,7 @@
 import type { LifecycleStepState } from "@/components/LifecycleBar"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
-import type { InvoiceStatus, PaymentMethod } from "@/pages/Invoices/types"
-import type { PaymentTerms, QuotationStatus, QuotationType } from "@/pages/Quotations/types"
+import type { InvoiceStatus, InvoiceType, PaymentMethod } from "@/pages/Invoices/types"
+import type { PaymentTerms, QuotationStatus } from "@/pages/Quotations/types"
 
 // A sales order: one sale from its quotation (or a direct invoice) to its delivery note, read from
 // GET /sales-orders. The server works out the stage and the steps; the wording is here.
@@ -102,7 +102,7 @@ export interface SalesOrderSummary {
   createdAt: string
   // Its first document's branch: the quotation's, or the direct invoice's.
   branchId: number
-  type: QuotationType
+  type: InvoiceType
   customer: Person & { code: string }
   quotation: { id: number; quotationNumber: string; quotationDate: string; status: QuotationStatus; grandTotal: number } | null
   // The current invoice: the one that isn't cancelled, else the latest cancelled one.

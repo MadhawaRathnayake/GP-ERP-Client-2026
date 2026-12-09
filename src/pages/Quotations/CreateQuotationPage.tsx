@@ -12,7 +12,6 @@ import {
   TriangleAlertIcon,
   Trash2Icon,
   UserIcon,
-  WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
@@ -35,25 +34,14 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useCustomers } from "@/pages/Customers/api"
-import { cn } from "@/lib/utils"
 import { useProducts } from "@/pages/Products/api"
 import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
 
 import { useCreateQuotation, useSalesManagers } from "./api"
-import { lineAmounts, lineSchema, optionalAmount, referenceOptions, type ReferenceOption } from "./lines"
-import { OldInvoicePicker, OldSerialPicker } from "./ReferenceLinks"
+import { lineAmounts, lineSchema } from "./lines"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
-import {
-  fieldsOfType,
-  paymentTermsLabels,
-  typeFieldLabels,
-  typeLabels,
-  type NewQuotation,
-  type Quotation,
-  type SalesManager,
-  type TypeField,
-} from "./types"
+import { paymentTermsLabels, type NewQuotation, type Quotation, type SalesManager } from "./types"
 
 const schema = z
   .object({
@@ -65,32 +53,11 @@ const schema = z
     validUntil: z.string(),
     notes: z.string().trim().max(2000),
     terms: z.string().trim().max(5000),
-    type: z.enum(["sales", "service", "warranty"]),
-    // "" = none. Only the chosen type's fields are sent (fieldsOfType); the others are sent as null.
-    repairReceiveNoteId: z.string(),
-    troubleshootId: z.string(),
-    // The links: an id ("" = none), and the number shown (form only; the server copies it).
-    oldInvoiceId: z.string(),
-    oldInvoiceLabel: z.string(),
-    oldSerialItemId: z.string(),
-    oldSerialLabel: z.string(),
-    productModel: z.string().trim().max(200),
     // "" = not set.
     paymentTerms: z.enum(["", "cashOnDelivery", "advancePayment"]),
     deliveryLocation: z.string().trim().max(500),
-    // Service only, which has no product lines; the other types have lines and no charge.
-    serviceCharge: optionalAmount,
-    // Sales only.
     isPreOrdered: z.boolean(),
-    lines: z.array(lineSchema).max(200, "Up to 200 products"),
-  })
-  .refine((values) => values.type !== "service" || values.serviceCharge !== "", {
-    path: ["serviceCharge"],
-    message: "Enter the service charge",
-  })
-  .refine((values) => values.type === "service" || values.lines.length > 0, {
-    path: ["lines"],
-    message: "Add at least one product",
+    lines: z.array(lineSchema).min(1, "Add at least one product").max(200, "Up to 200 products"),
   })
   .refine((values) => !values.expires || values.validUntil !== "", { path: ["validUntil"], message: "Choose the date" })
   // Dates are YYYY-MM-DD, so they compare as text.
@@ -172,18 +139,9 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       validUntil: quotation?.validUntil ?? "",
       notes: quotation?.notes ?? "",
       terms: quotation?.terms ?? "",
-      type: quotation?.type ?? "sales",
-      repairReceiveNoteId: quotation?.repairReceiveNoteId ?? "",
-      troubleshootId: quotation?.troubleshootId ?? "",
-      oldInvoiceId: quotation?.oldInvoiceId ? String(quotation.oldInvoiceId) : "",
-      oldInvoiceLabel: quotation?.oldInvoiceNumber ?? "",
-      oldSerialItemId: quotation?.oldSerialItemId ? String(quotation.oldSerialItemId) : "",
-      oldSerialLabel: quotation?.oldSerialNumber ?? "",
-      productModel: quotation?.productModel ?? "",
       // A new quotation starts with Cash on Delivery, as in the old system; a saved one keeps what it has.
       paymentTerms: quotation ? (quotation.paymentTerms ?? "") : "cashOnDelivery",
       deliveryLocation: quotation?.deliveryLocation ?? "",
-      serviceCharge: quotation?.serviceCharge == null ? "" : String(quotation.serviceCharge),
       isPreOrdered: quotation?.isPreOrdered ?? false,
       lines:
         quotation?.items.map((item) => ({
@@ -202,13 +160,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const customerId = useWatch({ control: form.control, name: "customerId" })
   const expires = useWatch({ control: form.control, name: "expires" })
-  const type = useWatch({ control: form.control, name: "type" })
-  const oldInvoiceLabel = useWatch({ control: form.control, name: "oldInvoiceLabel" })
-  const oldSerialLabel = useWatch({ control: form.control, name: "oldSerialLabel" })
-  const typeFields = fieldsOfType[type]
-  const isService = type === "service"
-  const serviceCharge = Number(useWatch({ control: form.control, name: "serviceCharge" })) || 0
-  const serviceVat = Math.round(serviceCharge * vatRate) / 100
 
   const managerOptions = [
     ...salesManagers,
@@ -257,10 +208,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   }
 
   // Blank optional fields are saved as null. A blank or zero discount is no discount.
-  const submit = (values: QuotationValues) => {
-    // The fields of another type are cleared, so changing the type doesn't keep the old type's references.
-    const typeField = (field: Exclude<TypeField, "oldInvoiceId" | "oldSerialItemId">) => (typeFields.includes(field) && values[field]) || null
-    const link = (field: "oldInvoiceId" | "oldSerialItemId") => (typeFields.includes(field) && values[field] ? Number(values[field]) : null)
+  const submit = (values: QuotationValues) =>
     onSubmit({
       customerId: values.customerId,
       salesManagerId: values.salesManagerId,
@@ -268,18 +216,10 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       validUntil: values.expires ? values.validUntil : null,
       notes: values.notes || null,
       terms: values.terms || null,
-      type: values.type,
-      repairReceiveNoteId: typeField("repairReceiveNoteId"),
-      troubleshootId: typeField("troubleshootId"),
-      oldInvoiceId: link("oldInvoiceId"),
-      oldSerialItemId: link("oldSerialItemId"),
-      productModel: typeField("productModel"),
       paymentTerms: values.paymentTerms || null,
       deliveryLocation: values.deliveryLocation || null,
-      serviceCharge: isService ? Number(values.serviceCharge) : null,
-      isPreOrdered: values.type === "sales" && values.isPreOrdered,
-      // A service quotation is priced by its charge, so it has no lines.
-      items: (isService ? [] : values.lines).map((line) => {
+      isPreOrdered: values.isPreOrdered,
+      items: values.lines.map((line) => {
         const discountValue = Number(line.discount) || 0
         return {
           productId: line.productId,
@@ -291,7 +231,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
         }
       }),
     })
-  }
 
   const selectField = <Name extends "salesManagerId" | "paymentTerms">(
     name: Name,
@@ -397,34 +336,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
             )}
           </FormSection>
 
-          <FormSection title="Quotation" description="Its type, how it's paid and how long it holds." icon={FileTextIcon} tone="teal">
-            <FormField
-              control={form.control}
-              name="type"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-1">
-                  <FormLabel>Type</FormLabel>
-                  <div role="radiogroup" aria-label="Type" className="grid h-9 grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-                    {Object.entries(typeLabels).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={field.value === value}
-                        onClick={() => field.onChange(value)}
-                        className={cn(
-                          "rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                          field.value === value ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <FormSection title="Quotation" description="How it's paid and how long it holds." icon={FileTextIcon} tone="teal">
             {selectField(
               "paymentTerms",
               "Payment terms",
@@ -461,108 +373,19 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                 <p className="flex h-9 items-center text-sm text-muted-foreground">No expiry</p>
               )}
             </div>
-            {type === "sales" && (
-              <FormField
-                control={form.control}
-                name="isPreOrdered"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-                    <FormControl>
-                      <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
-                    </FormControl>
-                    <FormLabel>Pre-order products</FormLabel>
-                  </FormItem>
-                )}
-              />
-            )}
-          </FormSection>
-
-          {typeFields.length > 0 && (
-            <FormSection
-              title={`${typeLabels[type]} details`}
-              description={isService ? "What is serviced, and the charge: a service quotation has no product lines." : "The unit under warranty."}
-              icon={WrenchIcon}
-              tone="violet"
-            >
-              {typeFields.map((name) => (
-                <FormField
-                  key={name}
-                  control={form.control}
-                  name={name}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{typeFieldLabels[name]}</FormLabel>
-                      {name === "productModel" ? (
-                        <FormControl>
-                          <Input placeholder="Model of the unit" {...field} />
-                        </FormControl>
-                      ) : name === "oldSerialItemId" ? (
-                        <OldSerialPicker
-                          value={{ id: field.value, label: oldSerialLabel }}
-                          onChange={(choice) => {
-                            field.onChange(choice.id)
-                            form.setValue("oldSerialLabel", choice.label, { shouldDirty: true })
-                          }}
-                          // The unit's invoice and model fill those fields.
-                          onUnit={(unit) => {
-                            if (unit.invoice?.invoiceNumber) {
-                              form.setValue("oldInvoiceId", String(unit.invoice.id), { shouldDirty: true })
-                              form.setValue("oldInvoiceLabel", unit.invoice.invoiceNumber, { shouldDirty: true })
-                            }
-                            if (type === "warranty" && !form.getValues("productModel")) {
-                              form.setValue("productModel", unit.product.title, { shouldDirty: true })
-                            }
-                          }}
-                        />
-                      ) : name === "oldInvoiceId" ? (
-                        <OldInvoicePicker
-                          value={{ id: field.value, label: oldInvoiceLabel }}
-                          onChange={(choice) => {
-                            field.onChange(choice.id)
-                            form.setValue("oldInvoiceLabel", choice.label, { shouldDirty: true })
-                          }}
-                        />
-                      ) : (
-                        <ReferenceSelect
-                          label={typeFieldLabels[name]}
-                          options={referenceOptions[name]}
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ))}
-              {isService && (
-                <>
-                  <FormField
-                    control={form.control}
-                    name="serviceCharge"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-start-1">
-                        <FormLabel>
-                          Service charge
-                          <RequiredMark />
-                        </FormLabel>
-                        <FormControl>
-                          <Input inputMode="decimal" placeholder="0.00" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 self-end text-right text-sm lg:col-span-2 lg:ml-auto lg:w-72">
-                    <dt className="text-muted-foreground">{`VAT (${vatRate}%)`}</dt>
-                    <dd className="tabular-nums">{format.money(serviceVat)}</dd>
-                    <dt className="border-t pt-2 text-base font-semibold">Total</dt>
-                    <dd className="border-t pt-2 text-base font-semibold tabular-nums">{format.money(serviceCharge + serviceVat)}</dd>
-                  </dl>
-                </>
+            <FormField
+              control={form.control}
+              name="isPreOrdered"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
+                  <FormControl>
+                    <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                  </FormControl>
+                  <FormLabel>Pre-order products</FormLabel>
+                </FormItem>
               )}
-            </FormSection>
-          )}
+            />
+          </FormSection>
 
           <FormSection title="Delivery and notes" description="Terms are printed for the customer; notes stay internal." icon={StickyNoteIcon} tone="rose">
             {(
@@ -590,169 +413,167 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
           </FormSection>
         </Card>
 
-        {!isService && (
-          <Card className="gap-0 py-0 shadow-card">
-            <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-chart-3/18 text-chart-3">
-                <PackageIcon className="size-4" />
-              </span>
-              <div className="mr-auto">
-                <h2 className="font-medium">
-                  Products
-                  <RequiredMark />
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {lines.fields.length === 0 ? "Add at least one." : `${lines.fields.length} added. A special price replaces the price.`}
-                </p>
-              </div>
-              <Button type="button" variant="soft" onClick={() => setPickerOpen(true)}>
-                <PlusIcon />
-                Add products
-              </Button>
+        <Card className="gap-0 py-0 shadow-card">
+          <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-chart-3/18 text-chart-3">
+              <PackageIcon className="size-4" />
+            </span>
+            <div className="mr-auto">
+              <h2 className="font-medium">
+                Products
+                <RequiredMark />
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {lines.fields.length === 0 ? "Add at least one." : `${lines.fields.length} added. A special price replaces the price.`}
+              </p>
             </div>
-            {lines.fields.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="m-5 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-10 text-sm text-muted-foreground transition-colors hover:bg-muted"
-              >
-                <ClipboardListIcon className="size-6" />
-                No products yet. Click to add some.
-              </button>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-5">SKU</TableHead>
-                    <TableHead>Product name</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Image</TableHead>
-                    <TableHead>Manufacturer</TableHead>
-                    <TableHead>Warranty</TableHead>
-                    <TableHead>Origin</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                    <TableHead>Special price</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Discount</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.fields.map((line, index) => (
-                    <TableRow key={line.id} className="[&>td:first-child]:pl-5">
-                      <TableLineProduct sku={line.sku} title={line.description} product={lineProduct(line.productId)} />
-                      <TableCell className="text-right tabular-nums">{format.money(line.price)}</TableCell>
-                      <TableCell>
+            <Button type="button" variant="soft" onClick={() => setPickerOpen(true)}>
+              <PlusIcon />
+              Add products
+            </Button>
+          </div>
+          {lines.fields.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="m-5 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-10 text-sm text-muted-foreground transition-colors hover:bg-muted"
+            >
+              <ClipboardListIcon className="size-6" />
+              No products yet. Click to add some.
+            </button>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-5">SKU</TableHead>
+                  <TableHead>Product name</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Image</TableHead>
+                  <TableHead>Manufacturer</TableHead>
+                  <TableHead>Warranty</TableHead>
+                  <TableHead>Origin</TableHead>
+                  <TableHead className="text-right">Price</TableHead>
+                  <TableHead>Special price</TableHead>
+                  <TableHead>Qty</TableHead>
+                  <TableHead>Discount</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lines.fields.map((line, index) => (
+                  <TableRow key={line.id} className="[&>td:first-child]:pl-5">
+                    <TableLineProduct sku={line.sku} title={line.description} product={lineProduct(line.productId)} />
+                    <TableCell className="text-right tabular-nums">{format.money(line.price)}</TableCell>
+                    <TableCell>
+                      <FormField
+                        control={form.control}
+                        name={`lines.${index}.specialPrice`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input className="w-28" inputMode="decimal" placeholder="—" aria-label="Special price" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <FormField
+                        control={form.control}
+                        name={`lines.${index}.quantity`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input className="w-20" inputMode="numeric" aria-label="Quantity" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
                         <FormField
                           control={form.control}
-                          name={`lines.${index}.specialPrice`}
+                          name={`lines.${index}.discount`}
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input className="w-28" inputMode="decimal" placeholder="—" aria-label="Special price" {...field} />
+                                <Input className="w-24" inputMode="decimal" placeholder="0" aria-label="Discount" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
-                      </TableCell>
-                      <TableCell>
                         <FormField
                           control={form.control}
-                          name={`lines.${index}.quantity`}
+                          name={`lines.${index}.discountType`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormControl>
-                                <Input className="w-20" inputMode="numeric" aria-label="Quantity" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <FormField
-                            control={form.control}
-                            name={`lines.${index}.discount`}
-                            render={({ field }) => (
-                              <FormItem>
+                              <Select
+                                value={field.value}
+                                onValueChange={(value) => {
+                                  field.onChange(value)
+                                  void form.trigger(`lines.${index}.discount`)
+                                }}
+                              >
                                 <FormControl>
-                                  <Input className="w-24" inputMode="decimal" placeholder="0" aria-label="Discount" {...field} />
+                                  <SelectTrigger aria-label="Discount type">
+                                    <SelectValue />
+                                  </SelectTrigger>
                                 </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={form.control}
-                            name={`lines.${index}.discountType`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <Select
-                                  value={field.value}
-                                  onValueChange={(value) => {
-                                    field.onChange(value)
-                                    void form.trigger(`lines.${index}.discount`)
-                                  }}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger aria-label="Discount type">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="percentage">%</SelectItem>
-                                    <SelectItem value="fixed">Amount</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {amounts[index] && format.money(amounts[index].total)}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive"
-                          aria-label={`Remove ${line.sku}`}
-                          onClick={() => lines.remove(index)}
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-            <div className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
-              {linesError ? <p className="text-sm text-destructive">{linesError}</p> : <span />}
-              <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-right text-sm sm:ml-auto">
-                {totals.map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="tabular-nums">{format.money(value)}</dd>
-                  </div>
+                                <SelectContent>
+                                  <SelectItem value="percentage">%</SelectItem>
+                                  <SelectItem value="fixed">Amount</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {amounts[index] && format.money(amounts[index].total)}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        aria-label={`Remove ${line.sku}`}
+                        onClick={() => lines.remove(index)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-                <dt className="border-t pt-2 text-base font-semibold">Total</dt>
-                <dd className="border-t pt-2 text-base font-semibold tabular-nums">{format.money(sum((line) => line.total))}</dd>
-              </dl>
-            </div>
-            <ProductPickerDialog
-              open={pickerOpen}
-              onOpenChange={setPickerOpen}
-              addedIds={lineValues.map((line) => line.productId)}
-              onAdd={addProduct}
-            />
-          </Card>
-        )}
+              </TableBody>
+            </Table>
+          )}
+          <div className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
+            {linesError ? <p className="text-sm text-destructive">{linesError}</p> : <span />}
+            <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-right text-sm sm:ml-auto">
+              {totals.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="tabular-nums">{format.money(value)}</dd>
+                </div>
+              ))}
+              <dt className="border-t pt-2 text-base font-semibold">Total</dt>
+              <dd className="border-t pt-2 text-base font-semibold tabular-nums">{format.money(sum((line) => line.total))}</dd>
+            </dl>
+          </div>
+          <ProductPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            addedIds={lineValues.map((line) => line.productId)}
+            onAdd={addProduct}
+          />
+        </Card>
 
         {/* Also in the top bar. */}
         <div className="flex justify-end">
@@ -803,36 +624,5 @@ export function TableLineProduct({ sku, title, product }: { sku: string; title: 
       <TableCell>{product.warrantyMonths === undefined ? "—" : warrantyLabel(product.warrantyMonths)}</TableCell>
       <TableCell>{product.countryOfOrigin || "—"}</TableCell>
     </>
-  )
-}
-
-// A select of records from another module; "" = none. A saved value that's no longer offered is still shown.
-export function ReferenceSelect({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: ReferenceOption[]
-  value: string
-  onChange: (value: string) => void
-}) {
-  const shown = value && !options.some((option) => option.id === value) ? [...options, { id: value, label: value }] : options
-  return (
-    <Select value={value} onValueChange={onChange} disabled={shown.length === 0}>
-      <FormControl>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={shown.length === 0 ? "Not available yet" : `Choose a ${label.toLowerCase()}`} />
-        </SelectTrigger>
-      </FormControl>
-      <SelectContent>
-        {shown.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }

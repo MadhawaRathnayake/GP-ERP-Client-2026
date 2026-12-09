@@ -12,7 +12,6 @@ import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-import { typeLabels } from "@/pages/Quotations/types"
 
 import { useInvoiceCount, useInvoiceSearch, useInvoices } from "./api"
 import { invoiceNumberOf, isCancelled, statusLabels, type InvoiceStatus, type InvoiceSummary } from "./types"
@@ -133,7 +132,6 @@ export function InvoicesPage() {
           ),
         }),
         columnHelper.accessor((invoice) => invoice.quotation?.quotationNumber ?? "—", { id: "quotation", header: "Quotation No." }),
-        columnHelper.accessor((invoice) => typeLabels[invoice.type], { id: "type", header: "Type" }),
         columnHelper.accessor((invoice) => `${invoice.customer.code} - ${invoice.customer.name}`, {
           id: "customer",
           header: "Customer",
@@ -168,7 +166,7 @@ export function InvoicesPage() {
       <TopBarActions>
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Invoices</h1>
-        <SearchInput placeholder="Search invoice or quotation no., customer, type, status…" />
+        <SearchInput placeholder="Search invoice or quotation no., customer, status…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         {/* Invoices are made from confirmed quotations; this is only for roles given INVOICES.CREATE_DIRECT. */}

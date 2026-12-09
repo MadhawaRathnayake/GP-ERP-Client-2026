@@ -2,7 +2,7 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 
 import { HOME_COUNTRY } from "@/pages/Countries/api"
 
-import { paymentTermsLabels, typeLabels, type DocumentCustomer, type Quotation } from "./types"
+import { paymentTermsLabels, type DocumentCustomer, type Quotation } from "./types"
 
 // The printed quotation, ported point for point from the old system's PDF (GP-System-Client/src/components/
 // pdfGenerator.js, document "quotation"), so it looks the same to customers. Keep the layout, styles and wording as
@@ -86,10 +86,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
   const afterDiscounts = quotation.subtotal - quotation.discountTotal
   // Every line takes the VAT rate from the settings when it's saved, so they share one.
   const vatRate = items[0]?.taxRate ?? 0
-  const isService = quotation.type === "service"
-  // The old service summary always has its three rows; without VAT, VAT is 0.
-  const serviceCharge = quotation.serviceCharge ?? 0
-  const serviceVat = isVatApplicable ? quotation.taxTotal : 0
 
   const summaryRow = (label: string, value: number) => (
     <View style={[styles.tableRow, styles.quoteTable]} wrap={false}>
@@ -99,13 +95,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
       <View style={[styles.tableCell, amountCol, { borderLeftWidth: 0 }]}>
         <Text style={styles.summaryValue}>Rs. {formatNumber(value)}</Text>
       </View>
-    </View>
-  )
-
-  const serviceSummaryRow = (label: string, value: number) => (
-    <View style={styles.tableRow} wrap={false}>
-      <Text style={[styles.tableCell, styles.serviceSummaryLabel]}>{label}</Text>
-      <Text style={[styles.tableCell, styles.col8, { borderLeftWidth: 0, fontSize: 11 }]}>Rs. {formatNumber(value)}</Text>
     </View>
   )
 
@@ -154,12 +143,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               <Text style={styles.cell1}>Quotation No.</Text>
               <Text style={styles.cell2}>{quotation.quotationNumber}</Text>
             </View>
-            {quotation.type !== "sales" && (
-              <View style={styles.row}>
-                <Text style={styles.cell1}>Invoice Type</Text>
-                <Text style={styles.cell2}>{typeLabels[quotation.type]}</Text>
-              </View>
-            )}
             <View style={styles.row}>
               <Text style={styles.cell1}>Sales Person</Text>
               <Text style={styles.cell2}>{quotation.salesManager.name || "N/A"}</Text>
@@ -181,25 +164,15 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
 
         {/* Main Part */}
         <View style={styles.table}>
-          {isService ? (
-            <View style={styles.tableHeader}>
-              <Text style={[styles.headerCell, styles.col1]}>#</Text>
-              <Text style={[styles.headerCell, styles.col3]}>SKU</Text>
-              <Text style={[styles.headerCell, styles.col3]}>Model</Text>
-              <Text style={[styles.headerCell, styles.col3]}>Category</Text>
-              <Text style={[styles.headerCell, styles.col3]}>Serial Number</Text>
-            </View>
-          ) : (
-            <View style={[styles.tableHeader, styles.quoteTable]}>
-              <Text style={[styles.headerCell, styles.qCol1]}>#</Text>
-              <Text style={[styles.headerCell, descCol]}>Item Description</Text>
-              <Text style={[styles.headerCell, styles.qCol3]}>Image</Text>
-              <Text style={[styles.headerCell, styles.qCol4]}>Qty.</Text>
-              <Text style={[styles.headerCell, styles.qCol5]}>Unit Price (LKR)</Text>
-              {hasDiscounts && <Text style={[styles.headerCell, styles.qCol7]}>Total Discount (LKR)</Text>}
-              <Text style={[styles.headerCell, amountCol, { borderRightWidth: 0 }]}>Amount (LKR)</Text>
-            </View>
-          )}
+          <View style={[styles.tableHeader, styles.quoteTable]}>
+            <Text style={[styles.headerCell, styles.qCol1]}>#</Text>
+            <Text style={[styles.headerCell, descCol]}>Item Description</Text>
+            <Text style={[styles.headerCell, styles.qCol3]}>Image</Text>
+            <Text style={[styles.headerCell, styles.qCol4]}>Qty.</Text>
+            <Text style={[styles.headerCell, styles.qCol5]}>Unit Price (LKR)</Text>
+            {hasDiscounts && <Text style={[styles.headerCell, styles.qCol7]}>Total Discount (LKR)</Text>}
+            <Text style={[styles.headerCell, amountCol, { borderRightWidth: 0 }]}>Amount (LKR)</Text>
+          </View>
 
           {items.map((item, index) => {
             const imageSrc = drawableImage(item.product.imageUrl)
@@ -250,15 +223,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               </View>
             ))}
         </View>
-
-        {/* Separate summary for service quotations */}
-        {isService && (
-          <View style={{ width: "90%", marginTop: 10 }}>
-            {serviceSummaryRow("Service Charge", serviceCharge)}
-            {serviceSummaryRow(`${quotation.serviceTaxRate ?? 0}% VAT`, serviceVat)}
-            {serviceSummaryRow("Total", serviceCharge + serviceVat)}
-          </View>
-        )}
 
         {/* Conditions & Notes */}
         <View style={styles.notes}>
@@ -384,24 +348,6 @@ const styles = StyleSheet.create({
   table: {
     marginTop: 15,
     width: "90%",
-  },
-  // Service quotation: # + SKU + model + category + serial number (old col1 / col3), and the summary's value (old col8).
-  col1: {
-    width: "4%",
-  },
-  col3: {
-    width: "16%",
-    textAlign: "center",
-  },
-  col8: {
-    width: "22%",
-    textAlign: "right",
-  },
-  serviceSummaryLabel: {
-    textAlign: "right",
-    width: "75%",
-    textTransform: "uppercase",
-    fontSize: 11,
   },
   // # + description + image + qty + price + discount + amount = 96%
   qCol1: {

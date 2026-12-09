@@ -14,7 +14,7 @@ import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useQuotations, useQuotationCount, useQuotationSearch } from "./api"
-import { isCancelled, typeLabels, type QuotationStatus, type QuotationSummary } from "./types"
+import { isCancelled, type QuotationStatus, type QuotationSummary } from "./types"
 
 const statusLabels: Record<QuotationStatus, string> = {
   draft: "Draft",
@@ -162,7 +162,6 @@ export function QuotationsPage() {
           id: "customer",
           header: "Customer",
         }),
-        columnHelper.accessor((quotation) => typeLabels[quotation.type], { id: "type", header: "Type" }),
         columnHelper.accessor("quotationDate", { header: "Date", cell: (info) => format.date(info.getValue()) }),
         columnHelper.accessor((quotation) => quotation.salesManager.name, { id: "salesManager", header: "Sales manager" }),
         columnHelper.accessor("grandTotal", {
@@ -191,7 +190,7 @@ export function QuotationsPage() {
       <TopBarActions>
         {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Quotations</h1>
-        <SearchInput placeholder="Search number, customer, type, sales manager, status…" />
+        <SearchInput placeholder="Search number, customer, sales manager, status…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         {can("QUOTATIONS.CREATE") && (

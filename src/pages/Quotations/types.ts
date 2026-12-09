@@ -20,47 +20,7 @@ export type QuotationStatus =
   | "invoiceCreated"
   | "autoCancelled"
 
-// Mirrors QuotationType in GP-ERP-Server/prisma/schema.prisma. Service and warranty quotations carry references to
-// what they're about (TYPE_FIELDS); the server rejects a field that isn't its type's.
-export type QuotationType = "sales" | "service" | "warranty"
-
-export const typeLabels: Record<QuotationType, string> = { sales: "Sales", service: "Service", warranty: "Warranty" }
-
-// oldInvoiceId and oldSerialItemId are links, picked in ReferenceLinks.tsx (the server copies their numbers).
-// NOT BUILT YET: repairReceiveNoteId and troubleshootId are ids from modules that don't exist (Repairs, Troubleshoots),
-// so the form's selects for them have no options and they stay null. When a module is built, give its select options
-// in QuotationForm (CreateQuotationPage.tsx). productModel is plain text the user types, by design.
-export type TypeField = "repairReceiveNoteId" | "troubleshootId" | "oldInvoiceId" | "oldSerialItemId" | "productModel"
-
-export const typeFieldLabels: Record<TypeField, string> = {
-  repairReceiveNoteId: "Repair received note",
-  troubleshootId: "Troubleshoot",
-  oldInvoiceId: "Old invoice",
-  oldSerialItemId: "Old serial number",
-  productModel: "Product model",
-}
-
-// The fields each type has, in form order. Same as FIELDS_OF_TYPE in the server's quotations.types.ts.
-export const fieldsOfType: Record<QuotationType, TypeField[]> = {
-  sales: [],
-  service: ["repairReceiveNoteId", "oldInvoiceId", "oldSerialItemId"],
-  warranty: ["troubleshootId", "oldInvoiceId", "oldSerialItemId", "productModel"],
-}
-
-// What a type field shows: the links show their number.
-export function typeFieldText(
-  document: Record<Exclude<TypeField, "oldInvoiceId" | "oldSerialItemId">, string | null> & {
-    oldInvoiceNumber: string | null
-    oldSerialNumber: string | null
-  },
-  field: TypeField,
-): string | null {
-  if (field === "oldInvoiceId") return document.oldInvoiceNumber
-  if (field === "oldSerialItemId") return document.oldSerialNumber
-  return document[field]
-}
-
-// How the customer pays. Optional on every type.
+// How the customer pays. Optional.
 export type PaymentTerms = "cashOnDelivery" | "advancePayment"
 
 export const paymentTermsLabels: Record<PaymentTerms, string> = {
@@ -122,23 +82,8 @@ export interface QuotationSummary {
   // "2026-11-04"
   quotationDate: string
   validUntil: string | null
-  type: QuotationType
-  // Only the type's own fields (fieldsOfType) can be set; the rest are null.
-  repairReceiveNoteId: string | null
-  troubleshootId: string | null
-  // Links to the invoice the item was sold on and the unit itself, with their numbers; an imported quotation may have
-  // only the number (old-system text, no link).
-  oldInvoiceId: number | null
-  oldInvoiceNumber: string | null
-  oldSerialItemId: number | null
-  oldSerialNumber: string | null
-  productModel: string | null
   paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
-  // Service quotations only: priced by this charge (VAT at serviceTaxRate %) instead of product lines.
-  serviceCharge: number | null
-  serviceTaxRate: number | null
-  // Sales quotations only.
   isPreOrdered: boolean
   status: QuotationStatus
   // The sums of the lines, calculated by the server.
@@ -193,18 +138,10 @@ export interface NewQuotation {
   validUntil: string | null
   notes: string | null
   terms: string | null
-  type: QuotationType
-  repairReceiveNoteId: string | null
-  troubleshootId: string | null
-  // Ids; the server copies the numbers.
-  oldInvoiceId: number | null
-  oldSerialItemId: number | null
-  productModel: string | null
   paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
-  // Required on service quotations, which have no items; null on the others, which need at least one item.
-  serviceCharge: number | null
   isPreOrdered: boolean
+  // At least one.
   items: QuotationItemInput[]
 }
 

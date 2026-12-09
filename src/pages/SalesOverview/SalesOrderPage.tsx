@@ -22,8 +22,14 @@ import { BackButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { useBranchName } from "@/pages/Admin/api"
 import { deliveryNoteStatusLabels } from "@/pages/DeliveryNotes/types"
-import { isCancelled as isInvoiceCancelled, paymentDetailsLabels, paymentMethodLabels, statusLabels as invoiceStatusLabels } from "@/pages/Invoices/types"
-import { paymentTermsLabels, typeLabels } from "@/pages/Quotations/types"
+import {
+  isCancelled as isInvoiceCancelled,
+  paymentDetailsLabels,
+  paymentMethodLabels,
+  statusLabels as invoiceStatusLabels,
+  typeLabels,
+} from "@/pages/Invoices/types"
+import { paymentTermsLabels } from "@/pages/Quotations/types"
 
 import { useSalesOrder } from "./api"
 import { stageLabels, withStepLabels, type SalesOrder, type SalesOrderInvoice } from "./types"

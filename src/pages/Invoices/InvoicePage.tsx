@@ -15,12 +15,22 @@ import { useBranchName } from "@/pages/Admin/api"
 import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
-import { fieldsOfType, paymentTermsLabels, typeFieldLabels, typeFieldText, typeLabels } from "@/pages/Quotations/types"
+import { paymentTermsLabels } from "@/pages/Quotations/types"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNotesPage"
 
 import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
 import { InvoiceProgress, InvoiceStatusLabel } from "./InvoicesPage"
-import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, type Invoice } from "./types"
+import {
+  fieldsOfType,
+  invoiceNumberOf,
+  isCancelled,
+  paymentMethodLabels,
+  serialProgress,
+  typeFieldLabels,
+  typeFieldText,
+  typeLabels,
+  type Invoice,
+} from "./types"
 
 // The error code /invoices/:id answers for an invoice that lives on another page, and that page.
 const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
@@ -86,20 +96,19 @@ export function InvoicePage() {
     ...(quotation ? ([["Quotation No", quotation.quotationNumber]] satisfies [string, string][]) : []),
   ]
   const vatRate = invoice.items[0]?.taxRate ?? invoice.serviceTaxRate ?? 0
-  // As on the printed invoice: the subtotal is after discounts, before VAT. With the quotation's figure to compare.
+  // As on the printed invoice: the subtotal is after discounts, before VAT. An imported old service invoice is priced
+  // by its charge instead.
   const sheetTotals: [string, number, number | undefined][] =
-    invoice.type === "service"
+    invoice.serviceCharge !== null
       ? [
-          ["Service Charge", invoice.serviceCharge ?? 0, quotation?.serviceCharge ?? undefined],
+          ["Service Charge", invoice.serviceCharge, undefined],
           [`${vatRate}% VAT`, invoice.taxTotal, undefined],
         ]
       : [
           ["Subtotal", invoice.subtotal - invoice.discountTotal, undefined],
           [`${vatRate}% VAT`, invoice.taxTotal, undefined],
         ]
-  // A service invoice has nothing to deliver, so finalizing it makes no delivery note.
-  const makesDeliveryNote = invoice.type !== "service"
-  const finalizeLabel = makesDeliveryNote ? "Finalize & create delivery note" : "Finalize"
+  const finalizeLabel = "Finalize & create delivery note"
   const quotationLine = (productId: string) => quotation?.items.find((line) => line.productId === productId)
   // Finalizing needs a scanned serial for every unit of the serial-tracked lines (the warehouse does it).
   const serialLines = serialProgress(invoice)
@@ -136,8 +145,7 @@ export function InvoicePage() {
             title={`${finalizeLabel} for ${number}?`}
             description={
               "Gives it its invoice number, commits its products (no longer available to sell; they leave the warehouse when the delivery note is issued) and starts their warranty. " +
-              (makesDeliveryNote ? "It also creates a draft delivery note. " : "") +
-              "It can't be edited after this."
+              "It also creates a draft delivery note. It can't be edited after this."
             }
             pending={finalizeInvoice.isPending}
             onConfirm={(close) => finalizeInvoice.mutate(invoice.id, { onSuccess: close })}
@@ -307,7 +315,7 @@ export function InvoicePage() {
                 {invoice.items.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
-                      {invoice.type === "service" ? "Service invoice: priced by its service charge." : "No lines."}
+                      {invoice.serviceCharge !== null ? "Priced by its service charge." : "No lines."}
                     </td>
                   </tr>
                 )}
@@ -337,7 +345,7 @@ export function InvoicePage() {
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
           {invoice.isImported && <Info label="Source">Imported from the old system (read only)</Info>}
-          <Info label="Type">{typeLabels[invoice.type]}</Info>
+          {invoice.type !== "sales" && <Info label="Type">{typeLabels[invoice.type]}</Info>}
           {fieldsOfType[invoice.type].map((field) => (
             <Info key={field} label={typeFieldLabels[field]}>
               {typeFieldText(invoice, field)}

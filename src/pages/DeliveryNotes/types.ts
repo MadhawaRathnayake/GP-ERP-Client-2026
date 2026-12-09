@@ -1,4 +1,4 @@
-import type { QuotationType } from "@/pages/Quotations/types"
+import type { InvoiceType } from "@/pages/Invoices/types"
 
 // Mirrors DeliveryNoteStatus in GP-ERP-Server/prisma/schema.prisma. A draft is made when a sales or warranty invoice is
 // finalized; adding the item verifier, then the item issuer (a different user), issues it. Cancelling the invoice
@@ -24,7 +24,7 @@ export interface DeliveryNoteSummary {
   invoice: {
     id: number
     invoiceNumber: string | null
-    type: QuotationType
+    type: InvoiceType
     // A warranty claim's invoice, opened at /warranty-invoices/:id (pages/WarrantyInvoices); null for any other.
     warrantyClaimId: number | null
     deliveryLocation: string | null
