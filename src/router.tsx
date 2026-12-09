@@ -55,6 +55,11 @@ const RepairInvoicesPage = lazy(() => import("@/pages/RepairInvoices/RepairInvoi
 const CreateRepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/CreateRepairInvoicePage").then((m) => ({ default: m.CreateRepairInvoicePage })))
 const EditRepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/EditRepairInvoicePage").then((m) => ({ default: m.EditRepairInvoicePage })))
 const RepairInvoicePage = lazy(() => import("@/pages/RepairInvoices/RepairInvoicePage").then((m) => ({ default: m.RepairInvoicePage })))
+const TroubleshootsPage = lazy(() => import("@/pages/Troubleshoots/TroubleshootsPage").then((m) => ({ default: m.TroubleshootsPage })))
+const CreateTroubleshootPage = lazy(() => import("@/pages/Troubleshoots/CreateTroubleshootPage").then((m) => ({ default: m.CreateTroubleshootPage })))
+const EditTroubleshootPage = lazy(() => import("@/pages/Troubleshoots/EditTroubleshootPage").then((m) => ({ default: m.EditTroubleshootPage })))
+const TroubleshootPage = lazy(() => import("@/pages/Troubleshoots/TroubleshootPage").then((m) => ({ default: m.TroubleshootPage })))
+const TroubleshootEmailPage = lazy(() => import("@/pages/Troubleshoots/TroubleshootEmailPage").then((m) => ({ default: m.TroubleshootEmailPage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
 const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
 const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
@@ -592,6 +597,50 @@ export const router = createBrowserRouter([
             <RequireMasterData lists={["customers"]}>
               <EditRepairInvoicePage />
             </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "troubleshoots",
+        element: (
+          <RequirePermission permission="TROUBLESHOOTS.VIEW">
+            <TroubleshootsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "troubleshoots/create",
+        element: (
+          <RequirePermission permission="TROUBLESHOOTS.CREATE">
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateTroubleshootPage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "troubleshoots/:id",
+        element: (
+          <RequirePermission permission="TROUBLESHOOTS.VIEW">
+            <TroubleshootPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "troubleshoots/:id/edit",
+        element: (
+          <RequirePermission permission="TROUBLESHOOTS.EDIT">
+            <RequireMasterData lists={["customers", "products"]}>
+              <EditTroubleshootPage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "troubleshoots/:id/email",
+        element: (
+          <RequirePermission permission="TROUBLESHOOTS.SEND_EMAIL">
+            <TroubleshootEmailPage />
           </RequirePermission>
         ),
       },

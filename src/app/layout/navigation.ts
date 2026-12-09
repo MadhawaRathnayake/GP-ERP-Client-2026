@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, BarChart3Icon, HammerIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldIcon, ShoppingCartIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftRightIcon, BarChart3Icon, HammerIcon, ShieldAlertIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldIcon, ShoppingCartIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
 
 import type { PermissionKey } from "@/app/auth"
 
@@ -41,6 +41,7 @@ export const appPages: AppPage[] = [
   { label: "Repair received notes", to: "/repair-received-notes", icon: WrenchIcon, end: false, permission: "REPAIR_RECEIVED_NOTES.VIEW", section: "After sales" },
   { label: "Repairs", to: "/repairs", icon: HammerIcon, end: false, permission: "REPAIRS.VIEW", section: "After sales" },
   { label: "Repair invoices", to: "/repair-invoices", icon: ReceiptIcon, end: false, permission: "REPAIR_INVOICES.VIEW", section: "After sales" },
+  { label: "Troubleshoots", to: "/troubleshoots", icon: ShieldAlertIcon, end: false, permission: "TROUBLESHOOTS.VIEW", section: "After sales" },
   { label: "Reports", to: "/reports", icon: BarChart3Icon, end: false, permission: "REPORTS.VIEW", section: "Analysis" },
 ]
 

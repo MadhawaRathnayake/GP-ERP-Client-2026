@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { CountrySelect } from "@/pages/Countries/CountrySelect"
+import { isEmail, splitEmails } from "@/pages/Troubleshoots/types"
+
+// What the server keeps (afterSalesEmailCc in settings.schema.ts).
+const MAX_AFTER_SALES_CC = 30
 
 const isTimeZone = (timezone: string) => {
   try {
@@ -33,6 +38,13 @@ const schema = z.object({
     .trim()
     .regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percent, e.g. 18 or 7.5")
     .refine((value) => Number(value) <= 100, "Up to 100%"),
+  // Typed as a list; each address is checked so the wrong one can be named.
+  afterSalesEmailCc: z.string().superRefine((text, ctx) => {
+    const addresses = splitEmails(text)
+    const wrong = addresses.filter((address) => !isEmail(address))
+    if (wrong.length > 0) ctx.addIssue({ code: "custom", message: `Not an email address: ${wrong.join(", ")}` })
+    else if (addresses.length > MAX_AFTER_SALES_CC) ctx.addIssue({ code: "custom", message: `Up to ${MAX_AFTER_SALES_CC} addresses` })
+  }),
 })
 
 type SettingsValues = z.infer<typeof schema>
@@ -44,7 +56,9 @@ export function SettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Company settings</CardTitle>
-        <CardDescription>Used to show money and dates across the app. New quotation and invoice lines use the VAT rate.</CardDescription>
+        <CardDescription>
+          Used to show money and dates across the app. New quotation and invoice lines use the VAT rate. Warranty replacement emails are copied to the after-sales list.
+        </CardDescription>
       </CardHeader>
       {settings.isPending ? (
         <CardContent className="text-sm text-muted-foreground">Loading settings…</CardContent>
@@ -62,6 +76,7 @@ const toValues = (settings: Settings): SettingsValues => ({
   country: settings.country,
   timezone: settings.timezone,
   vatRate: String(settings.vatRate),
+  afterSalesEmailCc: settings.afterSalesEmailCc.join("\n"),
 })
 
 // Mounts once settings have loaded, so the form starts with the saved values.
@@ -76,7 +91,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
 
   const onSubmit = (values: SettingsValues) => {
     updateSettings.mutate(
-      { ...values, vatRate: Number(values.vatRate) },
+      { ...values, vatRate: Number(values.vatRate), afterSalesEmailCc: splitEmails(values.afterSalesEmailCc) },
       { onSuccess: (saved) => form.reset(toValues(saved)) },
     )
   }
@@ -131,6 +146,19 @@ function SettingsForm({ settings }: { settings: Settings }) {
                   <FormLabel>VAT (%)</FormLabel>
                   <FormControl>
                     <Input inputMode="decimal" placeholder="18" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="afterSalesEmailCc"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-4">
+                  <FormLabel>After-sales email copies</FormLabel>
+                  <FormControl>
+                    <Textarea rows={3} inputMode="email" placeholder="One address per line, e.g. aftersales@gundapower.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -10,11 +10,13 @@ export interface Settings {
   timezone: string
   // VAT percent, e.g. 18. Copied onto each quotation line when it's saved.
   vatRate: number
+  // Copied on every warranty replacement email (Troubleshoots → Send email).
+  afterSalesEmailCc: string[]
   updatedAt: string
   serverTime: string
 }
 
-export type SettingsUpdate = Partial<Pick<Settings, "currency" | "country" | "timezone" | "vatRate">>
+export type SettingsUpdate = Partial<Pick<Settings, "currency" | "country" | "timezone" | "vatRate" | "afterSalesEmailCc">>
 
 export function useSettings() {
   return useQuery({
