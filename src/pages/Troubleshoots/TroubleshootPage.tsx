@@ -16,6 +16,7 @@ import {
   MessageSquareTextIcon,
   PencilIcon,
   ReceiptIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   UserIcon,
 } from "lucide-react"
@@ -40,6 +41,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { invoiceNumberOf, statusLabels as invoiceStatusLabels } from "@/pages/Invoices/types"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
 
 import { useCancelTroubleshoot, useConfirmReplacement, useDeleteTroubleshoot, useSetFee, useTroubleshoot } from "./api"
@@ -50,6 +52,7 @@ import {
   eventLabels,
   gridPhaseLabels,
   gridSystemLabels,
+  liveInvoiceOf,
   statusLabels,
   whatsAppMessage,
   type Troubleshoot,
@@ -60,12 +63,14 @@ const statusTones: Record<Troubleshoot["status"], PillTone> = {
   inProgress: "info",
   replacementConfirmed: "good",
   emailSent: "good",
+  invoiced: "good",
   issued: "good",
   cancelled: "bad",
 }
 
 // Once the manufacturer approved the replacement, its warranty replacement form can be printed.
-const hasApproval = (status: Troubleshoot["status"]) => status === "replacementConfirmed" || status === "emailSent" || status === "issued"
+const hasApproval = (status: Troubleshoot["status"]) =>
+  status === "replacementConfirmed" || status === "emailSent" || status === "invoiced" || status === "issued"
 
 export function TroubleshootPage() {
   const { id = "" } = useParams()
@@ -91,6 +96,9 @@ export function TroubleshootPage() {
 
   const { status, troubleshootNumber: number } = troubleshoot
   const customerName = customerNameOf(troubleshoot)
+  // While it has a warranty invoice that isn't cancelled, the fee and the cancel go through that invoice (the server
+  // refuses them here too).
+  const liveInvoice = liveInvoiceOf(troubleshoot)
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -115,7 +123,7 @@ export function TroubleshootPage() {
             }
           />
         )}
-        {allows("cancel", status) && can("TROUBLESHOOTS.CANCEL") && (
+        {allows("cancel", status) && !liveInvoice && can("TROUBLESHOOTS.CANCEL") && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel"
@@ -135,7 +143,10 @@ export function TroubleshootPage() {
             label={status === "emailSent" ? "Send email again" : "Send email"}
           />
         )}
-        {allows("setFee", status) && can("TROUBLESHOOTS.SET_FEE") && <FeeButton troubleshoot={troubleshoot} />}
+        {allows("setFee", status) && !liveInvoice && can("TROUBLESHOOTS.SET_FEE") && <FeeButton troubleshoot={troubleshoot} />}
+        {allows("createInvoice", status) && !liveInvoice && can("WARRANTY_INVOICES.CREATE") && (
+          <TopBarButton tone="main" to={`/warranty-invoices/create?troubleshootId=${troubleshoot.id}`} icon={ShieldCheckIcon} label="Create warranty invoice" />
+        )}
         {status !== "cancelled" && <WhatsAppButton troubleshoot={troubleshoot} />}
         <PdfButtons
           name="TS form"
@@ -174,7 +185,12 @@ export function TroubleshootPage() {
           <StatTile icon={CalendarIcon} tone="amber" label="Reported" value={format.date(troubleshoot.reportedAt)} />
           <StatTile icon={MapPinIcon} tone="blue" label="Installed" value={format.date(troubleshoot.installationDate)} />
           <StatTile icon={HashIcon} tone="violet" label="Manufacturer ref." value={troubleshoot.manufacturerReference ?? "—"} />
-          <StatTile icon={ReceiptIcon} tone="teal" label="Fee (without VAT)" value={troubleshoot.fee === null ? "No fee" : format.money(troubleshoot.fee)} />
+          {/* Once invoiced, the invoice's figure (its fee may differ from the claim's, plan §5.2). */}
+          {liveInvoice ? (
+            <StatTile icon={ReceiptIcon} tone="teal" label="Warranty invoice total" value={format.money(liveInvoice.grandTotal)} />
+          ) : (
+            <StatTile icon={ReceiptIcon} tone="teal" label="Fee (without VAT)" value={troubleshoot.fee === null ? "No fee" : format.money(troubleshoot.fee)} />
+          )}
         </div>
       </Card>
 
@@ -293,6 +309,28 @@ export function TroubleshootPage() {
                 ))}
             </Field>
           </DetailCard>
+
+          {troubleshoot.invoices.length > 0 && (
+            <DetailCard title="Warranty invoice" icon={ShieldCheckIcon} tone="blue" single>
+              <Field label={troubleshoot.invoices.length === 1 ? "Invoice" : "Invoices"}>
+                <ul className="space-y-1">
+                  {troubleshoot.invoices.map((invoice) => (
+                    <li key={invoice.id}>
+                      <DocumentLink permission="WARRANTY_INVOICES.VIEW" to={`/warranty-invoices/${invoice.id}`}>
+                        {invoiceNumberOf(invoice)}
+                      </DocumentLink>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {invoiceStatusLabels[invoice.status]} · {format.money(invoice.grandTotal)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Field>
+              <Field label="Faulty unit received">{troubleshoot.faultyUnitReceived ? "Yes" : "No"}</Field>
+              <Field label="Signed letter received">{troubleshoot.letterReceived ? "Yes" : "No"}</Field>
+            </DetailCard>
+          )}
 
           {troubleshoot.emailSentAt && (
             <DetailCard title="Replacement email" icon={MailIcon} tone="amber" single>

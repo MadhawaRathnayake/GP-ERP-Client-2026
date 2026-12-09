@@ -13,6 +13,7 @@ import { liveRepairReceivedNotes } from "@/pages/RepairReceivedNotes/live"
 import { liveRepairs } from "@/pages/Repairs/live"
 import { liveRepairInvoices } from "@/pages/RepairInvoices/live"
 import { liveTroubleshoots } from "@/pages/Troubleshoots/live"
+import { liveWarrantyInvoices } from "@/pages/WarrantyInvoices/live"
 import { liveCustomers } from "@/pages/Customers/live"
 import { liveProducts } from "@/pages/Products/live"
 import { liveQuotations } from "@/pages/Quotations/live"
@@ -52,6 +53,7 @@ export function useLiveEvents() {
   const repairs = can("REPAIRS.VIEW")
   const repairInvoices = can("REPAIR_INVOICES.VIEW")
   const troubleshoots = can("TROUBLESHOOTS.VIEW")
+  const warrantyInvoices = can("WARRANTY_INVOICES.VIEW")
   const customers = can("CUSTOMERS.VIEW")
   const suppliers = can("SUPPLIERS.VIEW")
   const salesOverview = can("SALES_OVERVIEW.VIEW")
@@ -72,6 +74,7 @@ export function useLiveEvents() {
       ...(repairs ? [liveRepairs(queryClient)] : []),
       ...(repairInvoices ? [liveRepairInvoices(queryClient)] : []),
       ...(troubleshoots ? [liveTroubleshoots(queryClient)] : []),
+      ...(warrantyInvoices ? [liveWarrantyInvoices(queryClient)] : []),
       // The overviews refresh on their documents' events, which the server sends only to users who may view those
       // documents; for the others they refresh when the window regains focus.
       ...(salesOverview ? [liveSalesOrders(queryClient)] : []),
@@ -93,6 +96,7 @@ export function useLiveEvents() {
     repairs,
     repairInvoices,
     troubleshoots,
+    warrantyInvoices,
     customers,
     suppliers,
     salesOverview,

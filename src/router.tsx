@@ -60,6 +60,11 @@ const CreateTroubleshootPage = lazy(() => import("@/pages/Troubleshoots/CreateTr
 const EditTroubleshootPage = lazy(() => import("@/pages/Troubleshoots/EditTroubleshootPage").then((m) => ({ default: m.EditTroubleshootPage })))
 const TroubleshootPage = lazy(() => import("@/pages/Troubleshoots/TroubleshootPage").then((m) => ({ default: m.TroubleshootPage })))
 const TroubleshootEmailPage = lazy(() => import("@/pages/Troubleshoots/TroubleshootEmailPage").then((m) => ({ default: m.TroubleshootEmailPage })))
+const WarrantyInvoicesPage = lazy(() => import("@/pages/WarrantyInvoices/WarrantyInvoicesPage").then((m) => ({ default: m.WarrantyInvoicesPage })))
+const CreateWarrantyInvoicePage = lazy(() => import("@/pages/WarrantyInvoices/CreateWarrantyInvoicePage").then((m) => ({ default: m.CreateWarrantyInvoicePage })))
+const EditWarrantyInvoicePage = lazy(() => import("@/pages/WarrantyInvoices/EditWarrantyInvoicePage").then((m) => ({ default: m.EditWarrantyInvoicePage })))
+const WarrantyInvoicePage = lazy(() => import("@/pages/WarrantyInvoices/WarrantyInvoicePage").then((m) => ({ default: m.WarrantyInvoicePage })))
+const WarrantyInvoiceSerialsPage = lazy(() => import("@/pages/WarrantyInvoices/WarrantyInvoiceSerialsPage").then((m) => ({ default: m.WarrantyInvoiceSerialsPage })))
 const GoodsReceivedNotesPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage").then((m) => ({ default: m.GoodsReceivedNotesPage })))
 const SalesOverviewPage = lazy(() => import("@/pages/SalesOverview/SalesOverviewPage").then((m) => ({ default: m.SalesOverviewPage })))
 const SalesOrderPage = lazy(() => import("@/pages/SalesOverview/SalesOrderPage").then((m) => ({ default: m.SalesOrderPage })))
@@ -641,6 +646,50 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="TROUBLESHOOTS.SEND_EMAIL">
             <TroubleshootEmailPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "warranty-invoices",
+        element: (
+          <RequirePermission permission="WARRANTY_INVOICES.VIEW">
+            <WarrantyInvoicesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "warranty-invoices/create",
+        element: (
+          <RequirePermission permission="WARRANTY_INVOICES.CREATE">
+            <RequireMasterData lists={["customers", "products"]}>
+              <CreateWarrantyInvoicePage />
+            </RequireMasterData>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "warranty-invoices/:id",
+        element: (
+          <RequirePermission permission="WARRANTY_INVOICES.VIEW">
+            <WarrantyInvoicePage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "warranty-invoices/:id/serials",
+        element: (
+          <RequirePermission permission="WARRANTY_INVOICES.ADD_SERIALS">
+            <WarrantyInvoiceSerialsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "warranty-invoices/:id/edit",
+        element: (
+          <RequirePermission permission="WARRANTY_INVOICES.EDIT">
+            <RequireMasterData lists={["customers", "products"]}>
+              <EditWarrantyInvoicePage />
+            </RequireMasterData>
           </RequirePermission>
         ),
       },

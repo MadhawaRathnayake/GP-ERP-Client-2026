@@ -21,6 +21,7 @@ const statusColours: Record<TroubleshootStatus, string> = {
   inProgress: "text-status-open",
   replacementConfirmed: "text-status-confirmed",
   emailSent: "text-status-confirmed",
+  invoiced: "text-status-confirmed",
   issued: "text-status-done",
   cancelled: "text-muted-foreground",
 }

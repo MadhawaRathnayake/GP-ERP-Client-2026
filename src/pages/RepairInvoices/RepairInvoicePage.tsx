@@ -284,8 +284,9 @@ export function RepairInvoicePage() {
   )
 }
 
-// A confirmation the payment method doesn't allow is shown disabled, saying why, instead of failing on the server.
-function ConfirmAction({
+// A confirmation the payment method doesn't allow is shown disabled, saying why, instead of failing on the server. Also
+// used by the warranty invoice page.
+export function ConfirmAction({
   icon,
   label,
   blocker,

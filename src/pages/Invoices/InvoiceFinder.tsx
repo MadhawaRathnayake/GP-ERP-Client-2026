@@ -270,7 +270,8 @@ function FoundInvoiceCard({ invoice, onPick }: { invoice: FoundInvoice; onPick: 
             {[
               invoice.quotation && `Quotation ${invoice.quotation.quotationNumber}`,
               deliveryNote && `Delivery note ${deliveryNote.deliveryNoteNumber}${deliveryNote.issuedAt ? `, issued ${format.date(deliveryNote.issuedAt)}` : ""}`,
-              `Order ${invoice.salesOrder.orderNumber}`,
+              invoice.salesOrder && `Order ${invoice.salesOrder.orderNumber}`,
+              invoice.warrantyClaim && `Replacement for ${invoice.warrantyClaim.troubleshootNumber}`,
               branchName,
             ]
               .filter(Boolean)

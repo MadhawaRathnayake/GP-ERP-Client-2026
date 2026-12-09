@@ -1,6 +1,6 @@
 import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon } from "lucide-react"
 import { type ReactNode } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
@@ -9,6 +9,7 @@ import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
+import { ApiError } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
@@ -21,6 +22,9 @@ import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
 import { InvoiceProgress, InvoiceStatusLabel } from "./InvoicesPage"
 import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, type Invoice } from "./types"
 
+// The error code /invoices/:id answers for an invoice that lives on another page, and that page.
+const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
+
 export function InvoicePage() {
   const countryName = useCountryName()
   const { data: settings } = useSettings()
@@ -31,6 +35,11 @@ export function InvoicePage() {
   const branchName = useBranchName(invoice?.branchId)
   const finalizeInvoice = useFinalizeInvoice()
   const cancelInvoice = useCancelInvoice()
+
+  // A repair's or warranty claim's invoice has its own page. Links that know only an invoice's id (a unit's invoice, a
+  // claim's old invoice) land here, and the server says which it is.
+  const ownPage = error instanceof ApiError ? ownPages[error.code] : undefined
+  if (ownPage) return <Navigate to={`${ownPage}/${id}`} replace />
 
   if (isPending || isError) {
     return (

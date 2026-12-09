@@ -1,17 +1,21 @@
 import { z } from "zod"
 
 import type { LifecycleStep } from "@/components/LifecycleBar"
+import { isCancelled, type InvoiceStatus } from "@/pages/Invoices/types"
 
 // Mirrors TroubleshootStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md §3.2): a warranty claim for
 // a faulty inverter. inProgress (the fault report is being made and sent to the manufacturer) → replacementConfirmed
 // (Confirm Replacement: the manufacturer approved it) → emailSent (the customer was emailed the acceptance letter; it can
-// be sent again) → issued (the replacement unit went out). Cancelled, with a reason, from any step before issued.
-export type TroubleshootStatus = "inProgress" | "replacementConfirmed" | "emailSent" | "issued" | "cancelled"
+// be sent again) → invoiced (its warranty invoice finalized, pages/WarrantyInvoices) → issued (that invoice's delivery
+// note issued: the replacement unit went out). Reversing the issue (cancelling the finalized invoice) brings it back to
+// emailSent. Cancelled, with a reason, before it is invoiced.
+export type TroubleshootStatus = "inProgress" | "replacementConfirmed" | "emailSent" | "invoiced" | "issued" | "cancelled"
 
 export const statusLabels: Record<TroubleshootStatus, string> = {
   inProgress: "In progress",
   replacementConfirmed: "Replacement confirmed",
   emailSent: "Email sent",
+  invoiced: "Invoiced",
   issued: "Issued",
   cancelled: "Cancelled",
 }
@@ -23,8 +27,12 @@ const statusesFor = {
   confirmReplacement: ["inProgress"],
   // Sent again from emailSent (e.g. to another address).
   sendEmail: ["replacementConfirmed", "emailSent"],
+  // Set fee and Cancel are also refused while it has a warranty invoice that isn't cancelled (liveInvoiceOf): the fee is
+  // then the invoice's, and the invoice is cancelled first.
   setFee: ["inProgress", "replacementConfirmed", "emailSent"],
   cancel: ["inProgress", "replacementConfirmed", "emailSent"],
+  // Its warranty invoice, once the customer has been emailed.
+  createInvoice: ["emailSent"],
   // Nothing has happened yet; after that it is cancelled, so its history stays.
   delete: ["inProgress"],
 } as const satisfies Record<string, readonly TroubleshootStatus[]>
@@ -34,7 +42,19 @@ export type TroubleshootAction = keyof typeof statusesFor
 export const allows = (action: TroubleshootAction, status: TroubleshootStatus) =>
   (statusesFor[action] as readonly TroubleshootStatus[]).includes(status)
 
-export type TroubleshootEventAction = "created" | "replacementConfirmed" | "emailSent" | "feeSet" | "cancelled"
+export type TroubleshootEventAction =
+  | "created"
+  | "replacementConfirmed"
+  | "emailSent"
+  | "feeSet"
+  | "cancelled"
+  | "invoiceCreated"
+  | "paymentConfirmed"
+  | "creditConfirmed"
+  | "confirmationUndone"
+  | "invoiced"
+  | "issued"
+  | "invoiceCancelled"
 
 export const eventLabels: Record<TroubleshootEventAction, string> = {
   created: "Created",
@@ -42,6 +62,13 @@ export const eventLabels: Record<TroubleshootEventAction, string> = {
   emailSent: "Email sent",
   feeSet: "Fee changed",
   cancelled: "Cancelled",
+  invoiceCreated: "Warranty invoice created",
+  paymentConfirmed: "Payment confirmed",
+  creditConfirmed: "Credit confirmed",
+  confirmationUndone: "Confirmation undone",
+  invoiced: "Warranty invoice finalized",
+  issued: "Replacement issued",
+  invoiceCancelled: "Warranty invoice cancelled",
 }
 
 export interface TroubleshootEvent {
@@ -50,7 +77,8 @@ export interface TroubleshootEvent {
   // The status before; null when it was saved.
   fromStatus: TroubleshootStatus | null
   toStatus: TroubleshootStatus
-  // cancelled: the reason; emailSent: who it went to; feeSet: the new fee ("2500.00"), or "No fee" when removed.
+  // cancelled, invoiceCancelled: the reason; emailSent: who it went to; feeSet: the new fee ("2500.00"), or "No fee" when
+  // removed; the invoice's other steps: its number (issued: the delivery note's).
   detail: string | null
   creator: Person | null
   createdAt: string
@@ -171,9 +199,22 @@ export interface Troubleshoot extends Omit<TroubleshootSummary, "customer">, Fau
   confirmer: Person | null
   emailSender: Person | null
   canceller: Person | null
+  // The two ticks saved with its warranty invoice.
+  faultyUnitReceived: boolean
+  letterReceived: boolean
+  // Its warranty invoices, newest first; at most one isn't cancelled (liveInvoiceOf).
+  invoices: { id: number; draftNumber: string; invoiceNumber: string | null; status: InvoiceStatus; grandTotal: number }[]
+  // "YYYY-MM-DD": when the faulty unit's warranty ends (its sale's line, or a previous replacement's); null when unknown.
+  // What the warranty invoice's "rest of the original warranty" is measured against.
+  faultyWarrantyEndsAt: string | null
+  // When the faulty unit was sold.
+  oldInvoiceFinalizedAt: string | null
   // The history, oldest first.
   events: TroubleshootEvent[]
 }
+
+// Its warranty invoice that isn't cancelled, if any.
+export const liveInvoiceOf = (troubleshoot: Pick<Troubleshoot, "invoices">) => troubleshoot.invoices.find((invoice) => !isCancelled(invoice.status))
 
 export interface NewTroubleshoot extends FaultReport {
   isNonGp: boolean
@@ -275,7 +316,8 @@ const claimSteps = [
   { status: "inProgress", action: "created", label: "Reported" },
   { status: "replacementConfirmed", action: "replacementConfirmed", label: "Replacement confirmed" },
   { status: "emailSent", action: "emailSent", label: "Customer emailed" },
-  { status: "issued", action: null, label: "Replacement issued" },
+  { status: "invoiced", action: "invoiced", label: "Invoiced" },
+  { status: "issued", action: "issued", label: "Replacement issued" },
 ] as const satisfies readonly { status: TroubleshootStatus; action: TroubleshootEventAction | null; label: string }[]
 
 // The claim's life as LifecycleBar steps: when and who from its history (the latest time each step was reached). A

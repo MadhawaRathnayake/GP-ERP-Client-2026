@@ -132,8 +132,9 @@ export function DeliveryNotePage() {
           />
         )}
         {/* A note is issued from one warehouse: goods elsewhere are moved there first, still sold to this invoice
-            (warehouses plan, decision 10). The transfer form loads the invoice. */}
-        {isDraft && can("STOCK_TRANSFERS.CREATE") && can("INVOICES.VIEW") && (
+            (warehouses plan, decision 10). The transfer form loads the invoice from /invoices, which leaves a warranty
+            claim's out, so not for those. */}
+        {isDraft && invoice.warrantyClaimId === null && can("STOCK_TRANSFERS.CREATE") && can("INVOICES.VIEW") && (
           <TopBarButton to={`/stock-transfers/create?invoiceId=${invoice.id}`} icon={ArrowLeftRightIcon} label="Move goods to another warehouse" />
         )}
         {/* Two copies of the same note, as in the old system. A cancelled note has none. */}
@@ -210,7 +211,7 @@ export function DeliveryNotePage() {
                 ))}
                 <dt className="text-muted-foreground">Invoice No</dt>
                 <dd className="text-right">
-                  <Link to={`/invoices/${invoice.id}`} className="text-primary hover:underline">
+                  <Link to={`/${invoice.warrantyClaimId ? "warranty-invoices" : "invoices"}/${invoice.id}`} className="text-primary hover:underline">
                     {invoice.invoiceNumber ?? "Open"}
                   </Link>
                 </dd>

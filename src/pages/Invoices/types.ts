@@ -64,7 +64,14 @@ export interface InvoiceItem {
   // without warranty). Warranty starts on the invoice.
   warrantyMonths: number
   warrantyEndsAt: string | null
+  // A warranty claim's line only (pages/WarrantyInvoices): the warranty its replacement unit gets, and why for other and
+  // none. Null on every other invoice.
+  warrantyChoice: WarrantyChoice | null
+  warrantyReason: string | null
 }
+
+// The rest of the faulty unit's warranty, a new full one (the product's), another period, or none (D24).
+export type WarrantyChoice = "rest" | "full" | "other" | "none"
 
 // A unit the warehouse scanned for a serial-tracked line: picked on the draft, sold once finalized.
 export interface InvoiceSerialPick {
@@ -286,7 +293,9 @@ export interface FoundInvoice {
   isImported: boolean
   branchId: number
   customer: { id: string; code: string; name: string; phones: string[] }
-  salesOrder: { id: number; orderNumber: string }
+  // A sale's; null on a warranty claim's invoice, which has warrantyClaim instead.
+  salesOrder: { id: number; orderNumber: string } | null
+  warrantyClaim: { id: number; troubleshootNumber: string } | null
   quotation: { id: number; quotationNumber: string } | null
   deliveryNote: { id: number; deliveryNoteNumber: string; status: DeliveryNoteStatus; issuedAt: string | null } | null
   lines: FoundInvoiceLine[]

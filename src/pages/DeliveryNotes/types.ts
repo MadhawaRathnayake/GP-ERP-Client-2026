@@ -25,6 +25,8 @@ export interface DeliveryNoteSummary {
     id: number
     invoiceNumber: string | null
     type: QuotationType
+    // A warranty claim's invoice, opened at /warranty-invoices/:id (pages/WarrantyInvoices); null for any other.
+    warrantyClaimId: number | null
     deliveryLocation: string | null
     finalizedAt: string | null
     customer: Person & { code: string }
