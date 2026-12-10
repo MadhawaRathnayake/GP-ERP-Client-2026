@@ -161,6 +161,18 @@ body::before {
     background: transparent;
 }
 
+/* The login page's scene sets these palette inputs (applyScene in app/theme.ts). Registered as numbers so they can be
+   animated: every colour made from them then fades to the next scene with its picture. Only on the login page (a small
+   page, so the work each frame stays tiny), from its first change of scene on (`data-fade`). */
+@property --tint-h { syntax: "<number>"; inherits: true; initial-value: 255; }
+@property --tint-c { syntax: "<number>"; inherits: true; initial-value: 0.012; }
+@property --brand-h { syntax: "<number>"; inherits: true; initial-value: 262; }
+@property --brand-c { syntax: "<number>"; inherits: true; initial-value: 0.19; }
+
+:root:has([data-ui="login"][data-fade]) {
+    transition: --tint-h 2.5s ease-in-out, --tint-c 2.5s ease-in-out, --brand-h 2.5s ease-in-out, --brand-c 2.5s ease-in-out;
+}
+
 [data-ui="sidebar"] a[aria-current="page"] {
     box-shadow: inset 3px 0 0 var(--sidebar-primary);
 }
