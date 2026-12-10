@@ -5,7 +5,7 @@ import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { Empty } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
-import { LifecycleHeader, LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
+import { LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
 import { PagedList, type PagedColumn } from "@/components/PagedList"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -16,6 +16,9 @@ import { isCancelled as isInvoiceCancelled } from "@/pages/Invoices/types"
 
 import { useSalesOrders } from "./api"
 import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type SalesOrderSummary } from "./types"
+
+// The frosted look of the filter controls over the scene band.
+const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
 // Every sales order from quotation to delivery, newest first. Searched, sorted and paged on the server.
 export function SalesOverviewPage() {
@@ -39,18 +42,14 @@ export function SalesOverviewPage() {
         id: "order",
         header: "Order",
         cell: (order) => (
-          <Link to={`/sales-overview/${order.id}`} className="font-mono font-medium hover:underline">
-            {order.orderNumber}
-          </Link>
-        ),
-      },
-      {
-        id: "customer",
-        header: "Customer",
-        cell: ({ customer }) => (
-          <span className="block max-w-48 truncate" title={`${customer.name} · ${customer.code}`}>
-            {customer.name}
-          </span>
+          <div className="min-w-0">
+            <Link to={`/sales-overview/${order.id}`} className="font-mono font-medium hover:underline">
+              {order.orderNumber}
+            </Link>
+            <div className="max-w-56 truncate text-xs text-muted-foreground" title={`${order.customer.name} · ${order.customer.code}`}>
+              {order.customer.name}
+            </div>
+          </div>
         ),
       },
       {
@@ -70,13 +69,18 @@ export function SalesOverviewPage() {
         header: "Invoice",
         cell: ({ invoice }) =>
           invoice ? (
-            <DocumentLink
-              permission="INVOICES.VIEW"
-              to={`/invoices/${invoice.id}`}
-              note={isInvoiceCancelled(invoice.status) ? "cancelled" : invoice.status === "draft" ? "draft" : undefined}
-            >
-              {invoice.number}
-            </DocumentLink>
+            <div>
+              <DocumentLink
+                permission="INVOICES.VIEW"
+                to={`/invoices/${invoice.id}`}
+                note={isInvoiceCancelled(invoice.status) ? "cancelled" : invoice.status === "draft" ? "draft" : undefined}
+              >
+                {invoice.number}
+              </DocumentLink>
+              {invoice.finalizedAt && (
+                <div className="text-xs text-muted-foreground">Invoiced {format.date(invoice.finalizedAt)}</div>
+              )}
+            </div>
           ) : (
             <Empty />
           ),
@@ -94,11 +98,6 @@ export function SalesOverviewPage() {
           ),
       },
       {
-        id: "invoiced",
-        header: "Invoiced",
-        cell: ({ invoice }) => (invoice?.finalizedAt ? format.date(invoice.finalizedAt) : <Empty />),
-      },
-      {
         id: "amount",
         header: "Amount",
         className: "text-right",
@@ -114,9 +113,7 @@ export function SalesOverviewPage() {
       },
       {
         id: "progress",
-        header: <LifecycleHeader slots={stepSlots} />,
-        // Takes the table's spare width, so the bar is as long as the screen allows.
-        className: "w-full",
+        header: "Progress",
         cell: (order) => <LifecycleTrack steps={withStepLabels(order.steps)} slots={stepSlots} />,
       },
       {
@@ -129,39 +126,51 @@ export function SalesOverviewPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box needs the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Sales overview</h1>
         <SearchInput placeholder="Number, customer, date, amount…" />
       </TopBarActions>
 
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Sales overview</h1>
+        <p className="text-sm text-muted-foreground">
+          Every sale from quotation to delivery, one line each, with where it is now.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
+        <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Show">
+          {Object.entries(showLabels).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={show === value ? "page" : undefined}
+              onClick={() => list.set("show", value === "all" ? undefined : value)}
+              className={cn(
+                "flex h-8 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors",
+                show === value
+                  ? "bg-card font-semibold text-foreground shadow-sm"
+                  : "font-medium text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
         <Select value={sort} onValueChange={(value) => list.set("sort", value === "order" ? undefined : value)}>
-          <SelectTrigger className="w-48" aria-label="Sort by">
+          <SelectTrigger className={cn(glass, "h-10")} aria-label="Sort by">
+            <span className="text-muted-foreground">Sort by:</span>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {Object.entries(sortLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                Sort: {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={show} onValueChange={(value) => list.set("show", value === "all" ? undefined : value)}>
-          <SelectTrigger className="w-48" aria-label="Show">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(showLabels).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <BranchFilter filter={branch} />
+        <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
 
       <PagedList

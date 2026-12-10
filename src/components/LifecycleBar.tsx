@@ -1,4 +1,5 @@
 import { CheckIcon, XIcon } from "lucide-react"
+import { Tooltip } from "radix-ui"
 
 import { useFormat } from "@/app/settings"
 import { cn } from "@/lib/utils"
@@ -6,8 +7,8 @@ import { cn } from "@/lib/utils"
 // The steps of a record's whole life (an order from quotation to delivery, a requisition from approval to goods
 // received). The server works out each step's state; these only draw it.
 // - LifecycleBar: one record's steps with names, dates and people (a detail page).
-// - LifecycleHeader + LifecycleTrack + LifecycleStage: the same in a table (an overview), one column per step of the
-//   whole lifecycle, so the dots line up from row to row even when a record skips steps.
+// - LifecycleTrack + LifecycleStage: the same in a table (an overview): a short bar, one segment per step of the whole
+//   lifecycle (so they line up from row to row even when a record skips steps), each showing its details on hover.
 
 export type LifecycleStepState = "done" | "current" | "stopped" | "pending"
 
@@ -41,9 +42,6 @@ const tones = {
 }
 
 const stateWords: Record<LifecycleStepState, string> = { done: "done", current: "current step", stopped: "stopped here", pending: "not yet" }
-
-// The width of one step column, the same in the header and every row so the names sit over the dots.
-const slotClass = "min-w-16 flex-1 basis-0"
 
 function toneOf(steps: LifecycleStep[]) {
   if (steps.some((step) => step.state === "stopped")) return tones.stopped
@@ -106,69 +104,80 @@ export function LifecycleBar({ steps, label }: { steps: LifecycleStep[]; label: 
   )
 }
 
-// The step names over a table's progress column.
-export function LifecycleHeader({ slots }: { slots: LifecycleSlot[] }) {
-  return (
-    <div className="flex">
-      {slots.map((slot) => (
-        <span
-          key={slot.key}
-          className={cn(slotClass, "px-0.5 text-center text-[0.7rem] leading-tight font-medium whitespace-normal text-muted-foreground")}
-        >
-          {slot.label}
-        </span>
-      ))}
-    </div>
-  )
-}
+const stateNames: Record<LifecycleStepState, string> = { done: "Done", current: "Current step", stopped: "Stopped here", pending: "Not yet" }
 
-// One record's dots in a table row, each under its step's name. A step the record skips (an international
-// requisition has no purchase order) is left blank, or crossed by the line when it's between two steps it has.
+// One record's steps in a table row: a segment per step of the whole lifecycle. Green when done (teal once every step
+// is), blue for the current one, red where it stopped, grey still to come. A step the record skips (an international
+// requisition has no purchase order) shows as a faint grey segment, so the bar stays whole. Hovering a segment shows its name, date and person.
 export function LifecycleTrack({ steps, slots }: { steps: LifecycleStep[]; slots: LifecycleSlot[] }) {
   const format = useFormat()
-  const tone = toneOf(steps)
-  const stepAt = slots.map((slot) => steps.find((step) => step.key === slot.key))
-  const first = stepAt.findIndex(Boolean)
-  const last = stepAt.findLastIndex(Boolean)
+  const allDone = steps.every((step) => step.state === "done")
 
   return (
-    <ol className="flex" aria-label="Progress">
-      {slots.map((slot, index) => {
-        const step = stepAt[index]
-        // The line into this slot takes the colour of the next step the record has (this one, if it has it).
-        const next = stepAt.slice(index).find(Boolean)
-        return (
-          <li
-            key={slot.key}
-            className={cn(slotClass, "relative flex h-3 justify-center")}
-            title={step && [slot.label, step.at && format.dateTime(step.at), step.by].filter(Boolean).join(" · ")}
-          >
-            {index > first && index <= last && next && (
-              <div
-                aria-hidden
-                className={cn(
-                  "absolute top-1/2 right-1/2 -left-1/2 h-0.5 -translate-y-1/2 rounded-full",
-                  isReached(next) ? tone.fill : tone.pending,
-                )}
-              />
-            )}
-            {step && (
-              <span
-                className={cn(
-                  "relative size-3 rounded-full",
-                  isReached(step) ? tone.fill : tone.pending,
-                  (step.state === "current" || step.state === "stopped") && `ring-2 ${tone.ring}`,
-                )}
-              >
-                <span className="sr-only">
-                  {slot.label}: {stateWords[step.state]}
-                </span>
-              </span>
-            )}
-          </li>
-        )
-      })}
-    </ol>
+    <Tooltip.Provider delayDuration={100} skipDelayDuration={0}>
+      <ol className="flex w-40 gap-1" aria-label="Progress">
+        {slots.map((slot) => {
+          const step = steps.find((candidate) => candidate.key === slot.key)
+          if (!step) {
+            return (
+              <Tooltip.Root key={slot.key}>
+                <Tooltip.Trigger asChild>
+                  <li className="flex flex-1 items-center py-2">
+                    <span className="h-1.5 w-full rounded-full bg-muted-foreground/12" />
+                    <span className="sr-only">{slot.label}: not part of this one</span>
+                  </li>
+                </Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Content
+                    side="top"
+                    sideOffset={4}
+                    className="z-50 max-w-60 rounded-lg bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md motion-safe:animate-in motion-safe:fade-in-0"
+                  >
+                    <div className="font-semibold">{slot.label}</div>
+                    <div className="opacity-80">Not part of this one</div>
+                    <Tooltip.Arrow className="fill-foreground" />
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            )
+          }
+          return (
+            <Tooltip.Root key={slot.key}>
+              <Tooltip.Trigger asChild>
+                {/* Taller than the segment, so it's easy to point at. */}
+                <li className="flex flex-1 items-center py-2">
+                  <span
+                    className={cn(
+                      "h-1.5 w-full rounded-full",
+                      step.state === "done" && (allDone ? "bg-status-done" : "bg-status-confirmed"),
+                      step.state === "current" && "bg-status-open",
+                      step.state === "stopped" && "bg-destructive",
+                      step.state === "pending" && "bg-muted-foreground/20",
+                    )}
+                  />
+                  <span className="sr-only">
+                    {slot.label}: {stateWords[step.state]}
+                  </span>
+                </li>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content
+                  side="top"
+                  sideOffset={4}
+                  className="z-50 max-w-60 rounded-lg bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md motion-safe:animate-in motion-safe:fade-in-0"
+                >
+                  <div className="font-semibold">{slot.label}</div>
+                  <div className="opacity-80">{stateNames[step.state]}</div>
+                  {isReached(step) && step.at && <div className="opacity-80">{format.dateTime(step.at)}</div>}
+                  {isReached(step) && step.by && <div className="opacity-80">{step.by}</div>}
+                  <Tooltip.Arrow className="fill-foreground" />
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          )
+        })}
+      </ol>
+    </Tooltip.Provider>
   )
 }
 

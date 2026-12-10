@@ -5,16 +5,20 @@ import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { Empty } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
-import { LifecycleHeader, LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
+import { LifecycleStage, LifecycleTrack } from "@/components/LifecycleBar"
 import { PagedList, type PagedColumn } from "@/components/PagedList"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBranchFilter, useListParams } from "@/lib/listParams"
+import { cn } from "@/lib/utils"
 import { isCancelled as isPurchaseOrderCancelled } from "@/pages/PurchaseOrders/types"
 
 import { useProcurementOrders } from "./api"
 import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type ProcurementOrderSummary } from "./types"
+
+// The frosted look of the filter controls over the scene band.
+const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
 // Every internal requisition with its purchase order and goods received, newest first. Searched, sorted and paged on
 // the server.
@@ -35,32 +39,37 @@ export function PurchaseOverviewPage() {
 
   const columns = useMemo<PagedColumn<ProcurementOrderSummary>[]>(
     () => [
+      // The order's documents from one end to the other, each a link to its own page.
+      {
+        id: "supplier",
+        header: "Supplier",
+        cell: (order) => (
+          <div className="min-w-0">
+            <Link
+              to={`/purchase-overview/${order.id}`}
+              className="block max-w-56 truncate font-medium hover:underline"
+              title={`${order.supplier.name} · ${order.supplier.code}`}
+            >
+              {order.supplier.name}
+            </Link>
+            <div className="text-xs text-muted-foreground">{order.isInternational ? "International" : "Local"}</div>
+          </div>
+        ),
+      },
       {
         id: "order",
         header: "Requisition",
         cell: (order) => (
-          <Link to={`/purchase-overview/${order.id}`} className="font-mono font-medium hover:underline">
+          <DocumentLink permission="INTERNAL_REQUISITIONS.VIEW" to={`/internal-requisitions/${order.id}`}>
             {order.orderNumber}
-          </Link>
-        ),
-      },
-      {
-        id: "supplier",
-        header: "Supplier",
-        cell: ({ supplier }) => (
-          <span className="block max-w-48 truncate" title={`${supplier.name} · ${supplier.code}`}>
-            {supplier.name}
-          </span>
+          </DocumentLink>
         ),
       },
       {
         id: "purchaseOrder",
         header: "Purchase order",
         cell: ({ purchaseOrder, isInternational }) =>
-          // International requisitions are received without one.
-          isInternational ? (
-            <span className="text-muted-foreground">International</span>
-          ) : purchaseOrder ? (
+          purchaseOrder ? (
             <DocumentLink
               permission="PURCHASE_ORDERS.VIEW"
               to={`/purchase-orders/${purchaseOrder.id}`}
@@ -69,7 +78,8 @@ export function PurchaseOverviewPage() {
               {purchaseOrder.purchaseOrderNumber}
             </DocumentLink>
           ) : (
-            <Empty />
+            // International requisitions are received without one.
+            <span className="text-xs text-muted-foreground">{isInternational ? "Not needed" : "Not yet"}</span>
           ),
       },
       {
@@ -81,19 +91,28 @@ export function PurchaseOverviewPage() {
               {goodsReceivedNote.grnNumber}
             </DocumentLink>
           ) : (
-            <Empty />
+            <span className="text-xs text-muted-foreground">Not yet</span>
           ),
       },
       {
         id: "supplierInvoice",
         header: "Supplier invoice",
-        cell: ({ supplierInvoiceNumbers }) =>
-          supplierInvoiceNumbers.length > 0 ? (
-            <span className="block max-w-40 truncate font-mono" title={supplierInvoiceNumbers.join(", ")}>
-              {supplierInvoiceNumbers.join(", ")}
-            </span>
+        // Supplier invoice numbers are recorded with each delivery, so they open the GRN they were entered on.
+        cell: ({ supplierInvoiceNumbers, goodsReceivedNote }) =>
+          supplierInvoiceNumbers.length > 0 && goodsReceivedNote ? (
+            <div className="flex max-w-48 flex-col gap-0.5">
+              {supplierInvoiceNumbers.map((number) => (
+                <DocumentLink
+                  key={number}
+                  permission="GOODS_RECEIVED_NOTES.VIEW"
+                  to={`/goods-received-notes/${goodsReceivedNote.id}`}
+                >
+                  {number}
+                </DocumentLink>
+              ))}
+            </div>
           ) : (
-            <Empty />
+            <span className="text-xs text-muted-foreground">Not yet</span>
           ),
       },
       {
@@ -101,9 +120,14 @@ export function PurchaseOverviewPage() {
         header: "Received",
         cell: ({ quantities, lastReceivedDate }) =>
           quantities.ordered > 0 ? (
-            <span className="tabular-nums" title={lastReceivedDate ? `Last received ${format.date(lastReceivedDate)}` : undefined}>
-              {quantities.received} of {quantities.ordered}
-            </span>
+            <div className="whitespace-nowrap">
+              <div className="tabular-nums">
+                {quantities.received} of {quantities.ordered}
+              </div>
+              {lastReceivedDate && (
+                <div className="text-xs text-muted-foreground">Last {format.date(lastReceivedDate)}</div>
+              )}
+            </div>
           ) : (
             <Empty />
           ),
@@ -117,9 +141,7 @@ export function PurchaseOverviewPage() {
       },
       {
         id: "progress",
-        header: <LifecycleHeader slots={stepSlots} />,
-        // Takes the table's spare width, so the bar is as long as the screen allows.
-        className: "w-full",
+        header: "Progress",
         cell: (order) => <LifecycleTrack steps={withStepLabels(order.steps)} slots={stepSlots} />,
       },
       {
@@ -132,39 +154,51 @@ export function PurchaseOverviewPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box needs the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Purchase overview</h1>
         <SearchInput placeholder="Number, supplier, invoice no., date…" />
       </TopBarActions>
 
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Purchase overview</h1>
+        <p className="text-sm text-muted-foreground">
+          Every order from requisition to goods received, one line each, with where it is now.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
+        <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Show">
+          {Object.entries(showLabels).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-current={show === value ? "page" : undefined}
+              onClick={() => list.set("show", value === "all" ? undefined : value)}
+              className={cn(
+                "flex h-8 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors",
+                show === value
+                  ? "bg-card font-semibold text-foreground shadow-sm"
+                  : "font-medium text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
         <Select value={sort} onValueChange={(value) => list.set("sort", value === "requisition" ? undefined : value)}>
-          <SelectTrigger className="w-52" aria-label="Sort by">
+          <SelectTrigger className={cn(glass, "h-10")} aria-label="Sort by">
+            <span className="text-muted-foreground">Sort by:</span>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {Object.entries(sortLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                Sort: {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={show} onValueChange={(value) => list.set("show", value === "all" ? undefined : value)}>
-          <SelectTrigger className="w-48" aria-label="Show">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(showLabels).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <BranchFilter filter={branch} />
+        <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
 
       <PagedList

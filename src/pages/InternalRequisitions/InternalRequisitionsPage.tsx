@@ -1,20 +1,22 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon, PlusIcon, XIcon } from "lucide-react"
 import { useMemo } from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
-import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 
 import { useInternalRequisitions, useInternalRequisitionCount, useInternalRequisitionSearch } from "./api"
-import { statusLabels, type InternalRequisitionStatus, type InternalRequisitionSummary } from "./types"
+import { isCancelled, statusLabels, type InternalRequisitionStatus, type InternalRequisitionSummary } from "./types"
 
 const statusColours: Record<InternalRequisitionStatus, string> = {
   pending: "text-status-open",
@@ -103,14 +105,60 @@ export function InternalRequisitionProgress({ status, compact = false }: { statu
 
 const columnHelper = createColumnHelper<GridFeatures, InternalRequisitionSummary>()
 
+const groups = {
+  pending: { label: "Pending", has: (status: InternalRequisitionStatus) => status === "pending" },
+  approved: { label: "Approved", has: (status: InternalRequisitionStatus) => status === "approved" },
+  rejected: { label: "Rejected", has: (status: InternalRequisitionStatus) => status === "rejected" },
+  cancelled: { label: "Cancelled", has: isCancelled },
+}
+type Group = keyof typeof groups
+const groupKeys = Object.keys(groups) as Group[]
+
+const reachLabels = { local: "Local", international: "International" }
+
+// The frosted look of the filter controls over the scene band.
+const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
+
 export function InternalRequisitionsPage() {
   const can = useCan()
   const format = useFormat()
   const requisitions = useInternalRequisitions()
+  const rows = requisitions.data
   const count = useInternalRequisitionCount()
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useInternalRequisitionSearch(advanced.query, { limit: advanced.limit })
+
+  // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const group = searchParams.get("status") as Group | null
+  const reach = searchParams.get("reach")
+  // A changed filter changes the rows, so the grid goes back to its first page.
+  const setFilter = (name: string, value: string | undefined) =>
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        next.delete("page")
+        return next
+      },
+      { replace: true },
+    )
+
+  // Everything but the status, so each status tab can count what it would show.
+  const matchesOthers = useMemo(
+    () => (ir: InternalRequisitionSummary) =>
+      branch.matches(ir) && (!reach || (reach === "international") === ir.isInternational),
+    [branch, reach],
+  )
+  const rowFilter = useMemo(
+    () => (ir: InternalRequisitionSummary) =>
+      (!group || !groups[group] || groups[group].has(ir.status)) && matchesOthers(ir),
+    [group, matchesOthers],
+  )
+  const groupCount = (key: Group | undefined) =>
+    rows?.filter((ir) => (!key || groups[key].has(ir.status)) && matchesOthers(ir)).length
 
   // Status is a searchable column, so typing "pending" in the search box shows only those.
   const columns = useMemo(
@@ -119,19 +167,42 @@ export function InternalRequisitionsPage() {
         columnHelper.accessor("internalRequisitionNumber", {
           header: "IR No.",
           cell: (info) => (
-            <Link to={`/internal-requisitions/${info.row.original.id}`} className="font-medium hover:underline">
+            <Link
+              to={`/internal-requisitions/${info.row.original.id}`}
+              className="inline-block rounded-md border bg-muted/50 px-2 py-1 font-mono text-xs font-medium tabular-nums hover:underline"
+            >
               {info.getValue()}
             </Link>
           ),
         }),
-        columnHelper.accessor("createdAt", { header: "Date", cell: (info) => format.date(info.getValue()) }),
-        columnHelper.accessor((ir) => `${ir.supplier.code} - ${ir.supplier.name}`, { id: "supplier", header: "Supplier" }),
+        columnHelper.accessor((ir) => `${ir.supplier.code} - ${ir.supplier.name}`, {
+          id: "supplier",
+          header: "Supplier",
+          cell: ({ row: { original: ir } }) => (
+            <div className="min-w-0">
+              <div className="max-w-72 truncate font-medium" title={ir.supplier.name}>
+                {ir.supplier.name}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {ir.supplier.code} · {ir.isInternational ? "International" : "Local"}
+              </div>
+            </div>
+          ),
+        }),
         columnHelper.accessor((ir) => ir.creator?.name ?? "—", { id: "preparedBy", header: "Prepared by" }),
-        columnHelper.accessor((ir) => (ir.isInternational ? "International" : "Local"), { id: "origin", header: "Local / international" }),
+        columnHelper.accessor("createdAt", {
+          header: "Date",
+          cell: (info) => <span className="whitespace-nowrap">{format.date(info.getValue())}</span>,
+        }),
         columnHelper.accessor((ir) => ir.eta ?? "", {
           id: "eta",
           header: "ETA",
-          cell: (info) => (info.getValue() ? format.date(info.getValue()) : "—"),
+          cell: (info) =>
+            info.getValue() ? (
+              <span className="whitespace-nowrap">{format.date(info.getValue())}</span>
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            ),
         }),
         columnHelper.accessor((ir) => statusLabels[ir.status], {
           id: "status",
@@ -143,23 +214,76 @@ export function InternalRequisitionsPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Internal requisitions</h1>
-        <SearchInput placeholder="Search IR no., supplier, prepared by, status…" />
+        <SearchInput placeholder="Search IR no., supplier, prepared by…" />
         <AdvancedSearchButton search={advanced} />
-        <BranchFilter filter={branch} />
-        {can("INTERNAL_REQUISITIONS.CREATE") && (
-          <TopBarButton tone="main" to="/internal-requisitions/create" icon={PlusIcon} label="Create new" />
-        )}
-        <ListWindowInfo loaded={requisitions.data?.length} total={count.data} label="internal requisitions" />
+        <ListWindowInfo loaded={rows?.length} total={count.data} label="internal requisitions" />
       </TopBarActions>
+
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Internal requisitions</h1>
+          <p className="text-sm text-muted-foreground">
+            What we need to buy. Approve one, then turn it into a purchase order.
+          </p>
+        </div>
+        {can("INTERNAL_REQUISITIONS.CREATE") && (
+          <Button variant="strong" className="h-10 px-4" asChild>
+            <Link to="/internal-requisitions/create">
+              <PlusIcon />
+              New requisition
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">
+          {[undefined, ...groupKeys].map((key) => (
+            <button
+              key={key ?? "all"}
+              type="button"
+              aria-current={(group ?? undefined) === key ? "page" : undefined}
+              onClick={() => setFilter("status", key)}
+              className={cn(
+                "flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm whitespace-nowrap transition-colors",
+                (group ?? undefined) === key
+                  ? "bg-card font-semibold text-foreground shadow-sm"
+                  : "font-medium text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {key ? groups[key].label : "All"}
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {groupCount(key)?.toLocaleString()}
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <Select value={reach ?? "all"} onValueChange={(value) => setFilter("reach", value === "all" ? undefined : value)}>
+          <SelectTrigger className={cn(glass, "h-10")} aria-label="Local or international">
+            <span className="text-muted-foreground">Supplier:</span>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any</SelectItem>
+            {Object.entries(reachLabels).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
+      </div>
+
       <DataGrid
         columns={columns}
         query={requisitions}
         found={found}
-        rowFilter={branch.matches}
+        rowFilter={rowFilter}
         label="internal requisitions"
         getRowId={(ir) => String(ir.id)}
         rowHref={(ir) => `/internal-requisitions/${ir.id}`}

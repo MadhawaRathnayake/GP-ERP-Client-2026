@@ -66,40 +66,42 @@ export function PagedList<T>({ query, params, columns, label, filtered, getKey, 
   return (
     <div className="space-y-4">
       {/* Dimmed while the next page or search loads; the old rows stay until it arrives. */}
-      <Table className={cn("transition-opacity", query.isPlaceholderData && "opacity-60")} aria-busy={query.isPlaceholderData}>
-        <TableHeader>
-          <TableRow>
-            {columns.map((column) => (
-              <TableHead key={column.id} className={column.className}>
-                {column.header}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={getKey(row)}
-              className={cn(rowHref && "cursor-pointer")}
-              onClick={
-                rowHref &&
-                ((event) => {
-                  // Links and buttons inside the row handle their own clicks; so does selecting text.
-                  if (event.target instanceof Element && event.target.closest("a, button")) return
-                  if (window.getSelection()?.toString()) return
-                  navigate(rowHref(row))
-                })
-              }
-            >
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <Table className={cn("transition-opacity", query.isPlaceholderData && "opacity-60")} aria-busy={query.isPlaceholderData}>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
               {columns.map((column) => (
-                <TableCell key={column.id} className={column.className}>
-                  {column.cell(row)}
-                </TableCell>
+                <TableHead key={column.id} className={column.className}>
+                  {column.header}
+                </TableHead>
               ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow
+                key={getKey(row)}
+                className={cn(rowHref && "cursor-pointer")}
+                onClick={
+                  rowHref &&
+                  ((event) => {
+                    // Links and buttons inside the row handle their own clicks; so does selecting text.
+                    if (event.target instanceof Element && event.target.closest("a, button")) return
+                    if (window.getSelection()?.toString()) return
+                    navigate(rowHref(row))
+                  })
+                }
+              >
+                {columns.map((column) => (
+                  <TableCell key={column.id} className={column.className}>
+                    {column.cell(row)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       <Pagination
         page={params.page}
         pageSize={params.limit}

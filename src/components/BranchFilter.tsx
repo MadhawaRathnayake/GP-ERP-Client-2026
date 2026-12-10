@@ -1,11 +1,13 @@
 import { useMe } from "@/app/auth"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BranchFilter as BranchFilterState } from "@/lib/listParams"
+import { cn } from "@/lib/utils"
 import { useBranches } from "@/pages/Admin/api"
 
 // The branch filter of a document list or overview: My branch (the default), All branches, or one other branch. Its
 // state is useBranchFilter() (lib/listParams.ts), so the page reads the same choice to filter its rows.
-export function BranchFilter({ filter }: { filter: BranchFilterState }) {
+// className restyles the trigger, e.g. the frosted filters of a redesigned page.
+export function BranchFilter({ filter, className }: { filter: BranchFilterState; className?: string }) {
   const me = useMe().data
   const { data: branches } = useBranches()
   // A deleted branch has no documents (it can only be deleted while none was made there), so it isn't offered.
@@ -13,7 +15,8 @@ export function BranchFilter({ filter }: { filter: BranchFilterState }) {
 
   return (
     <Select value={filter.value} onValueChange={filter.set}>
-      <SelectTrigger className="w-56" aria-label="Branch">
+      <SelectTrigger className={cn("w-56", className)} aria-label="Branch">
+        {className && <span className="text-muted-foreground">Branch:</span>}
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
