@@ -1,12 +1,9 @@
-import { useId } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 
 import { useCan } from "@/app/auth"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Form, FormField, FormItem } from "@/components/ui/form"
-import { Label } from "@/components/ui/label"
+import { Form } from "@/components/ui/form"
+import { cn } from "@/lib/utils"
 
 import { useApprovalRules, useSaveApprovalRules } from "./api"
 import type { ApprovalRule } from "./types"
@@ -16,33 +13,18 @@ type ApprovalValues = Record<string, boolean>
 
 const toValues = (rules: ApprovalRule[]): ApprovalValues => Object.fromEntries(rules.map((rule) => [rule.screen, rule.isRequired]))
 
+const choices = [
+  { value: true, label: "Needs approval" },
+  { value: false, label: "Approved on save" },
+]
+
 // Shown on the admin screen with APPROVALS.VIEW; saving needs APPROVALS.EDIT.
 export function ApprovalsCard() {
   const rules = useApprovalRules()
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Approvals</CardTitle>
-        <CardDescription>
-          Which screens&apos; documents need approval before they can go on. Users whose role has the screen&apos;s
-          Approve and Reject permissions decide, including on documents they made themselves. When a screen doesn&apos;t
-          need approval, its documents are approved on save.
-        </CardDescription>
-      </CardHeader>
-      {rules.isError ? (
-        <CardContent>
-          <p className="text-sm text-destructive">Could not load the approval settings: {rules.error.message}</p>
-        </CardContent>
-      ) : rules.isPending ? (
-        <CardContent>
-          <p className="text-sm text-muted-foreground">Loading approval settings…</p>
-        </CardContent>
-      ) : (
-        <ApprovalsForm rules={rules.data} />
-      )}
-    </Card>
-  )
+  if (rules.isError) return <p className="text-sm text-destructive">Could not load the approval settings: {rules.error.message}</p>
+  if (rules.isPending) return <p className="text-sm text-muted-foreground">Loading approval settings…</p>
+  return <ApprovalsForm rules={rules.data} />
 }
 
 // Mounts once the rules have loaded, so the form starts with the saved values.
@@ -50,8 +32,8 @@ function ApprovalsForm({ rules }: { rules: ApprovalRule[] }) {
   const can = useCan()
   const canEdit = can("APPROVALS.EDIT")
   const saveRules = useSaveApprovalRules()
-  const idPrefix = useId()
   const form = useForm<ApprovalValues>({ defaultValues: toValues(rules) })
+  const values = useWatch({ control: form.control })
 
   const onSubmit = (values: ApprovalValues) => {
     const changes = rules
@@ -62,43 +44,65 @@ function ApprovalsForm({ rules }: { rules: ApprovalRule[] }) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <CardContent>
-          <fieldset disabled={!canEdit} className="space-y-3">
-            {rules.map((rule) => {
-              const id = `${idPrefix}-${rule.screen}`
-              return (
-                <FormField
-                  key={rule.screen}
-                  control={form.control}
-                  name={rule.screen}
-                  render={({ field }) => (
-                    <FormItem className="flex items-center gap-2">
-                      <Checkbox
-                        id={id}
-                        checked={field.value}
-                        disabled={!canEdit}
-                        onCheckedChange={(checked) => field.onChange(checked === true)}
-                      />
-                      <Label htmlFor={id} className="font-normal">
-                        {rule.label} need approval
-                      </Label>
-                    </FormItem>
-                  )}
-                />
-              )
-            })}
-          </fieldset>
-          {!canEdit && (
-            <p className="mt-4 text-sm text-muted-foreground">Only roles the Super Admin has given Approvals → Edit can change these.</p>
-          )}
-        </CardContent>
-        {canEdit && (
-          <CardFooter className="mt-4 justify-end">
-            <Button type="submit" disabled={!form.formState.isDirty || saveRules.isPending}>
-              {saveRules.isPending ? "Saving…" : "Save approvals"}
-            </Button>
-          </CardFooter>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-3xl space-y-4">
+        <p className="text-sm text-muted-foreground">
+          {canEdit
+            ? "Choose which documents wait for a decision before they can go on."
+            : "Which documents wait for a decision. Changing this needs Approvals → Edit, which only the Super Admin gives."}
+        </p>
+        <fieldset disabled={!canEdit} className="divide-y rounded-xl border bg-card">
+          {rules.map((rule) => {
+            const required = values[rule.screen] === true
+            return (
+              <div key={rule.screen} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="font-medium">{rule.label}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {required
+                      ? "Someone with the Approve permission for this screen decides, even on their own."
+                      : "Ready to go on as soon as they're saved."}
+                  </p>
+                </div>
+                <div role="radiogroup" aria-label={`${rule.label} approval`} className="inline-flex rounded-lg border bg-muted/60 p-0.5">
+                  {choices.map((choice) => (
+                    <button
+                      key={choice.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={required === choice.value}
+                      onClick={() => form.setValue(rule.screen, choice.value, { shouldDirty: true })}
+                      className={cn(
+                        "h-7 rounded-md px-3 text-sm transition-colors",
+                        required === choice.value
+                          ? "bg-card font-medium text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {choice.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </fieldset>
+
+        {canEdit && form.formState.isDirty && (
+          <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-card">
+            <p className="text-sm">You have changes that aren&apos;t saved yet.</p>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => form.reset()} disabled={saveRules.isPending}>
+                Discard
+              </Button>
+              <Button
+                type="submit"
+                variant="strong"
+                disabled={saveRules.isPending}
+              >
+                {saveRules.isPending ? "Saving…" : "Save changes"}
+              </Button>
+            </div>
+          </div>
         )}
       </form>
     </Form>

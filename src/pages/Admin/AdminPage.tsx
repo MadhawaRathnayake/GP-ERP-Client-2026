@@ -1,38 +1,25 @@
 import { createColumnHelper } from "@tanstack/react-table"
-import {
-  CheckCheckIcon,
-  Building2Icon,
-  ListChecksIcon,
-  PencilIcon,
-  ShieldCheckIcon,
-  StoreIcon,
-  UserCheckIcon,
-  UsersIcon,
-  WarehouseIcon,
-  type LucideIcon,
-} from "lucide-react"
-import { useMemo, type ReactNode } from "react"
+import { PencilIcon, PlusIcon } from "lucide-react"
+import { useMemo, type ComponentProps } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 
 import { useCan, useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
-import { StatTile } from "@/components/DetailCard"
 import { SearchInput } from "@/components/SearchInput"
 import { StatusPill } from "@/components/StatusPill"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 import { useBranches, useRoles, useUsers, useWarehouses } from "./api"
 import { ApprovalsCard } from "./ApprovalsCard"
-import { BranchesCard } from "./BranchesCard"
+import { BranchDialog, BranchesCard } from "./BranchesCard"
 import { CreateRoleDialog } from "./CreateRole"
 import { CreateProfileDialog } from "./CreateUser"
 import { DropdownsCard } from "./DropdownsCard"
 import { SettingsCard } from "./SettingsCard"
-import { WarehousesCard } from "./WarehousesCard"
+import { WarehouseDialog, WarehousesCard } from "./WarehousesCard"
 import type { Role, User } from "./types"
 
 const userColumnHelper = createColumnHelper<GridFeatures, User>()
@@ -162,13 +149,13 @@ export function AdminPage() {
   ).length
 
   const sections = [
-    canViewUsers && { id: "users", label: "Users", icon: UsersIcon, count: userMatches },
-    canViewRoles && { id: "roles", label: "Roles", icon: ShieldCheckIcon, count: roleMatches },
-    canViewBranches && { id: "branches", label: "Branches", icon: StoreIcon, count: branchMatches },
-    canViewWarehouses && { id: "warehouses", label: "Warehouses", icon: WarehouseIcon, count: warehouseMatches },
-    can("SETTINGS.VIEW") && { id: "settings", label: "Company settings", icon: Building2Icon },
-    can("DROPDOWNS.VIEW") && { id: "dropdowns", label: "Dropdowns", icon: ListChecksIcon },
-    can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals", icon: CheckCheckIcon },
+    canViewUsers && { id: "users", label: "Users", count: userMatches },
+    canViewRoles && { id: "roles", label: "Roles", count: roleMatches },
+    canViewBranches && { id: "branches", label: "Branches", count: branchMatches },
+    canViewWarehouses && { id: "warehouses", label: "Warehouses", count: warehouseMatches },
+    can("SETTINGS.VIEW") && { id: "settings", label: "Company settings" },
+    can("DROPDOWNS.VIEW") && { id: "dropdowns", label: "Dropdowns" },
+    can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals" },
   ].filter((section) => section !== false)
   const chosen = sections.find((section) => section.id === searchParams.get("section")) ?? sections[0]
   // While searching, stay on the chosen tab if it has matches; otherwise show the first tab that has some.
@@ -182,7 +169,6 @@ export function AdminPage() {
       if (q) next.set("q", q)
       return next
     })
-  const activeUsers = users.data?.filter((user) => !user.isDeleted).length
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -190,58 +176,62 @@ export function AdminPage() {
         {(canViewUsers || canViewRoles || canViewBranches || canViewWarehouses) && (
           <SearchInput placeholder="Search users, roles, branches and warehouses…" />
         )}
-        {canViewUsers && canViewRoles && can("USERS.CREATE") && (
+      </TopBarActions>
+
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+          <p className="text-sm text-muted-foreground">People, what they can do, and how the company runs the app.</p>
+        </div>
+        {/* One create button, for the open tab. */}
+        {active?.id === "users" && canViewRoles && can("USERS.CREATE") && (
           <CreateProfileDialog
             roles={roles.data?.filter((role) => role.canManage) ?? []}
             branches={branches.data?.filter((branch) => !branch.isDeleted) ?? []}
+            trigger={<CreateButton label="New user" />}
             onCreated={() => openSection("users")}
           />
         )}
-        {canViewRoles && can("ROLES.CREATE") && (
-          <CreateRoleDialog roles={roles.data ?? []} onCreated={() => openSection("roles")} />
+        {active?.id === "roles" && can("ROLES.CREATE") && (
+          <CreateRoleDialog
+            roles={roles.data ?? []}
+            trigger={<CreateButton label="New role" />}
+            onCreated={() => openSection("roles")}
+          />
         )}
-      </TopBarActions>
-
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="text-sm text-muted-foreground">People, what they can do, and how the company runs the app.</p>
+        {active?.id === "branches" && can("BRANCHES.CREATE") && (
+          <BranchDialog trigger={<CreateButton label="New branch" />} />
+        )}
+        {active?.id === "warehouses" && can("WAREHOUSES.CREATE") && (
+          <WarehouseDialog trigger={<CreateButton label="New warehouse" />} />
+        )}
       </div>
 
-      {(canViewUsers || canViewRoles) && (
-        <Card className="grid grid-cols-3 gap-0 divide-x py-0 shadow-card">
-          <StatTile icon={UsersIcon} tone="blue" label="Users" value={users.data?.length ?? "—"} />
-          <StatTile icon={UserCheckIcon} tone="teal" label="Active" value={activeUsers ?? "—"} />
-          <StatTile icon={ShieldCheckIcon} tone="violet" label="Roles" value={roles.data?.length ?? "—"} />
-        </Card>
-      )}
-
-      <div className="grid gap-5 lg:grid-cols-[14rem_1fr]">
-        {/* Section menu: a column on large screens, a scrolling row of tabs on phones. */}
-        <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:self-start lg:px-0">
-          {sections.map(({ id, label, icon: Icon, count }) => (
+      <div className="space-y-4">
+        {/* Section tabs: one frosted row, wrapping when the screen is too narrow. */}
+        <nav className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-xl border border-foreground/10 bg-card/60 p-1 shadow-xs">
+          {sections.map(({ id, label, count }) => (
             <button
               key={id}
               type="button"
               aria-current={active?.id === id ? "page" : undefined}
               onClick={() => openSection(id)}
               className={cn(
-                // Same look as the main sidebar's current page (its left bar comes from index.css there).
-                "flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors",
+                "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm whitespace-nowrap transition-colors",
                 active?.id === id
-                  ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--sidebar-primary)]"
-                  : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                  ? "bg-card font-semibold text-foreground shadow-sm"
+                  : "font-medium text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className="size-4" />
               {label}
               {count !== undefined && (
                 <span
                   className={cn(
-                    "ml-auto rounded-full px-1.5 text-xs tabular-nums",
+                    "text-xs font-normal tabular-nums",
                     // While searching, tabs with matches glow with their match count.
                     search && count > 0
-                      ? "bg-primary text-primary-foreground shadow-[0_0_0_3px] shadow-primary/25"
-                      : "bg-foreground/6",
+                      ? "rounded-full bg-primary px-1.5 text-primary-foreground shadow-[0_0_0_3px] shadow-primary/25"
+                      : "text-muted-foreground",
                   )}
                 >
                   {count}
@@ -253,63 +243,49 @@ export function AdminPage() {
 
         <div className="min-w-0">
           {active?.id === "users" && (
-            <Panel
-              icon={UsersIcon}
-              tone="bg-chart-1/15 text-chart-1"
-              title="Users"
-              description="Every user has a role, which decides what they can open and do, and works at a branch."
-            >
-              <DataGrid
-                columns={userColumns}
-                query={users}
-                label="users"
-                urlKey="users"
-                getRowId={(user) => user.id}
-                rowActions={
-                  can("USERS.EDIT")
-                    ? (user) =>
-                        (user.canManage || user.id === me?.id) && (
-                          <Button variant="outline" size="sm" asChild>
-                            <Link to={`/admin/users/${user.id}/edit`} aria-label={`Edit ${user.name}`}>
-                              <PencilIcon />
-                              Edit
-                            </Link>
-                          </Button>
-                        )
-                    : undefined
-                }
-              />
-            </Panel>
+            <DataGrid
+              columns={userColumns}
+              query={users}
+              label="users"
+              urlKey="users"
+              getRowId={(user) => user.id}
+              rowActions={
+                can("USERS.EDIT")
+                  ? (user) =>
+                      (user.canManage || user.id === me?.id) && (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link to={`/admin/users/${user.id}/edit`} aria-label={`Edit ${user.name}`}>
+                            <PencilIcon />
+                            Edit
+                          </Link>
+                        </Button>
+                      )
+                  : undefined
+              }
+            />
           )}
 
           {active?.id === "roles" && (
-            <Panel
-              icon={ShieldCheckIcon}
-              tone="bg-chart-5/15 text-chart-5"
-              title="Roles"
-              description="A role is a set of permissions. Admins manage the roles below their own role, and the users in them."
-            >
-              <DataGrid
-                columns={roleColumns}
-                query={roles}
-                label="roles"
-                urlKey="roles"
-                getRowId={(role) => role.id}
-                rowActions={
-                  can("ROLES.EDIT")
-                    ? (role) =>
-                        role.canManage && (
-                          <Button variant="outline" size="sm" asChild>
-                            <Link to={`/admin/roles/${role.id}/edit`} aria-label={`Edit ${role.name} role`}>
-                              <PencilIcon />
-                              Edit
-                            </Link>
-                          </Button>
-                        )
-                    : undefined
-                }
-              />
-            </Panel>
+            <DataGrid
+              columns={roleColumns}
+              query={roles}
+              label="roles"
+              urlKey="roles"
+              getRowId={(role) => role.id}
+              rowActions={
+                can("ROLES.EDIT")
+                  ? (role) =>
+                      role.canManage && (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link to={`/admin/roles/${role.id}/edit`} aria-label={`Edit ${role.name} role`}>
+                            <PencilIcon />
+                            Edit
+                          </Link>
+                        </Button>
+                      )
+                  : undefined
+              }
+            />
           )}
 
           {active?.id === "branches" && <BranchesCard />}
@@ -323,32 +299,13 @@ export function AdminPage() {
   )
 }
 
-// A section card with a coloured icon header, the same look as the detail pages' cards.
-function Panel({
-  icon: Icon,
-  tone,
-  title,
-  description,
-  children,
-}: {
-  icon: LucideIcon
-  tone: string
-  title: string
-  description: string
-  children: ReactNode
-}) {
+// The page's main button (black in light, white in dark). Used as a dialog's trigger, so the
+// trigger's props and ref go on to the button (React 19 passes ref as a prop).
+function CreateButton({ label, ...props }: ComponentProps<typeof Button> & { label: string }) {
   return (
-    <Card className="gap-0 py-0 shadow-card">
-      <div className="flex items-start gap-3 border-b px-5 py-4">
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", tone)}>
-          <Icon className="size-4" />
-        </span>
-        <div>
-          <h2 className="font-medium">{title}</h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
-        </div>
-      </div>
-      <div className="p-5">{children}</div>
-    </Card>
+    <Button variant="strong" className="h-10 px-4" {...props}>
+      <PlusIcon />
+      {label}
+    </Button>
   )
 }

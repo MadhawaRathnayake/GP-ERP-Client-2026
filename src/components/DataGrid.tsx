@@ -228,67 +228,70 @@ export function DataGrid<T extends RowData>({
     const rows = table.getRowModel().rows
     return (
       <div className="space-y-4">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id}>
-                {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted()
-                  return (
-                    <TableHead
-                      key={header.id}
-                      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                    >
-                      {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="-ml-2.5"
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
+        {/* Every table sits in a thin rounded frame with a tinted header row. */}
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              {table.getHeaderGroups().map((group) => (
+                <TableRow key={group.id}>
+                  {group.headers.map((header) => {
+                    const sorted = header.column.getIsSorted()
+                    return (
+                      <TableHead
+                        key={header.id}
+                        aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
+                      >
+                        {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="-ml-2.5"
+                            onClick={header.column.getToggleSortingHandler()}
+                          >
+                            <table.FlexRender header={header} />
+                            {sorted === "asc" ? (
+                              <ArrowUpIcon />
+                            ) : sorted === "desc" ? (
+                              <ArrowDownIcon />
+                            ) : (
+                              <ArrowUpDownIcon className="text-muted-foreground" />
+                            )}
+                          </Button>
+                        ) : (
                           <table.FlexRender header={header} />
-                          {sorted === "asc" ? (
-                            <ArrowUpIcon />
-                          ) : sorted === "desc" ? (
-                            <ArrowDownIcon />
-                          ) : (
-                            <ArrowUpDownIcon className="text-muted-foreground" />
-                          )}
-                        </Button>
-                      ) : (
-                        <table.FlexRender header={header} />
-                      )}
-                    </TableHead>
-                  )
-                })}
-                {rowActions && <TableHead>Actions</TableHead>}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow
-                key={row.id}
-                className={cn(rowHref && "cursor-pointer")}
-                onClick={
-                  rowHref &&
-                  ((event) => {
-                    // Links, buttons and menus inside the row handle their own clicks.
-                    if (event.target instanceof Element && event.target.closest("a, button, [role=menuitem]")) return
-                    navigate(rowHref(row.original))
-                  })
-                }
-              >
-                {row.getAllCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-                {rowActions && <TableCell>{rowActions(row.original)}</TableCell>}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                        )}
+                      </TableHead>
+                    )
+                  })}
+                  {rowActions && <TableHead>Actions</TableHead>}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  className={cn(rowHref && "cursor-pointer")}
+                  onClick={
+                    rowHref &&
+                    ((event) => {
+                      // Links, buttons and menus inside the row handle their own clicks.
+                      if (event.target instanceof Element && event.target.closest("a, button, [role=menuitem]")) return
+                      navigate(rowHref(row.original))
+                    })
+                  }
+                >
+                  {row.getAllCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                  {rowActions && <TableCell>{rowActions(row.original)}</TableCell>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
 
         <Pagination
           page={pageIndex + 1}

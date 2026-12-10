@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createColumnHelper } from "@tanstack/react-table"
-import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { PencilIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
@@ -10,7 +10,6 @@ import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { StatusPill } from "@/components/StatusPill"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogClose,
@@ -62,68 +61,45 @@ export function BranchesCard() {
   const showActions = can("BRANCHES.EDIT") || can("BRANCHES.DELETE")
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Branches</CardTitle>
-        <CardDescription>
-          Where staff work. Every user belongs to one, and the documents they make get its code in their number, so a
-          code never changes. A branch can be deleted only when nobody belongs to it and no document was made there.
-        </CardDescription>
-        {can("BRANCHES.CREATE") && (
-          <CardAction>
-            <BranchDialog
-              trigger={
-                <Button size="sm">
-                  <PlusIcon />
-                  New branch
-                </Button>
-              }
-            />
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent>
-        <DataGrid
-          columns={columns}
-          query={branches}
-          label="branches"
-          urlKey="branches"
-          getRowId={(branch) => String(branch.id)}
-          rowActions={
-            showActions
-              ? (branch) => (
-                  <div className="flex gap-2">
-                    {can("BRANCHES.EDIT") && (
-                      <BranchDialog
-                        branch={branch}
-                        trigger={
-                          <Button variant="outline" size="sm" aria-label={`Rename ${branch.name}`}>
-                            <PencilIcon />
-                            Rename
-                          </Button>
-                        }
-                      />
+    <DataGrid
+      columns={columns}
+      query={branches}
+      label="branches"
+      urlKey="branches"
+      getRowId={(branch) => String(branch.id)}
+      rowActions={
+        showActions
+          ? (branch) => (
+              <div className="flex gap-2">
+                {can("BRANCHES.EDIT") && (
+                  <BranchDialog
+                    branch={branch}
+                    trigger={
+                      <Button variant="outline" size="sm" aria-label={`Rename ${branch.name}`}>
+                        <PencilIcon />
+                        Rename
+                      </Button>
+                    }
+                  />
+                )}
+                {!branch.isDeleted
+                  ? can("BRANCHES.DELETE") && <DeleteBranchButton branch={branch} />
+                  : can("BRANCHES.EDIT") && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={updateBranch.isPending}
+                        onClick={() => updateBranch.mutate({ id: branch.id, isDeleted: false })}
+                      >
+                        <RotateCcwIcon />
+                        Restore
+                      </Button>
                     )}
-                    {!branch.isDeleted
-                      ? can("BRANCHES.DELETE") && <DeleteBranchButton branch={branch} />
-                      : can("BRANCHES.EDIT") && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={updateBranch.isPending}
-                            onClick={() => updateBranch.mutate({ id: branch.id, isDeleted: false })}
-                          >
-                            <RotateCcwIcon />
-                            Restore
-                          </Button>
-                        )}
-                  </div>
-                )
-              : undefined
-          }
-        />
-      </CardContent>
-    </Card>
+              </div>
+            )
+          : undefined
+      }
+    />
   )
 }
 
@@ -134,7 +110,7 @@ const schema = z.object({
 type BranchValues = z.infer<typeof schema>
 
 // Create a branch (the server gives its code) or rename one.
-function BranchDialog({ branch, trigger }: { branch?: Branch; trigger: ReactNode }) {
+export function BranchDialog({ branch, trigger }: { branch?: Branch; trigger: ReactNode }) {
   const [open, setOpen] = useState(false)
   const createBranch = useCreateBranch()
   const updateBranch = useUpdateBranch()

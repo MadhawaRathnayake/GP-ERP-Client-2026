@@ -1,11 +1,12 @@
-import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
+import { ImagesIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 
 import { useLogout, useMe } from "@/app/auth"
-import { themes, useAppearance, type Mode, type ThemeId } from "@/app/theme"
+import { useAppearance, type Mode } from "@/app/theme"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -74,24 +75,24 @@ export function ProfileMenu() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuLabel className="mt-1">Theme</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={appearance.theme}
-          onValueChange={(value) => appearance.setTheme(value as ThemeId)}
-          className="grid grid-cols-2 gap-1 px-1"
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Background</DropdownMenuLabel>
+        {/* Stays open, so the user can click through the scenes and watch the sidebar change. */}
+        <DropdownMenuItem onSelect={(event) => {
+          event.preventDefault()
+          appearance.nextScene()
+        }}>
+          <ImagesIcon />
+          <span className="flex-1">{appearance.scene.name}</span>
+          <span className="text-xs text-muted-foreground">Next</span>
+        </DropdownMenuItem>
+        <DropdownMenuCheckboxItem
+          checked={appearance.autoScene}
+          onCheckedChange={appearance.setAutoScene}
+          onSelect={(event) => event.preventDefault()}
         >
-          {themes.map(({ id, label, swatch }) => (
-            <DropdownMenuRadioItem
-              key={id}
-              value={id}
-              onSelect={(event) => event.preventDefault()}
-              className={cn(cell, "justify-start gap-2 pl-2")}
-            >
-              <span className={cn("size-3.5 shrink-0 rounded-full ring-1 ring-foreground/15", swatch)} />
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+          Change every 15 seconds
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
           <LogOutIcon />

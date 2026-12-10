@@ -2,19 +2,6 @@ import { useSyncExternalStore } from "react"
 
 export type Mode = "light" | "dark" | "system"
 
-// `swatch` is the class for the theme's primary colour, shown in the picker.
-export const themes = [
-  { id: "classic", label: "Classic", swatch: "bg-[oklch(0.53_0.19_262)]" },
-  { id: "ocean", label: "Ocean", swatch: "bg-[oklch(0.55_0.15_225)]" },
-  { id: "forest", label: "Forest", swatch: "bg-[oklch(0.52_0.13_158)]" },
-  { id: "solar", label: "Solar", swatch: "bg-[oklch(0.62_0.17_48)]" },
-  { id: "aurora", label: "Aurora", swatch: "bg-[oklch(0.54_0.2_295)]" },
-  { id: "paper", label: "Paper", swatch: "bg-[oklch(0.36_0.04_60)]" },
-  { id: "midnight", label: "Midnight", swatch: "bg-[oklch(0.22_0.04_265)]" },
-] as const
-
-export type ThemeId = (typeof themes)[number]["id"]
-
 // Scenes: the pictures in public/backgrounds, each with a palette taken from its colours (OKLCH hue and strength, the
 // same inputs a colour theme sets). `blur` is a 24 px wide copy in backgrounds/blur: stretched over the page it looks
 // blurred without a blur filter, which would cost every frame.
@@ -42,7 +29,7 @@ export type Scene = (typeof scenes)[number]
 export const sceneImage = (scene: Scene) => `/backgrounds/${scene.file}`
 export const sceneBlur = (scene: Scene) => `/backgrounds/blur/${scene.file}`
 
-// The palette inputs (see index.css) a scene sets on <html>, over the user's colour theme, until `clearScene`.
+// The palette inputs (see index.css) a scene sets on <html>, over the app's own, until `clearScene`.
 const scenePaletteKeys = ["--tint-h", "--tint-c", "--brand-h", "--brand-c", "--brand-l"]
 
 export function applyScene(scene: Scene) {
@@ -61,7 +48,8 @@ export function clearScene() {
 
 // The keys and the way they're applied are repeated in index.html's inline script, which runs before the first paint.
 const MODE_KEY = "ui-mode"
-const THEME_KEY = "ui-theme"
+const SCENE_KEY = "ui-scene"
+const AUTO_KEY = "ui-scene-auto"
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)")
 
 // Storage can be unavailable (private mode, blocked site data); the choice then lasts until the page reloads.
@@ -82,18 +70,21 @@ function write(key: string, value: string) {
 }
 
 const storedMode = read(MODE_KEY)
-const storedTheme = read(THEME_KEY)
-let state: { mode: Mode; theme: ThemeId } = {
+// Behind the app (the sidebar shows a hint of it, index.css `--app-bg`): the scene the user last picked in the
+// profile menu, or one a day.
+const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86_400_000)
+const storedScene = Number.parseInt(read(SCENE_KEY) ?? "", 10)
+let state: { mode: Mode; scene: number; autoScene: boolean } = {
   mode: storedMode === "light" || storedMode === "dark" ? storedMode : "system",
-  theme: themes.find((theme) => theme.id === storedTheme)?.id ?? "classic",
+  scene: (Number.isInteger(storedScene) ? storedScene : dayOfYear) % scenes.length,
+  autoScene: read(AUTO_KEY) === "true",
 }
 const listeners = new Set<() => void>()
 
 function apply() {
   const root = document.documentElement
   root.classList.toggle("dark", state.mode === "dark" || (state.mode === "system" && darkQuery.matches))
-  if (state.theme === "classic") delete root.dataset.theme
-  else root.dataset.theme = state.theme
+  root.style.setProperty("--app-scene", `url("${sceneBlur(scenes[state.scene])}")`)
 }
 
 function update(next: Partial<typeof state>) {
@@ -110,19 +101,28 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-// Light / dark / system and the colour theme, for the profile menu and the toasts.
+// The app's next background scene: from the profile menu, or every 15 seconds while Auto is ticked (AppLayout).
+export function nextScene() {
+  const next = (state.scene + 1) % scenes.length
+  write(SCENE_KEY, String(next))
+  update({ scene: next })
+}
+
+// Light / dark / system and the app's background scene, for the profile menu; the mode also for the login page and the toasts.
 export function useAppearance() {
-  const { mode, theme } = useSyncExternalStore(subscribe, () => state)
+  const { mode, scene, autoScene } = useSyncExternalStore(subscribe, () => state)
   return {
     mode,
-    theme,
     setMode: (next: Mode) => {
       write(MODE_KEY, next)
       update({ mode: next })
     },
-    setTheme: (next: ThemeId) => {
-      write(THEME_KEY, next)
-      update({ theme: next })
+    scene: scenes[scene],
+    nextScene,
+    autoScene,
+    setAutoScene: (on: boolean) => {
+      write(AUTO_KEY, String(on))
+      update({ autoScene: on })
     },
   }
 }

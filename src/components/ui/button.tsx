@@ -9,6 +9,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // Black in light, white in dark: a redesigned page's one main action (New user, New customer, Save changes).
+        strong: "bg-foreground text-background hover:bg-foreground/85",
         // A green tint with a matching border: the top bar's main action (create, approve, finalize, …).
         positive:
           "border-status-confirmed/30 bg-status-confirmed/12 text-status-confirmed hover:bg-status-confirmed/20 aria-expanded:bg-status-confirmed/20 dark:bg-status-confirmed/18 dark:hover:bg-status-confirmed/28",

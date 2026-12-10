@@ -1,11 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ShieldPlusIcon } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { useMe } from "@/app/auth"
-import { TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -33,7 +31,15 @@ const roleSchema = z.object({
 type RoleValues = z.infer<typeof roleSchema>
 
 // `onCreated` runs after a successful save (the admin page then shows the Roles tab).
-export function CreateRoleDialog({ roles, onCreated }: { roles: Role[]; onCreated?: () => void }) {
+export function CreateRoleDialog({
+  roles,
+  trigger,
+  onCreated,
+}: {
+  roles: Role[]
+  trigger: ReactNode
+  onCreated?: () => void
+}) {
   const { data: me } = useMe()
   const [open, setOpen] = useState(false)
   const createRole = useCreateRole()
@@ -61,9 +67,7 @@ export function CreateRoleDialog({ roles, onCreated }: { roles: Role[]; onCreate
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <TopBarButton icon={ShieldPlusIcon} label="New role" />
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create role</DialogTitle>

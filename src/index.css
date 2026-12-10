@@ -2,14 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-/* Colour themes, picked at runtime from the profile menu (`data-theme` on <html>, see app/theme.ts). Each one is a few
-   variables on top of the light and dark palettes below; without `data-theme` the app uses Classic. */
-@import "./themes/ocean.css";
-@import "./themes/forest.css";
-@import "./themes/solar.css";
-@import "./themes/aurora.css";
-@import "./themes/paper.css";
-@import "./themes/midnight.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -72,7 +64,11 @@
     --brand-h: 262;
     --brand-c: 0.19;
     --brand-l: 0.53;
-    --app-bg: radial-gradient(60rem 40rem at 100% -10%, oklch(0.9 0.06 var(--brand-h) / 0.55), transparent 70%);
+    /* The day's scene (`--app-scene`, a tiny copy set in app/theme.ts) under a wash of the background, so only a hint of
+       its colour reaches the sidebar. Stretched, the tiny copy looks blurred with no blur filter. */
+    --app-bg:
+        linear-gradient(oklch(from var(--background) l c h / 0.88), oklch(from var(--background) l c h / 0.88)),
+        var(--app-scene, none) center / cover no-repeat;
     --card-shadow: 0 1px 2px oklch(0.25 0.03 var(--tint-h) / 0.05), 0 6px 20px -8px oklch(0.25 0.03 var(--tint-h) / 0.14);
 
     --background: oklch(0.975 var(--tint-c) var(--tint-h));
@@ -115,7 +111,6 @@
 
 .dark {
     color-scheme: dark;
-    --app-bg: radial-gradient(60rem 40rem at 100% -10%, oklch(0.35 0.09 var(--brand-h) / 0.35), transparent 70%);
     --card-shadow: 0 0 0 1px oklch(1 0 0 / 0.06), inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 24px -10px oklch(0 0 0 / 0.6);
 
     --background: oklch(0.145 calc(var(--tint-c) * 1.5) var(--tint-h));
@@ -173,13 +168,12 @@ body::before {
     transition: --tint-h 2.5s ease-in-out, --tint-c 2.5s ease-in-out, --brand-h 2.5s ease-in-out, --brand-c 2.5s ease-in-out;
 }
 
-[data-ui="sidebar"] a[aria-current="page"] {
-    box-shadow: inset 3px 0 0 var(--sidebar-primary);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* Slim, quiet scroll bars that follow light and dark (browsers that don't support these keep their own). */
+    scrollbar-width: thin;
+    scrollbar-color: oklch(from var(--muted-foreground) l c h / 0.35) transparent;
     }
   body {
     @apply bg-background text-foreground;

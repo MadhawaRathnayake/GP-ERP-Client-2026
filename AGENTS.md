@@ -142,9 +142,8 @@ src/
 │  ├─ masterData.ts       ← customers, suppliers, products: loaded at sign-in, `useMasterData(lists)`
 │  ├─ browserStore.ts     ← master data saved in the browser (IndexedDB), per user, 7 days; `loadSavedList`
 │  ├─ settings.ts         ← company settings, `useFormat()` for money and dates
-│  ├─ theme.ts            ← light/dark/system and the colour theme (`useAppearance`), the list of themes
+│  ├─ theme.ts            ← light/dark/system (`useAppearance`) and the scenes (pictures behind login and app)
 │  └─ layout/navigation.ts ← sidebar links, each with the permission it needs
-├─ themes/           ← one small CSS file per colour theme (palette inputs only)
 └─ lib/
    ├─ http.ts        ← axios instance `http`, `ApiError`, `fetchAll` for paginated lists
    ├─ listParams.ts  ← `useListParams()`: a server-paged list's search, page, size and filters in the URL
@@ -187,8 +186,8 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Live stock | automatic: read stock from `useProducts()` / `useProduct(id)`; it updates within a second of any change. Every product carries `stockAvailable` (what can be sold), `stockCommitted`, `stockInTransit` and `stockOnHand` (`[{ warehouseId, onHand }]`, warehouses holding some; `onHandIn(product, warehouseId)` in `pages/Products/types.ts`). A new product query must pass its response through `withLatestStock(List)` and use a `["products", "list", …]` or `["products", "detail", id]` key | `app/liveStock.ts`, `pages/Products/stock.ts` |
 | Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session (documents: only their window, see above; master data in one request from `GET /<list>/sync`, as lean rows: `CustomerRow`, `SupplierRow`, `ProductRow`, never cost; a full record is `useCustomer(id)` etc.); changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
 | Toast message | `toast.success("…")` / `toast.error("…")` from `sonner` | — |
-| Profile menu (far right of top bar) | automatic; also holds the Mode (light/dark/system) and Theme pickers | `app/layout/ProfileMenu.tsx` |
-| Light/dark and colour themes | automatic for every page that uses theme tokens. A new theme: a file in `src/themes/`, its `@import` in `index.css`, an entry in `themes` | `app/theme.ts`, `index.css`, `themes/` |
+| Profile menu (far right of top bar) | automatic; also holds the Mode picker (light/dark/system) | `app/layout/ProfileMenu.tsx` |
+| Light/dark and the app's look | automatic for every page that uses theme tokens. Pages sit on a card (`AppLayout`); around it the sidebar shows a hint of the scene (the one picked in the profile menu, else the day's; `--app-scene`, `--app-bg` in `index.css`). Light and dark only, no colour themes | `app/theme.ts`, `index.css`, `app/layout/AppLayout.tsx` |
 
 ## How-to guides (skills)
 
@@ -206,10 +205,9 @@ Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest 
 ## Conventions
 
 - Named exports: `export function XPage()`. File name = component name.
-- Styling: Tailwind classes and shadcn components only. No custom CSS files, no inline `style`. Only exception: the
-  colour themes in `src/themes/`, picked by the user in the profile menu (light/dark/system and a theme, `app/theme.ts`).
-  Each sets a few palette inputs (`--tint-*`, `--brand-*`, `--app-bg`, `--card-shadow`) that `index.css` turns into the
-  tokens; never put page or component styles there. Raised cards use `shadow-card`.
+- Styling: Tailwind classes and shadcn components only. No custom CSS files, no inline `style`. The palette inputs
+  (`--tint-*`, `--brand-*`, `--app-bg`, `--card-shadow`) in `index.css` make the tokens; the login page's scene sets
+  them for itself (`applyScene` in `app/theme.ts`). Raised cards use `shadow-card`.
 - Colours: use theme tokens (`text-muted-foreground`, `bg-background`, `text-destructive`, …), not raw colours.
 - Icons: `lucide-react`, named with the `Icon` suffix (`PlusIcon`).
 - Strings: double quotes, no semicolons (matches existing code).
@@ -250,16 +248,21 @@ reference for detail pages. Redesign only the page asked for; other pages keep t
 pattern is settled (list, form, settings, dashboard), add it here and to the skills.
 
 - **Theme tokens only.** Every colour comes from a token (`bg-card`, `text-primary`, `text-muted-foreground`,
-  `bg-chart-1/15`, `text-status-confirmed`, …), so the page works in light, dark and every colour theme with no extra
+  `bg-chart-1/15`, `text-status-confirmed`, …), so the page works in light and dark with no extra
   work. No `dark:` colour overrides on a page, no raw colours. Check a redesigned page in light and dark.
-- **Palette:** `primary` is the theme's brand colour (buttons, links, focus ring). `chart-1…5` (blue, teal, amber, rose,
-  violet) keep the same hue in every theme: use them for icon chips and accents, so pages stay colourful. Status:
+- **Palette:** `primary` is the brand colour (buttons, links, focus ring). `chart-1…5` (blue, teal, amber, rose,
+  violet) keep their hue in light and dark: use them for icon chips and accents, so pages stay colourful. Status:
   `status-open` / `status-confirmed` / `status-done`, `destructive`.
-- **Themes** (`src/themes/*.css`) set only palette inputs (`--tint-h/-c`, `--brand-h/-c/-l`, `--app-bg`,
-  `--card-shadow`, optionally `--radius`), for light and for `.dark`. No page or component styles there. Midnight also
-  recolours the sidebar in light mode.
+- **Light and dark only.** The old colour themes were removed (2026-12-10). The app's background is a scene (picked in the profile menu, else the day's)
+  (a tiny copy from `public/backgrounds/blur/`) under a wash of `--background`; only the sidebar shows it, pages sit on
+  a solid card.
 - **Logo:** the sidebar shows `public/logo.webp` in light mode and `public/logo-dark.png` in dark mode. The dark logo is
   for the sidebar only.
+- **Redesigned pages** (`AdminPage.tsx`, `CustomersPage.tsx` so far; the others keep the old look until their turn):
+  only the search box stays in the top bar (clear over a faint scene band, solid once scrolled). The page starts with
+  an `h1`, a one-line purpose and one `variant="strong"` button (black in light, white in dark) for its main action;
+  filters sit above the table as frosted controls kept in the URL, applied with the grid's `rowFilter`. Every
+  `DataGrid` draws its table in a thin rounded frame with a tinted header row.
 - **List pages put their title in the top bar** (first, after a back button if any; `<h1 className="mr-2 hidden
   text-2xl font-semibold tracking-tight sm:block">`, hidden on phones), not in the page body. See `CustomersPage.tsx`.
 - **The top bar holds the page's actions.** On detail, create and edit pages the back button (label hidden below
@@ -309,7 +312,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
   `@react-pdf/renderer`) is lazy-loaded inside that page too (see the PDF documents).
 - **No new dependencies** without the user's approval.
 - **Cheap visuals:** no `backdrop-filter`/blur, no stacked heavy shadows, animate only `opacity`, `transform` and
-  colours. Background images live in the theme's fixed `--app-bg` layer, not on scrolling elements.
+  colours. Background images live in the fixed `--app-bg` layer, not on scrolling elements.
 - **Data:** load only what the page shows, in parallel (TanStack Query); lists go through `DataGrid` (paginated), or
   `PagedList` when the server must search and page them (the overviews). Keep
   state as low in the tree as possible, so typing or opening a dialog doesn't re-render the whole page.

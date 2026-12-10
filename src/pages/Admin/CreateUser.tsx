@@ -1,10 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { UserPlusIcon } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -45,7 +43,17 @@ const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
 
 // `branches`: the ones a user can be put in (not deleted). `onCreated` runs after a successful save (the admin page then
 // shows the Users tab).
-export function CreateProfileDialog({ roles, branches, onCreated }: { roles: Role[]; branches: Branch[]; onCreated?: () => void }) {
+export function CreateProfileDialog({
+  roles,
+  branches,
+  trigger,
+  onCreated,
+}: {
+  roles: Role[]
+  branches: Branch[]
+  trigger: ReactNode
+  onCreated?: () => void
+}) {
   const [open, setOpen] = useState(false)
   const { data: me } = useMe()
   const createUser = useCreateUser()
@@ -71,9 +79,7 @@ export function CreateProfileDialog({ roles, branches, onCreated }: { roles: Rol
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <TopBarButton tone="main" icon={UserPlusIcon} label="New profile" />
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create profile</DialogTitle>

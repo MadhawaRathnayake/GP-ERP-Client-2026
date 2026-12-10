@@ -1,5 +1,4 @@
-import { SearchIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 
 import { Input } from "@/components/ui/input"
@@ -15,14 +14,30 @@ export function SearchInput({ placeholder = "Search…", param = "q" }: { placeh
   const [editing, setEditing] = useState(false)
   if (!editing && text !== value) setText(value)
 
+  // Ctrl+K (⌘K on a Mac) jumps to the page's search box; only the main one (`q`), so a picker's box doesn't take it.
+  const input = useRef<HTMLInputElement>(null)
+  const shortcut = param === "q"
+  useEffect(() => {
+    if (!shortcut) return
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        input.current?.focus()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [shortcut])
+
   return (
-    <div className="relative w-64">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="relative w-full max-w-110">
       <Input
+        ref={input}
         type="search"
         placeholder={placeholder}
         aria-label="Search"
-        className="pl-8"
+        // Frosted glass, so it sits well on the scene band at the top of the page.
+        className="h-10 rounded-xl border-card bg-card/60 px-3 shadow-xs inset-shadow-[0_1px_0_var(--card)] md:text-sm dark:border-foreground/10 dark:bg-foreground/6 dark:inset-shadow-foreground/5"
         value={text}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
@@ -46,6 +61,11 @@ export function SearchInput({ placeholder = "Search…", param = "q" }: { placeh
           )
         }}
       />
+      {shortcut && !text && (
+        <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border bg-card px-1.5 font-sans text-xs text-muted-foreground sm:block">
+          Ctrl K
+        </kbd>
+      )}
     </div>
   )
 }

@@ -16,7 +16,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     <aside
       data-ui="sidebar"
       className={cn(
-        "fixed inset-y-0 left-0 z-20 flex w-14 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width]",
+        "fixed inset-y-0 left-0 z-20 flex w-14 flex-col text-sidebar-foreground transition-[width]",
         !collapsed && "md:w-56",
       )}
     >
@@ -51,11 +51,12 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
               title={label}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                  "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                   !collapsed && "md:justify-start",
+                  // The current page is a plain raised tile over the scene: white in light, a light wash in dark.
                   isActive
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                    ? "bg-card/85 font-semibold text-foreground shadow-xs dark:bg-foreground/8"
+                    : "text-muted-foreground hover:bg-card/50 hover:text-foreground dark:hover:bg-foreground/5",
                 )
               }
             >
