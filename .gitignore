@@ -26,3 +26,8 @@ dist-ssr
 src/api/*coverage
 Thumbs.db
 .claude/settings.local.json
+
+# Playwright
+e2e/.auth
+e2e/results
+e2e/report
