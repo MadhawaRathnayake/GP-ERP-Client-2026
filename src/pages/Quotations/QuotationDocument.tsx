@@ -149,7 +149,7 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
             </View>
             <View style={styles.row}>
               <Text style={styles.cell1}>Payment Terms</Text>
-              <Text style={styles.cell2}>{quotation.paymentTerms ? paymentTermsLabels[quotation.paymentTerms] : ""}</Text>
+              <Text style={styles.cell2}>{quotation.paymentTerms ? paymentTermsLabels[quotation.paymentTerms] : "-"}</Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.cell1}>Customer Code</Text>

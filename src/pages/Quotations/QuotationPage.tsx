@@ -38,7 +38,7 @@ import { invoiceNumberOf, statusLabels as invoiceStatusLabels, type InvoiceSumma
 import { useDeleteQuotation, useQuotation, useUpdateQuotation } from "./api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { QuotationProgress } from "./QuotationsPage"
-import { isCancelled, paymentTermsLabels, type Quotation, type QuotationStatus, type SettableStatus } from "./types"
+import { hasSpecialPrice, isCancelled, paymentTermsLabels, type Quotation, type QuotationStatus, type SettableStatus } from "./types"
 
 export function QuotationPage() {
   const countryName = useCountryName()
@@ -340,6 +340,7 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                   <th>Image</th>
                   <th>Qty.</th>
                   <th>Unit Price</th>
+                  <th>Special Price</th>
                   <th>Disc.</th>
                   <th>Total Disc.</th>
                   <th className="text-right!">Amount</th>
@@ -362,7 +363,11 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                       </span>
                     </td>
                     <td className="tabular-nums">{item.quantity}</td>
-                    <td className="tabular-nums">{format.money(item.unitPrice)}</td>
+                    {/* The team sees the product's price and the special price; the PDF shows the customer only unitPrice. */}
+                    <td className={cn("tabular-nums", hasSpecialPrice(item) && "text-muted-foreground line-through")}>
+                      {format.money(item.listPrice ?? item.unitPrice)}
+                    </td>
+                    <td className="tabular-nums">{hasSpecialPrice(item) ? format.money(item.unitPrice) : "-"}</td>
                     <td className="tabular-nums">
                       {item.discountType === "none"
                         ? "-"
@@ -376,7 +381,7 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                 ))}
                 {items.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
+                    <td colSpan={9} className="px-2 py-4 text-center text-muted-foreground">
                       No lines.
                     </td>
                   </tr>

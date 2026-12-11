@@ -57,6 +57,9 @@ export interface QuotationItem {
   description: string
   quantity: number
   unitPrice: number
+  // The product price when the line was saved; unitPrice differs when a special price was given. Null on lines saved
+  // before it was kept, whose special price can't be told apart.
+  listPrice: number | null
   // The product cost when the line was saved.
   unitCost: number
   discountType: DiscountType
@@ -147,3 +150,8 @@ export interface NewQuotation {
 
 // `items` replaces every line. Only an active quotation can change anything but its status and isDeleted.
 export type QuotationUpdate = Partial<NewQuotation & { status: SettableStatus; isDeleted: boolean }> & { id: number }
+
+// A saved line was given a special price when its price differs from the product's price kept beside it.
+export function hasSpecialPrice(item: Pick<QuotationItem, "unitPrice" | "listPrice">) {
+  return item.listPrice !== null && item.unitPrice !== item.listPrice
+}
