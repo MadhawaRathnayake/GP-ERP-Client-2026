@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
-import type { ProductRow } from "@/pages/Products/types"
+import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
 
 import { LineBreakdown } from "./LineBreakdown"
 import { fillable, newLine, type FormLine } from "./lineForm"
@@ -66,7 +66,7 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
             Add the products
             <RequiredMark />
           </span>
-          <span className="text-muted-foreground">Search by name or SKU. You'll see the price and the stock before you add one.</span>
+          <span className="text-muted-foreground">Search by name or SKU. It's a sales persons responsibility to being aware about the warehouse the products are in stock.</span>
           <span className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 font-medium text-primary-foreground">
             <PlusIcon className="size-4" />
             Add products
@@ -102,7 +102,12 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
                       <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
                       <TableCell className="max-w-72 whitespace-normal">
                         <p className="font-medium">{line.description}</p>
+                        {/* As the PDF prints under the description; the warranty's end date is set when the invoice is finalized. */}
+                        {product?.description && <p className="text-xs text-muted-foreground">{product.description}</p>}
                         <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
+                        {product && product.warrantyMonths > 0 && (
+                          <p className="text-xs text-muted-foreground">Warranty Period - {warrantyLabel(product.warrantyMonths)}</p>
+                        )}
                       </TableCell>
                       <TableCell>
                         <span className="flex justify-center">
@@ -116,7 +121,14 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
                           render={({ field }) => (
                             <FormItem className="w-20">
                               <FormControl>
-                                <Input className={cn(fillable, "w-full text-right")} inputMode="numeric" aria-label="Quantity" {...field} />
+                                <Input
+                                  className={cn(fillable, "w-full text-right")}
+                                  inputMode="numeric"
+                                  aria-label="Quantity"
+                                  // Selected on focus, so typing replaces the 1 a new line starts with.
+                                  onFocus={(event) => event.currentTarget.select()}
+                                  {...field}
+                                />
                               </FormControl>
                               {available !== undefined && (
                                 <p
@@ -163,7 +175,15 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
                                     onChange={(event) => field.onChange(event.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
                                   />
                                 ) : (
-                                  <Input className={cn(fillable, "w-28 text-right")} inputMode="decimal" placeholder="—" aria-label="Special price" {...field} />
+                                  <Input
+                                    className={cn(fillable, "w-28 text-right")}
+                                    inputMode="decimal"
+                                    placeholder="—"
+                                    aria-label="Special price"
+                                    {...field}
+                                    value={withCommas(field.value)}
+                                    onChange={(event) => field.onChange(plainAmount(event.target.value))}
+                                  />
                                 )}
                               </FormControl>
                               <FormMessage />
@@ -242,7 +262,7 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
                             total={fromCents(figures.total)}
                           />
                         ) : (
-                          <p className="text-xs text-muted-foreground">The breakdown shows once the line&apos;s figures are filled in correctly.</p>
+                          <p className="text-right text-xs text-muted-foreground">The breakdown shows once the line&apos;s figures are filled in correctly.</p>
                         )}
                       </TableCell>
                     </TableRow>
@@ -251,10 +271,14 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
               })}
             </TableBody>
           </Table>
-          <Button type="button" variant="outline" className="mt-3 border-dashed" onClick={() => setPickerOpen(true)}>
-            <PlusIcon />
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-5 py-3 font-medium text-primary transition-colors hover:bg-primary/10"
+          >
+            <PlusIcon className="size-4" />
             Add products
-          </Button>
+          </button>
         </div>
       )}
       {linesError && (
@@ -266,4 +290,18 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
       <ProductPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} addedIds={lineValues.map((line) => line.productId)} onAdd={addProduct} />
     </div>
   )
+}
+
+// A typed amount shown with thousands commas, keeping what is typed after the point ("1250." stays "1,250.").
+function withCommas(value: string) {
+  const [whole, decimals] = value.split(".")
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`
+}
+
+// The box's text back to the plain amount the form keeps: digits and one point, at most 2 decimals, no leading zeros.
+function plainAmount(text: string) {
+  const [whole, ...rest] = text.replace(/[^\d.]/g, "").split(".")
+  const digits = whole.replace(/^0+(?=\d)/, "")
+  return rest.length === 0 ? digits : `${digits || "0"}.${rest.join("").slice(0, 2)}`
 }

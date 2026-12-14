@@ -535,17 +535,17 @@ function DirectInvoiceSheet({
         <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
         <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
 
-        <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
-          <SheetRow label="Date of Invoice">
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <SheetRow label="Date of Invoice" boxed>
             <span className="text-muted-foreground">Set when finalized</span>
           </SheetRow>
-          <SheetRow label="Tax Invoice No.">
+          <SheetRow label="Tax Invoice No." boxed>
             <span className="text-muted-foreground">Given when saved</span>
           </SheetRow>
         </div>
 
-        <div className="grid gap-x-10 gap-y-6 border-t pt-6 sm:grid-cols-2">
-          <div className="space-y-0.5 leading-relaxed">
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <div className="space-y-0.5 leading-relaxed rounded-md border border-foreground/60 p-3">
             <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
             <p className="font-semibold">Gunda Power (Pvt) Ltd</p>
             <p>No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka</p>
@@ -556,9 +556,15 @@ function DirectInvoiceSheet({
             control={form.control}
             name="customerId"
             render={({ field }) => (
-              <FormItem className="gap-2">
+              // A click anywhere on the box opens the customer picker (its button keeps keyboard use).
+              <FormItem
+                className="cursor-pointer gap-2 rounded-md border border-foreground/60 bg-muted/40 p-3 transition-colors hover:bg-muted/70"
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest("button, a")) event.currentTarget.querySelector("button")?.click()
+                }}
+              >
                 <FormLabel className="text-xs font-normal text-muted-foreground">
-                  Purchaser
+                  Customer
                   <RequiredMark />
                 </FormLabel>
                 <FormControl>
@@ -588,8 +594,8 @@ function DirectInvoiceSheet({
           />
         </div>
 
-        <div className="grid gap-x-10 gap-y-2 border-t pt-6 sm:grid-cols-2">
-          <SheetRow label="Date of Delivery" required>
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <SheetRow label="Date of Delivery" required boxed>
             <FormField
               control={form.control}
               name="dueDate"
@@ -603,10 +609,10 @@ function DirectInvoiceSheet({
               )}
             />
           </SheetRow>
-          <SheetRow label="Place of Supply">Buthgamuwa Road, Mahaniyara Junction</SheetRow>
+          <SheetRow label="Place of Supply" boxed>Buthgamuwa Road, Mahaniyara Junction</SheetRow>
         </div>
 
-        <div className="space-y-3 border-t pt-6">
+        <div className="space-y-3 rounded-md border border-foreground/60 p-3">
           <p className="font-medium">Additional Information</p>
           <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
             <SheetRow label="Customer Code">
@@ -637,52 +643,55 @@ function DirectInvoiceSheet({
                 )}
               />
             </SheetRow>
-            <SheetRow label="Mode of Payment" required>
-              <FormField
-                control={form.control}
-                name="paymentMethod"
-                render={({ field }) => (
-                  <FormItem>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
-                          <SelectValue placeholder="Choose" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.entries(paymentMethodLabels).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SheetRow>
-            {detailsLabel && (
-              <SheetRow label={detailsLabel}>
+            {/* The payment details sit right under the method they belong to. */}
+            <div className="space-y-2">
+              <SheetRow label="Mode of Payment" required>
                 <FormField
                   control={form.control}
-                  name="paymentDetails"
+                  name="paymentMethod"
                   render={({ field }) => (
                     <FormItem>
-                      <FormControl>
-                        <Input
-                          aria-label={detailsLabel}
-                          className={fillable}
-                          placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
-                          {...field}
-                        />
-                      </FormControl>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
+                            <SelectValue placeholder="Choose" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {Object.entries(paymentMethodLabels).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </SheetRow>
-            )}
+              {detailsLabel && (
+                <SheetRow label={detailsLabel}>
+                  <FormField
+                    control={form.control}
+                    name="paymentDetails"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            aria-label={detailsLabel}
+                            className={fillable}
+                            placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </SheetRow>
+              )}
+            </div>
             <SheetRow label="Delivery location" top>
               <FormField
                 control={form.control}
@@ -726,10 +735,22 @@ function DirectInvoiceSheet({
   )
 }
 
-// One "Label: value" line of the sheet, as the PDF prints them.
-function SheetRow({ label, required, top, children }: { label: string; required?: boolean; top?: boolean; children: ReactNode }) {
+// One "Label: value" line of the sheet, as the PDF prints them. boxed: in its own bordered cell, as the PDF's top rows.
+function SheetRow({
+  label,
+  required,
+  top,
+  boxed,
+  children,
+}: {
+  label: string
+  required?: boolean
+  top?: boolean
+  boxed?: boolean
+  children: ReactNode
+}) {
   return (
-    <div className={cn("grid grid-cols-[9rem_1fr] gap-3", top ? "items-start" : "items-center")}>
+    <div className={cn("grid grid-cols-[9rem_1fr] gap-3", top ? "items-start" : "items-center", boxed && "rounded-md border border-foreground/60 p-3 py-2")}>
       <span className={cn("text-muted-foreground", top && "pt-2")}>
         {label}
         {required && <RequiredMark />}

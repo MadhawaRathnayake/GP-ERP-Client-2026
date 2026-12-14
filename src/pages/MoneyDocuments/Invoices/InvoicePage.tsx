@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from "react-router-dom"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
+import { warrantyLabel } from "@/pages/Products/types"
 import { LineBreakdown } from "@/pages/MoneyDocuments/LineBreakdown"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -275,8 +276,16 @@ export function InvoicePage() {
                           )}
                           <span className="block text-muted-foreground">{item.product.sku}</span>
                           {quotation && !fromQuotation && <span className="block text-muted-foreground">Not on the quotation</span>}
-                          {item.warrantyEndsAt && (
-                            <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
+                          {/* As the PDF: the period always, its end date once finalized. */}
+                          {invoice.type !== "warranty" && item.warrantyMonths > 0 ? (
+                            <span className="block text-muted-foreground">
+                              Warranty Period - {warrantyLabel(item.warrantyMonths)}
+                              {item.warrantyEndsAt && ` (until ${format.date(item.warrantyEndsAt)})`}
+                            </span>
+                          ) : (
+                            item.warrantyEndsAt && (
+                              <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
+                            )
                           )}
                           {item.product.trackingType === "serial" && (
                             <SerialList

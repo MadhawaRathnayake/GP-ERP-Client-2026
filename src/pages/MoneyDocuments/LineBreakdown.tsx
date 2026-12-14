@@ -12,7 +12,7 @@ export function LineBreakdown(props: { subtotal: number; discount: number; taxab
     [`VAT ${vatRate}%`, vat],
   ]
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-right text-xs text-muted-foreground">
       {parts.map(([label, value]) => (
         <span key={label}>
           {label} <span className="text-foreground tabular-nums">{format.money(value)}</span>
