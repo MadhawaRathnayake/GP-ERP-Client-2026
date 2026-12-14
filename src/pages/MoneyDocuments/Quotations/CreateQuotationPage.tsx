@@ -4,7 +4,6 @@ import { useMemo, useState, type ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
-
 import { useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -29,9 +28,8 @@ import { TotalsChangedDialog } from "@/pages/MoneyDocuments/TotalsChangedDialog"
 import { useTotalsCheck } from "@/pages/MoneyDocuments/totalsCheck"
 import type { DocumentAmounts } from "@/pages/MoneyDocuments/documentAmounts"
 import { useProducts } from "@/pages/Products/api"
-
 import { useCreateQuotation, useSalesManagers } from "./api"
-import { hasSpecialPrice, paymentTermsLabels, type NewQuotation, type Quotation, type SalesManager } from "./types"
+import { hasSpecialPrice, type NewQuotation, type Quotation, type SalesManager } from "./types"
 
 const schema = z
   .object({
@@ -42,7 +40,6 @@ const schema = z
     validUntil: z.string(),
     notes: z.string().trim().max(2000),
     terms: z.string().trim().max(5000),
-    paymentTerms: z.enum(["", "cashOnDelivery", "advancePayment"]),
     deliveryLocation: z.string().trim().max(500),
     isPreOrdered: z.boolean(),
     lines: z.array(lineSchema).min(1, "Add at least one product").max(200, "Up to 200 products"),
@@ -121,7 +118,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       validUntil: quotation?.validUntil ?? "",
       notes: quotation?.notes ?? "",
       terms: quotation?.terms ?? "",
-      paymentTerms: quotation?.paymentTerms ?? "",
       deliveryLocation: quotation?.deliveryLocation ?? "",
       isPreOrdered: quotation?.isPreOrdered ?? false,
       lines:
@@ -179,7 +175,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       validUntil: values.expires ? values.validUntil : null,
       notes: values.notes || null,
       terms: values.terms || null,
-      paymentTerms: values.paymentTerms || null,
       deliveryLocation: values.deliveryLocation || null,
       isPreOrdered: values.isPreOrdered,
       items: values.lines.map(toItemInput),
@@ -342,33 +337,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                             </SelectContent>
                           </Select>
                           <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  <dt className="text-muted-foreground">Payment terms</dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="paymentTerms"
-                      render={({ field }) => (
-                        <FormItem>
-                          {/* Radix Select can't have an empty-value item, so "Not set" is "none" here and "" in the form. */}
-                          <Select value={field.value || "none"} onValueChange={(value) => field.onChange(value === "none" ? "" : value)}>
-                            <FormControl>
-                              <SelectTrigger className={cn(fillable, "w-full")}>
-                                <SelectValue />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="none">Not set</SelectItem>
-                              {Object.entries(paymentTermsLabels).map(([value, label]) => (
-                                <SelectItem key={value} value={value}>
-                                  {label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
                         </FormItem>
                       )}
                     />

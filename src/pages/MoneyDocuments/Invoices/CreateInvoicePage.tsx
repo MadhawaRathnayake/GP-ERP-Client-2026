@@ -1,24 +1,26 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { MailIcon, MapPinIcon, PhoneIcon, SaveIcon, TriangleAlertIcon, UserIcon } from "lucide-react"
+import { CheckIcon, MailIcon, MapPinIcon, PhoneIcon, SaveIcon, TriangleAlertIcon, UserIcon } from "lucide-react"
 import { useMemo, type BaseSyntheticEvent, type ReactNode } from "react"
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useCan, useMe } from "@/app/auth"
 import { useSettings } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
 import { NoAccessPage, QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
+import { RequiredMark } from "@/components/FormSection"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import { useCustomers } from "@/pages/Customers/api"
 import type { DocumentAmounts } from "@/pages/MoneyDocuments/documentAmounts"
-import { lineSchema, toItemInput } from "@/pages/MoneyDocuments/lineForm"
+import { fillable, lineSchema, toItemInput } from "@/pages/MoneyDocuments/lineForm"
 import { LinesEditor } from "@/pages/MoneyDocuments/LinesEditor"
 import { fromCents, previewAmounts, toCents, vatRateFor } from "@/pages/MoneyDocuments/preview"
 import { TotalsChangedDialog } from "@/pages/MoneyDocuments/TotalsChangedDialog"
@@ -27,8 +29,7 @@ import { useQuotation } from "@/pages/MoneyDocuments/Quotations/api"
 import { CustomerDetail } from "@/pages/MoneyDocuments/Quotations/CreateQuotationPage"
 import { useProducts } from "@/pages/Products/api"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
-import { paymentTermsLabels, type Quotation, type QuotationItem, type SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
-
+import { type Quotation, type QuotationItem, type SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
 import { useCreateDirectInvoice, useCreateInvoice, useInvoiceSalesManagers } from "./api"
 import {
   paymentDetailsLabels,
@@ -44,7 +45,6 @@ const schema = z
     // The header: copied from the quotation (shown, not edited) unless the invoice is made without one.
     customerId: z.string().min(1, "Choose a customer"),
     salesManagerId: z.string().min(1, "Choose a sales manager"),
-    paymentTerms: z.enum(["", "cashOnDelivery", "advancePayment"]),
     deliveryLocation: z.string().trim().max(500),
     // What the invoice itself asks for. "" = not set.
     paymentMethod: z.enum(["", "cash", "credit", "cheque", "bankTransfer"]),
@@ -58,7 +58,7 @@ const schema = z
 type InvoiceValues = z.infer<typeof schema>
 
 // The header fields a quotation and an invoice share, shown read-only on the form.
-type Header = Pick<Quotation, "customerId" | "salesManagerId" | "salesManager" | "paymentTerms" | "deliveryLocation"> & { customer: Pick<Quotation["customer"], "code" | "name" | "houseNumber" | "street" | "city" | "district" | "phones" | "email"> }
+type Header = Pick<Quotation, "customerId" | "salesManagerId" | "salesManager" | "deliveryLocation"> & { customer: Pick<Quotation["customer"], "code" | "name" | "houseNumber" | "street" | "city" | "district" | "phones" | "email"> }
 
 // Where the form starts from: a confirmed quotation (create), a saved draft (edit), or nothing (create without a
 // quotation, with INVOICES.CREATE_DIRECT, where the header is chosen on the form).
@@ -196,7 +196,6 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
         header?.salesManagerId ??
         (source.kind === "direct" ? source.salesManagers.find((manager) => manager.id === me?.id)?.id : undefined) ??
         "",
-      paymentTerms: header ? (header.paymentTerms ?? "") : "cashOnDelivery",
       deliveryLocation: header?.deliveryLocation ?? "",
       paymentMethod: invoice?.paymentMethod ?? "",
       paymentDetails: invoice?.paymentDetails ?? "",
@@ -217,8 +216,19 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
     })
   }
   const lineValues = useWatch({ control: form.control, name: "lines" })
-  const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
-  const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
+  // The required details, in the order the sheet asks for them; the first one missing is highlighted (as on the
+  // quotation form).
+  const [customerId, salesManagerId, paymentMethod] = useWatch({
+    control: form.control,
+    name: ["customerId", "salesManagerId", "paymentMethod"],
+  })
+  const steps = [
+    { label: "Customer", done: customerId !== "" },
+    { label: "Sales manager", done: salesManagerId !== "" },
+    { label: "Products", done: lineValues.length > 0 },
+    { label: "Payment method", done: paymentMethod !== "" },
+  ]
+  const next = steps.find((step) => !step.done)?.label
 
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
   const quotationPrice = (productId: string) => quotationLines.find((line) => line.productId === productId)?.unitPrice
@@ -257,7 +267,6 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
         ? {
             customerId: values.customerId,
             salesManagerId: values.salesManagerId,
-            paymentTerms: values.paymentTerms || null,
             deliveryLocation: values.deliveryLocation || null,
           }
         : null,
@@ -266,6 +275,16 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
 
   // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
   const changed = totalsCheck.changed
+  const linesEditor = (
+    <LinesEditor
+      preview={preview}
+      productsById={productsById}
+      savedImage={(productId) => savedItems.find((item) => item.productId === productId)?.product.imageUrl}
+      quotedPrice={quotationLines.length > 0 ? quotationPrice : undefined}
+      shortStock="error"
+      highlight={source.kind === "direct" && next === "Products"}
+    />
+  )
 
   return (
     <Form {...form}>
@@ -280,107 +299,65 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
           disabled={pending || (invoice !== undefined && !form.formState.isDirty)}
         />
       </TopBarActions>
-      <form id="invoice-form" onSubmit={form.handleSubmit(submit, showFirstError)} className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>{title}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {header ? (
-              <HeaderDetails header={header} />
-            ) : (
-              source.kind === "direct" && <DirectHeaderFields form={form} salesManagers={source.salesManagers} />
-            )}
-          </CardContent>
-        </Card>
+      <form id="invoice-form" onSubmit={form.handleSubmit(submit, showFirstError)} className={cn("space-y-4", source.kind === "direct" && "mx-auto max-w-6xl space-y-5")}>
+        {source.kind === "direct" ? (
+          <>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
+              {steps.map((step, index) => (
+                <li key={step.label} className="flex items-center gap-2">
+                  {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
+                  <span
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
+                      step.done
+                        ? "bg-status-confirmed text-background"
+                        : step.label === next
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {step.done ? <CheckIcon className="size-3" /> : index + 1}
+                  </span>
+                  <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
+                    {step.label}
+                    <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <DirectInvoiceSheet form={form} salesManagers={source.salesManagers}>
+            {linesEditor}
+          </DirectInvoiceSheet>
+          </>
+        ) : (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>{title}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">{header && <HeaderDetails header={header} />}</CardContent>
+            </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="paymentMethod"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Payment method</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Choose a payment method" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {Object.entries(paymentMethodLabels).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="dueDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Due date</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {detailsLabel && (
-              <FormField
-                control={form.control}
-                name="paymentDetails"
-                render={({ field }) => (
-                  <FormItem className="sm:col-start-1">
-                    <FormLabel>{detailsLabel}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2">
-                  <FormLabel>Notes</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Optional, internal only" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <PaymentFields form={form} />
+              </CardContent>
+            </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Products</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <LinesEditor
-              preview={preview}
-              productsById={productsById}
-              savedImage={(productId) => savedItems.find((item) => item.productId === productId)?.product.imageUrl}
-              quotedPrice={quotationLines.length > 0 ? quotationPrice : undefined}
-              shortStock="error"
-            />
-          </CardContent>
-        </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Products</CardTitle>
+              </CardHeader>
+              <CardContent>{linesEditor}</CardContent>
+            </Card>
+          </>
+        )}
 
         <div className="flex items-center justify-end gap-3">
           {hasErrors && <p className="text-sm text-destructive">Fill in the fields marked in red above.</p>}
@@ -414,7 +391,6 @@ function HeaderDetails({ header }: { header: Header }) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
   const rows: [string, ReactNode][] = [
     ["Sales manager", header.salesManager.name],
-    ["Payment terms", header.paymentTerms ? paymentTermsLabels[header.paymentTerms] : "—"],
     ["Delivery location", <span className="whitespace-pre-line">{header.deliveryLocation ?? "—"}</span>],
   ]
   return (
@@ -453,92 +429,26 @@ function HeaderDetails({ header }: { header: Header }) {
   )
 }
 
-// The header chosen on the form, for an invoice made without a quotation (INVOICES.CREATE_DIRECT).
-function DirectHeaderFields({ form, salesManagers }: { form: UseFormReturn<InvoiceValues>; salesManagers: SalesManager[] }) {
-  const customers = useCustomers()
-  const customerId = useWatch({ control: form.control, name: "customerId" })
-  const customer = customers.data?.find((item) => item.id === customerId)
-  const address = customer
-    ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
-    : ""
+// How the invoice is paid and when it's due.
+function PaymentFields({ form }: { form: UseFormReturn<InvoiceValues> }) {
+  const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
+  const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="grid gap-4 sm:col-span-2 lg:grid-cols-[2fr_3fr]">
-        <FormField
-          control={form.control}
-          name="customerId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                <UserIcon className="size-4 text-primary" />
-                Customer
-              </FormLabel>
-              <FormControl>
-                <CustomerPicker value={field.value} onChange={field.onChange} />
-              </FormControl>
-              <FormMessage />
-              {customer?.isCommissioned && (
-                <p className="flex items-center gap-1 text-sm font-medium text-destructive">
-                  <TriangleAlertIcon className="size-4" />
-                  Commissioned customer
-                </p>
-              )}
-            </FormItem>
-          )}
-        />
-        {customer && (
-          <div className="grid gap-3 rounded-lg bg-muted p-3 sm:grid-cols-3 sm:gap-0 sm:divide-x">
-            <CustomerDetail icon={MapPinIcon} label="Address">
-              {address || "—"}
-            </CustomerDetail>
-            <CustomerDetail icon={PhoneIcon} label="Phone">
-              {customer.phones.join(", ") || "—"}
-            </CustomerDetail>
-            <CustomerDetail icon={MailIcon} label="Email">
-              {customer.email || "—"}
-            </CustomerDetail>
-          </div>
-        )}
-      </div>
+    <>
       <FormField
         control={form.control}
-        name="salesManagerId"
+        name="paymentMethod"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Sales manager</FormLabel>
+            <FormLabel>Payment method</FormLabel>
             <Select value={field.value} onValueChange={field.onChange}>
               <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Choose a sales manager" />
+                <SelectTrigger ref={field.ref} className="w-full">
+                  <SelectValue placeholder="Choose a payment method" />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                {salesManagers.map((manager) => (
-                  <SelectItem key={manager.id} value={manager.id}>
-                    {manager.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="paymentTerms"
-        render={({ field }) => (
-          <FormItem className="sm:col-start-1">
-            <FormLabel>Payment terms</FormLabel>
-            <Select value={field.value || "none"} onValueChange={(value) => field.onChange(value === "none" ? "" : value)}>
-              <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                <SelectItem value="none">Not set</SelectItem>
-                {Object.entries(paymentTermsLabels).map(([value, label]) => (
+                {Object.entries(paymentMethodLabels).map(([value, label]) => (
                   <SelectItem key={value} value={value}>
                     {label}
                   </SelectItem>
@@ -551,17 +461,280 @@ function DirectHeaderFields({ form, salesManagers }: { form: UseFormReturn<Invoi
       />
       <FormField
         control={form.control}
-        name="deliveryLocation"
+        name="dueDate"
         render={({ field }) => (
-          <FormItem className="sm:col-span-2">
-            <FormLabel>Delivery location</FormLabel>
+          <FormItem>
+            <FormLabel>Due date</FormLabel>
             <FormControl>
-              <Input placeholder="Optional" {...field} />
+              <Input type="date" {...field} />
             </FormControl>
             <FormMessage />
           </FormItem>
         )}
       />
+      {detailsLabel && (
+        <FormField
+          control={form.control}
+          name="paymentDetails"
+          render={({ field }) => (
+            <FormItem className="sm:col-start-1">
+              <FormLabel>{detailsLabel}</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+      <FormField
+        control={form.control}
+        name="notes"
+        render={({ field }) => (
+          <FormItem className="sm:col-span-2">
+            <FormLabel>Notes</FormLabel>
+            <FormControl>
+              <Input placeholder="Only the team sees these" {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </>
+  )
+}
+
+// An invoice made without a quotation (INVOICES.CREATE_DIRECT): the form is laid out as the tax invoice PDF
+// (InvoiceDocument.tsx), so the user fills in the document itself. The company's details are the PDF's, written out
+// here so this page doesn't load the PDF library.
+function DirectInvoiceSheet({
+  form,
+  salesManagers,
+  children,
+}: {
+  form: UseFormReturn<InvoiceValues>
+  salesManagers: SalesManager[]
+  children: ReactNode
+}) {
+  const customers = useCustomers()
+  const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
+  const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
+  const customerId = useWatch({ control: form.control, name: "customerId" })
+  const customer = customers.data?.find((item) => item.id === customerId)
+  const address = customer
+    ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
+    : ""
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0 shadow-card">
+      <div className="h-1.5 bg-primary" />
+      <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+        <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+        <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
+
+        <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+          <SheetRow label="Date of Invoice">
+            <span className="text-muted-foreground">Set when finalized</span>
+          </SheetRow>
+          <SheetRow label="Tax Invoice No.">
+            <span className="text-muted-foreground">Given when saved</span>
+          </SheetRow>
+        </div>
+
+        <div className="grid gap-x-10 gap-y-6 border-t pt-6 sm:grid-cols-2">
+          <div className="space-y-0.5 leading-relaxed">
+            <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
+            <p className="font-semibold">Gunda Power (Pvt) Ltd</p>
+            <p>No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka</p>
+            <p>0112 805 005 / 0761 399 060 / 0761 399 063</p>
+            <p>info@gundapower.com</p>
+          </div>
+          <FormField
+            control={form.control}
+            name="customerId"
+            render={({ field }) => (
+              <FormItem className="gap-2">
+                <FormLabel className="text-xs font-normal text-muted-foreground">
+                  Purchaser
+                  <RequiredMark />
+                </FormLabel>
+                <FormControl>
+                  <CustomerPicker
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={field.onChange}
+                    className={cn(fillable, customer && "h-auto py-1.5 font-semibold")}
+                  />
+                </FormControl>
+                <FormMessage />
+                {customer && (
+                  <div className="space-y-0.5 leading-relaxed">
+                    {customer.isCommissioned && (
+                      <p className="flex items-center gap-1.5 font-medium text-destructive">
+                        <TriangleAlertIcon className="size-4" />
+                        Commissioned customer
+                      </p>
+                    )}
+                    <p>{address || <span className="text-muted-foreground">No address</span>}</p>
+                    <p>{customer.phones.join(" / ") || <span className="text-muted-foreground">No phone</span>}</p>
+                    {customer.email && <p>{customer.email}</p>}
+                  </div>
+                )}
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <div className="grid gap-x-10 gap-y-2 border-t pt-6 sm:grid-cols-2">
+          <SheetRow label="Date of Delivery" required>
+            <FormField
+              control={form.control}
+              name="dueDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <Input type="date" aria-label="Date of Delivery" className={fillable} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SheetRow>
+          <SheetRow label="Place of Supply">Buthgamuwa Road, Mahaniyara Junction</SheetRow>
+        </div>
+
+        <div className="space-y-3 border-t pt-6">
+          <p className="font-medium">Additional Information</p>
+          <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+            <SheetRow label="Customer Code">
+              <span className={cn(!customer && "text-muted-foreground")}>{customer?.code ?? "—"}</span>
+            </SheetRow>
+            <SheetRow label="Sales manager" required>
+              <FormField
+                control={form.control}
+                name="salesManagerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
+                          <SelectValue placeholder="Choose" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {salesManagers.map((manager) => (
+                          <SelectItem key={manager.id} value={manager.id}>
+                            {manager.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SheetRow>
+            <SheetRow label="Mode of Payment" required>
+              <FormField
+                control={form.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
+                          <SelectValue placeholder="Choose" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {Object.entries(paymentMethodLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SheetRow>
+            {detailsLabel && (
+              <SheetRow label={detailsLabel}>
+                <FormField
+                  control={form.control}
+                  name="paymentDetails"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Input
+                          aria-label={detailsLabel}
+                          className={fillable}
+                          placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </SheetRow>
+            )}
+            <SheetRow label="Delivery location" top>
+              <FormField
+                control={form.control}
+                name="deliveryLocation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Textarea
+                        aria-label="Delivery location"
+                        rows={2}
+                        className={fillable}
+                        placeholder="Site or address"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SheetRow>
+          </div>
+        </div>
+
+        {children}
+
+        <FormField
+          control={form.control}
+          name="notes"
+          render={({ field }) => (
+            <FormItem className="border-t pt-6">
+              <FormLabel>Notes</FormLabel>
+              <FormControl>
+                <Input className={fillable} placeholder="Only the team sees these" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+    </Card>
+  )
+}
+
+// One "Label: value" line of the sheet, as the PDF prints them.
+function SheetRow({ label, required, top, children }: { label: string; required?: boolean; top?: boolean; children: ReactNode }) {
+  return (
+    <div className={cn("grid grid-cols-[9rem_1fr] gap-3", top ? "items-start" : "items-center")}>
+      <span className={cn("text-muted-foreground", top && "pt-2")}>
+        {label}
+        {required && <RequiredMark />}
+      </span>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }

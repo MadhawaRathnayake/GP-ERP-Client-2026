@@ -22,7 +22,7 @@ import { useDeleteQuotation, useQuotation, useUpdateQuotation } from "./api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { QuotationProgress } from "./QuotationsPage"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
-import { hasSpecialPrice, isCancelled, paymentTermsLabels, type Quotation, 
+import { hasSpecialPrice, isCancelled, type Quotation, 
   type QuotationStatus, type SettableStatus } from "./types"
 
 export function QuotationPage() {
@@ -234,7 +234,6 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
     ["Date", format.date(quotation.quotationDate)],
     ...(quotation.validUntil ? ([["Valid Until", format.date(quotation.validUntil)]] satisfies [string, string][]) : []),
     ["Sales Person", quotation.salesManager.name],
-    ["Payment Terms", quotation.paymentTerms ? paymentTermsLabels[quotation.paymentTerms] : "-"],
     ["Customer Code", customer.code],
   ]
   // The old screen's Subtotal is the lines after their discounts, before VAT.

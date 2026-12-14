@@ -1,4 +1,4 @@
-import { ImagesIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
+import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react"
 
 import { useLogout, useMe } from "@/app/auth"
 import { useAppearance, type Mode } from "@/app/theme"
@@ -6,7 +6,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -75,24 +74,6 @@ export function ProfileMenu() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Background</DropdownMenuLabel>
-        {/* Stays open, so the user can click through the scenes and watch the sidebar change. */}
-        <DropdownMenuItem onSelect={(event) => {
-          event.preventDefault()
-          appearance.nextScene()
-        }}>
-          <ImagesIcon />
-          <span className="flex-1">{appearance.scene.name}</span>
-          <span className="text-xs text-muted-foreground">Next</span>
-        </DropdownMenuItem>
-        <DropdownMenuCheckboxItem
-          checked={appearance.autoScene}
-          onCheckedChange={appearance.setAutoScene}
-          onSelect={(event) => event.preventDefault()}
-        >
-          Change every 15 seconds
-        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
           <LogOutIcon />

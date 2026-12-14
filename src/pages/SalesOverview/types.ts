@@ -1,7 +1,7 @@
 import type { LifecycleStepState } from "@/components/LifecycleBar"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 import type { InvoiceStatus, InvoiceType, PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
-import type { PaymentTerms, QuotationStatus } from "@/pages/MoneyDocuments/Quotations/types"
+import type { QuotationStatus } from "@/pages/MoneyDocuments/Quotations/types"
 
 // A sales order: one sale from its quotation (or a direct invoice) to its delivery note, read from
 // GET /sales-orders. The server works out the stage and the steps; the wording is here.
@@ -154,7 +154,6 @@ export interface SalesOrderLine {
 
 export interface SalesOrder extends Omit<SalesOrderSummary, "quotation" | "deliveryNote"> {
   salesManager: Person
-  paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
   quotation:
     | (NonNullable<SalesOrderSummary["quotation"]> & {

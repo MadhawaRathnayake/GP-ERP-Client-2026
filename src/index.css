@@ -64,11 +64,7 @@
     --brand-h: 262;
     --brand-c: 0.19;
     --brand-l: 0.53;
-    /* The day's scene (`--app-scene`, a tiny copy set in app/theme.ts) under a wash of the background, so only a hint of
-       its colour reaches the sidebar. Stretched, the tiny copy looks blurred with no blur filter. */
-    --app-bg:
-        linear-gradient(oklch(from var(--background) l c h / 0.88), oklch(from var(--background) l c h / 0.88)),
-        var(--app-scene, none) center / cover no-repeat;
+    --app-bg: none;
     --card-shadow: 0 1px 2px oklch(0.25 0.03 var(--tint-h) / 0.05), 0 6px 20px -8px oklch(0.25 0.03 var(--tint-h) / 0.14);
 
     --background: oklch(0.975 var(--tint-c) var(--tint-h));

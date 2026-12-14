@@ -22,14 +22,6 @@ export type QuotationStatus =
   | "invoiceCreated"
   | "autoCancelled"
 
-// How the customer pays. Optional.
-export type PaymentTerms = "cashOnDelivery" | "advancePayment"
-
-export const paymentTermsLabels: Record<PaymentTerms, string> = {
-  cashOnDelivery: "Cash on Delivery",
-  advancePayment: "Advance Payment",
-}
-
 // The statuses a user can set.
 export type SettableStatus = Extract<QuotationStatus, "active" | "cancelled" | "creditConfirmed" | "paymentConfirmed">
 
@@ -87,7 +79,6 @@ export interface QuotationSummary {
   // "2026-11-04"
   quotationDate: string
   validUntil: string | null
-  paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
   isPreOrdered: boolean
   status: QuotationStatus
@@ -147,7 +138,6 @@ export interface NewQuotation {
   validUntil: string | null
   notes: string | null
   terms: string | null
-  paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
   isPreOrdered: boolean
   // At least one.

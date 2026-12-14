@@ -1,7 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
 
-import { paymentTermsLabels, type DocumentCustomer, type Quotation } from "./types"
+import { type DocumentCustomer, type Quotation } from "./types"
 
 // The printed quotation, ported point for point from the old system's PDF (GP-System-Client/src/components/
 // pdfGenerator.js, document "quotation"), so it looks the same to customers. Keep the layout, styles and wording as
@@ -145,10 +145,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
             <View style={styles.row}>
               <Text style={styles.cell1}>Sales Person</Text>
               <Text style={styles.cell2}>{quotation.salesManager.name || "N/A"}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.cell1}>Payment Terms</Text>
-              <Text style={styles.cell2}>{quotation.paymentTerms ? paymentTermsLabels[quotation.paymentTerms] : "-"}</Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.cell1}>Customer Code</Text>

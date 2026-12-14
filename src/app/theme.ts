@@ -48,8 +48,6 @@ export function clearScene() {
 
 // The keys and the way they're applied are repeated in index.html's inline script, which runs before the first paint.
 const MODE_KEY = "ui-mode"
-const SCENE_KEY = "ui-scene"
-const AUTO_KEY = "ui-scene-auto"
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)")
 
 // Storage can be unavailable (private mode, blocked site data); the choice then lasts until the page reloads.
@@ -70,21 +68,13 @@ function write(key: string, value: string) {
 }
 
 const storedMode = read(MODE_KEY)
-// Behind the app (the sidebar shows a hint of it, index.css `--app-bg`): the scene the user last picked in the
-// profile menu, or one a day.
-const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86_400_000)
-const storedScene = Number.parseInt(read(SCENE_KEY) ?? "", 10)
-let state: { mode: Mode; scene: number; autoScene: boolean } = {
+let state: { mode: Mode } = {
   mode: storedMode === "light" || storedMode === "dark" ? storedMode : "system",
-  scene: (Number.isInteger(storedScene) ? storedScene : dayOfYear) % scenes.length,
-  autoScene: read(AUTO_KEY) === "true",
 }
 const listeners = new Set<() => void>()
 
 function apply() {
-  const root = document.documentElement
-  root.classList.toggle("dark", state.mode === "dark" || (state.mode === "system" && darkQuery.matches))
-  root.style.setProperty("--app-scene", `url("${sceneBlur(scenes[state.scene])}")`)
+  document.documentElement.classList.toggle("dark", state.mode === "dark" || (state.mode === "system" && darkQuery.matches))
 }
 
 function update(next: Partial<typeof state>) {
@@ -101,28 +91,14 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-// The app's next background scene: from the profile menu, or every 15 seconds while Auto is ticked (AppLayout).
-export function nextScene() {
-  const next = (state.scene + 1) % scenes.length
-  write(SCENE_KEY, String(next))
-  update({ scene: next })
-}
-
-// Light / dark / system and the app's background scene, for the profile menu; the mode also for the login page and the toasts.
+// Light / dark / system, for the profile menu, the login page and the toasts.
 export function useAppearance() {
-  const { mode, scene, autoScene } = useSyncExternalStore(subscribe, () => state)
+  const { mode } = useSyncExternalStore(subscribe, () => state)
   return {
     mode,
     setMode: (next: Mode) => {
       write(MODE_KEY, next)
       update({ mode: next })
-    },
-    scene: scenes[scene],
-    nextScene,
-    autoScene,
-    setAutoScene: (on: boolean) => {
-      write(AUTO_KEY, String(on))
-      update({ autoScene: on })
     },
   }
 }

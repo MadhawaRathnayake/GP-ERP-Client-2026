@@ -17,7 +17,6 @@ import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
-import { paymentTermsLabels } from "@/pages/MoneyDocuments/Quotations/types"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNotesPage"
 
 import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
@@ -85,7 +84,6 @@ export function InvoicePage() {
     ["Date", format.date(invoice.finalizedAt ?? invoice.createdAt)],
     ["Due Date", format.date(invoice.dueDate)],
     ["Sales Person", invoice.salesManager.name],
-    ["Payment Terms", invoice.paymentTerms ? paymentTermsLabels[invoice.paymentTerms] : "-"],
     ...(invoice.paymentMethod
       ? ([
           [

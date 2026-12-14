@@ -1,6 +1,6 @@
 import type { TrackingType } from "@/pages/Products/types"
 import type { VatMethod } from "@/pages/MoneyDocuments/documentAmounts"
-import type { DiscountType, PaymentTerms, QuotationItemInput, QuotationStatus, SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
+import type { DiscountType, QuotationItemInput, QuotationStatus, SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 
 // Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; finalizing gives it its invoice
@@ -151,7 +151,6 @@ export interface InvoiceSummary {
   oldSerialItemId: number | null
   oldSerialNumber: string | null
   productModel: string | null
-  paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
   paymentMethod: PaymentMethod | null
   paymentDetails: string | null
@@ -258,7 +257,6 @@ export interface NewInvoice extends InvoiceFields {
 export interface NewDirectInvoice extends InvoiceFields {
   customerId: string
   salesManagerId: string
-  paymentTerms: PaymentTerms | null
   deliveryLocation: string | null
 }
 
