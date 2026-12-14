@@ -1,6 +1,6 @@
 import type { DocumentSupplier } from "@/pages/InternalRequisitions/types"
 import type { TrackingType } from "@/pages/Products/types"
-import type { PurchaseOrderStatus } from "@/pages/PurchaseOrders/types"
+import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
 // Mirrors GoodsReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma, worked out by the server: needSerialNumbers
 // while a serial-tracked line has fewer serials than it received, else partiallyCompleted while something ordered is

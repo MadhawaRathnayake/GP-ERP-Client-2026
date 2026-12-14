@@ -12,7 +12,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-import { isCancelled as isInvoiceCancelled } from "@/pages/Invoices/types"
+import { isCancelled as isInvoiceCancelled } from "@/pages/MoneyDocuments/Invoices/types"
 
 import { useSalesOrders } from "./api"
 import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type SalesOrderSummary } from "./types"

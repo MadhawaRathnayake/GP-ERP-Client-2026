@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
-import type { VatMethod } from "@/lib/documentAmounts"
+import type { VatMethod } from "@/pages/MoneyDocuments/documentAmounts"
 import { http } from "@/lib/http"
 
 export interface Settings {

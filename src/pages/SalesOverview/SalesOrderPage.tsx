@@ -28,8 +28,8 @@ import {
   paymentMethodLabels,
   statusLabels as invoiceStatusLabels,
   typeLabels,
-} from "@/pages/Invoices/types"
-import { paymentTermsLabels } from "@/pages/Quotations/types"
+} from "@/pages/MoneyDocuments/Invoices/types"
+import { paymentTermsLabels } from "@/pages/MoneyDocuments/Quotations/types"
 
 import { useSalesOrder } from "./api"
 import { stageLabels, withStepLabels, type SalesOrder, type SalesOrderInvoice } from "./types"

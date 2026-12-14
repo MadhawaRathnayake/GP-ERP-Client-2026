@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-import type { SalesManager } from "@/pages/Quotations/types"
+import type { SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
 
 import type { NewRepair, Repair, RepairSummary, RepairUpdate } from "./types"
 

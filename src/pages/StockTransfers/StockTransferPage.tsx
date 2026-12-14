@@ -26,7 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useBranchName, useWarehouseName } from "@/pages/Admin/api"
 import { ApprovalHistory, ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
+import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 
 import { useApproveStockTransfer, useCancelStockTransfer, useRejectStockTransfer, useStockTransfer } from "./api"
 import { canShip, inTransit, isCancellable, isEditable, statusLabels, toSend, type StockTransfer } from "./types"

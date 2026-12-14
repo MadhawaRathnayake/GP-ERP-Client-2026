@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { typeLabels } from "@/pages/Invoices/types"
+import { typeLabels } from "@/pages/MoneyDocuments/Invoices/types"
 
 import { useDeliveryNote, useItemIssuers, useItemVerifiers, useSetItemIssuer, useSetItemVerifier } from "./api"
 import { DeliveryNoteProgress, DeliveryNoteStatusLabel } from "./DeliveryNotesPage"

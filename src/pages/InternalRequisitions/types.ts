@@ -1,4 +1,4 @@
-import type { PurchaseOrderStatus } from "@/pages/PurchaseOrders/types"
+import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { Supplier } from "@/pages/Suppliers/types"
 
 // Mirrors InternalRequisitionStatus in GP-ERP-Server/prisma/schema.prisma. Saving makes it pending (or approved at once

@@ -1,7 +1,7 @@
 import type { LifecycleStepState } from "@/components/LifecycleBar"
 import type { GoodsReceivedNoteStatus } from "@/pages/GoodsReceivedNotes/types"
 import type { InternalRequisitionStatus } from "@/pages/InternalRequisitions/types"
-import type { PurchaseOrderStatus } from "@/pages/PurchaseOrders/types"
+import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
 // A procurement order: an internal requisition with its purchase order (local only) and GRN, read from
 // GET /procurement-orders. Its id and number are the requisition's. The server works out the stage and the steps; the

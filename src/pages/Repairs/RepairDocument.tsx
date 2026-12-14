@@ -1,6 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
-import { company } from "@/pages/PurchaseOrders/types"
+import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { RepairReceivedNote } from "@/pages/RepairReceivedNotes/types"
 
 import { repairCustomerName, type Repair } from "./types"

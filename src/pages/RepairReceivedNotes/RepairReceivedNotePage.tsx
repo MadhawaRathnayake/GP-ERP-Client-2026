@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
-import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
+import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 
 import { useCancelRepairReceivedNote, useConfirmRepair, useRepairReceivedNote, useReopenRepairReceivedNote } from "./api"
 import {

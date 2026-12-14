@@ -1,6 +1,6 @@
 // `npm run check:amounts`: proves the client's preview of a document's amounts gives the server's figures to the cent.
-// It runs the worked examples shared with the server (src/lib/documentAmounts.cases.json) through
-// src/lib/documentAmounts.ts, and, when the server repo sits beside this one, fails if either file differs from the
+// It runs the worked examples shared with the server (src/pages/MoneyDocuments/documentAmounts.cases.json) through
+// src/pages/MoneyDocuments/documentAmounts.ts, and, when the server repo sits beside this one, fails if either file differs from the
 // server's copy. Rules: GP-ERP-Server/docs/decisions/document-amounts.md.
 import { existsSync, readFileSync } from "node:fs"
 import { describe, it } from "node:test"
@@ -15,7 +15,7 @@ import {
   type DocumentAmounts,
   type LineInput,
   type VatMethod,
-} from "../src/lib/documentAmounts.ts"
+} from "../src/pages/MoneyDocuments/documentAmounts.ts"
 
 interface CaseLine {
   quantity: number
@@ -32,7 +32,7 @@ interface Cases {
 }
 
 const read = (path: URL) => readFileSync(path, "utf8").replace(/\r\n/g, "\n")
-const clientFile = (name: string) => new URL(`../src/lib/${name}`, import.meta.url)
+const clientFile = (name: string) => new URL(`../src/pages/MoneyDocuments/${name}`, import.meta.url)
 const serverFile = (name: string) => new URL(`../../GP-ERP-Server/src/platform/money/${name}`, import.meta.url)
 
 const examples = JSON.parse(read(clientFile("documentAmounts.cases.json"))) as Cases
@@ -89,7 +89,7 @@ describe("same as the server's copy", () => {
   for (const name of ["documentAmounts.ts", "documentAmounts.cases.json"]) {
     it(name, (context) => {
       if (!existsSync(serverFile(name))) return context.skip("GP-ERP-Server isn't beside this repo")
-      assert.equal(read(clientFile(name)), read(serverFile(name)), `src/lib/${name} differs from the server's copy`)
+      assert.equal(read(clientFile(name)), read(serverFile(name)), `src/pages/MoneyDocuments/${name} differs from the server's copy`)
     })
   }
 })

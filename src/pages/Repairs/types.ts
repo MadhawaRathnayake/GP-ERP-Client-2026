@@ -1,4 +1,4 @@
-import type { InvoiceStatus } from "@/pages/Invoices/types"
+import type { InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 import type { RepairJobEvent, RepairReceivedNoteStatus } from "@/pages/RepairReceivedNotes/types"
 
 // Mirrors RepairStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md, D19–D21): a repair is made in

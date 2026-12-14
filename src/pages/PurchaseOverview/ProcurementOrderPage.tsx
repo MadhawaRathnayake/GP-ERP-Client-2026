@@ -23,7 +23,7 @@ import { Card } from "@/components/ui/card"
 import { useBranchName } from "@/pages/Admin/api"
 import { statusLabels as goodsReceivedNoteStatusLabels } from "@/pages/GoodsReceivedNotes/types"
 import { statusLabels as requisitionStatusLabels } from "@/pages/InternalRequisitions/types"
-import { isCancelled as isPurchaseOrderCancelled, statusLabels as purchaseOrderStatusLabels } from "@/pages/PurchaseOrders/types"
+import { isCancelled as isPurchaseOrderCancelled, statusLabels as purchaseOrderStatusLabels } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
 import { useProcurementOrder } from "./api"
 import { stageLabels, withStepLabels, type ProcurementOrder } from "./types"

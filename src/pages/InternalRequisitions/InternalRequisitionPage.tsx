@@ -25,12 +25,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
-import { PurchaseOrderStatusLabel } from "@/pages/PurchaseOrders/PurchaseOrdersPage"
-import { isCancelled as isCancelledOrder } from "@/pages/PurchaseOrders/types"
+import { PurchaseOrderStatusLabel } from "@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrdersPage"
+import { isCancelled as isCancelledOrder } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
 import { CreateGoodsReceivedNoteButton, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
-import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
+import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 
 import {
   useApproveInternalRequisition,

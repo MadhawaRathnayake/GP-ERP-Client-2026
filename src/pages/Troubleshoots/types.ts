@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import type { LifecycleStep } from "@/components/LifecycleBar"
-import { isCancelled, type InvoiceStatus } from "@/pages/Invoices/types"
+import { isCancelled, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 
 // Mirrors TroubleshootStatus in GP-ERP-Server/prisma/schema.prisma (docs/plans/after-sales.md §3.2): a warranty claim for
 // a faulty inverter. inProgress (the fault report is being made and sent to the manufacturer) → replacementConfirmed

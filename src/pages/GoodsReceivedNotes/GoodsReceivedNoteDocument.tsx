@@ -1,7 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
-import { company, deliverTo } from "@/pages/PurchaseOrders/types"
+import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
 import type { GoodsReceivedNote } from "./types"
 

@@ -25,7 +25,7 @@ import { useWarehouses } from "@/pages/Admin/api"
 import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import type { ProductRow } from "@/pages/Products/types"
-import { optionalAmount } from "@/pages/Quotations/lines"
+import { optionalAmount } from "@/pages/MoneyDocuments/lineForm"
 import { useRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { canCreateRepair, customerNameOf } from "@/pages/RepairReceivedNotes/types"
 

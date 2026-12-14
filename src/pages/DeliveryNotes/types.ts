@@ -1,4 +1,4 @@
-import type { InvoiceType } from "@/pages/Invoices/types"
+import type { InvoiceType } from "@/pages/MoneyDocuments/Invoices/types"
 
 // Mirrors DeliveryNoteStatus in GP-ERP-Server/prisma/schema.prisma. A draft is made when a sales or warranty invoice is
 // finalized; adding the item verifier, then the item issuer (a different user), issues it. Cancelling the invoice

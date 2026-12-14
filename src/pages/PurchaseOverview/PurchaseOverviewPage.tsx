@@ -12,7 +12,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-import { isCancelled as isPurchaseOrderCancelled } from "@/pages/PurchaseOrders/types"
+import { isCancelled as isPurchaseOrderCancelled } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
 import { useProcurementOrders } from "./api"
 import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type ProcurementOrderSummary } from "./types"

@@ -41,8 +41,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
-import { invoiceNumberOf, statusLabels as invoiceStatusLabels } from "@/pages/Invoices/types"
-import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
+import { invoiceNumberOf, statusLabels as invoiceStatusLabels } from "@/pages/MoneyDocuments/Invoices/types"
+import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 
 import { useCancelTroubleshoot, useConfirmReplacement, useDeleteTroubleshoot, useSetFee, useTroubleshoot } from "./api"
 import {
