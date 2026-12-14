@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, PlusIcon, SaveIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react"
-import { useMemo, useState, type ReactNode } from "react"
+import { CheckIcon, PlusIcon, SaveIcon, TriangleAlertIcon } from "lucide-react"
+import { useMemo, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
@@ -192,7 +192,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const next = steps.find((step) => !step.done)?.label
 
   // The optional details show only once added (or when an edited quotation already has them).
-  const [shown, setShown] = useState<Set<Extra>>(
+  const [visibleExtras, setVisibleExtras] = useState<Set<Extra>>(
     () =>
       new Set(
         (Object.keys(extras) as Extra[]).filter((key) =>
@@ -201,12 +201,12 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       ),
   )
   const addExtra = (key: Extra) => {
-    setShown((current) => new Set(current).add(key))
+    setVisibleExtras((current) => new Set(current).add(key))
     if (key === "validUntil") form.setValue("expires", true, { shouldDirty: true })
   }
   // Removing one clears it, so nothing hidden is saved.
   const removeExtra = (key: Extra) => {
-    setShown((current) => {
+    setVisibleExtras((current) => {
       const nextShown = new Set(current)
       nextShown.delete(key)
       return nextShown
@@ -341,7 +341,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                       )}
                     />
                   </dd>
-                  {shown.has("validUntil") && (
+                  {visibleExtras.has("validUntil") && (
                     <>
                       <dt className="text-muted-foreground">Valid until</dt>
                       <dd className="flex items-start gap-1">
@@ -422,10 +422,10 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
               highlight={next === "Products"}
             />
 
-            {(shown.has("deliveryLocation") || shown.has("terms") || shown.has("notes")) && (
+            {(visibleExtras.has("deliveryLocation") || visibleExtras.has("terms") || visibleExtras.has("notes")) && (
               <div className="grid gap-4 border-t pt-6 sm:grid-cols-2">
                 {(["deliveryLocation", "terms", "notes"] as const)
-                  .filter((key) => shown.has(key))
+                  .filter((key) => visibleExtras.has(key))
                   .map((key) => (
                     <FormField
                       key={key}
@@ -452,11 +452,11 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
               </div>
             )}
 
-            {shown.size < Object.keys(extras).length && (
+            {visibleExtras.size < Object.keys(extras).length && (
               <div className="flex flex-wrap items-center gap-2 border-t pt-5">
                 <span className="mr-1 text-sm text-muted-foreground">Add more:</span>
                 {(Object.keys(extras) as Extra[])
-                  .filter((key) => !shown.has(key))
+                  .filter((key) => !visibleExtras.has(key))
                   .map((key) => (
                     <Button key={key} type="button" variant="outline" size="sm" className="rounded-full border-dashed" onClick={() => addExtra(key)}>
                       <PlusIcon />
@@ -512,15 +512,3 @@ function RemoveExtra({ label, onClick }: { label: string; onClick: () => void })
   )
 }
 
-// One labelled detail in the panel next to the customer dropdown. Also on the invoice form.
-export function CustomerDetail({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-2 sm:px-4 sm:first:pl-1">
-      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
-      <div className="min-w-0 space-y-1">
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs break-words text-muted-foreground">{children}</p>
-      </div>
-    </div>
-  )
-}

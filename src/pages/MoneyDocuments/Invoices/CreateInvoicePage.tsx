@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckIcon, MailIcon, MapPinIcon, PhoneIcon, SaveIcon, TriangleAlertIcon, UserIcon } from "lucide-react"
+import { CheckIcon, MailIcon, MapPinIcon, PhoneIcon, SaveIcon, TriangleAlertIcon, UserIcon, type LucideIcon } from "lucide-react"
 import { useMemo, type BaseSyntheticEvent, type ReactNode } from "react"
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
@@ -26,7 +26,6 @@ import { fromCents, previewAmounts, toCents, vatRateFor } from "@/pages/MoneyDoc
 import { TotalsChangedDialog } from "@/pages/MoneyDocuments/TotalsChangedDialog"
 import { useTotalsCheck } from "@/pages/MoneyDocuments/totalsCheck"
 import { useQuotation } from "@/pages/MoneyDocuments/Quotations/api"
-import { CustomerDetail } from "@/pages/MoneyDocuments/Quotations/CreateQuotationPage"
 import { useProducts } from "@/pages/Products/api"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { type Quotation, type QuotationItem, type SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
@@ -74,9 +73,9 @@ interface InvoiceFormProps {
   submitLabel: string
   pending: boolean
   source: InvoiceSource
-  // header is set only for an invoice made without a quotation. Rejects when the server refuses, so the form can show
-  // the server's figures when they differ from its own.
-  onSubmit: (fields: InvoiceFields, header: DirectHeader | null) => Promise<unknown>
+  // header: what the form holds for it; only an invoice made without a quotation sends it. Rejects when the server
+  // refuses, so the form can show the server's figures when they differ from its own.
+  onSubmit: (fields: InvoiceFields, header: DirectHeader) => Promise<unknown>
 }
 
 export function CreateInvoicePage() {
@@ -149,11 +148,9 @@ function CreateDirect() {
       submitLabel="Save as draft"
       pending={createInvoice.isPending}
       source={{ kind: "direct", salesManagers: salesManagers.data }}
-      onSubmit={async (fields, header) => {
-        if (!header) return
-        const created = await createInvoice.mutateAsync({ ...header, ...fields })
-        navigate(`/invoices/${created.id}`)
-      }}
+      onSubmit={(fields, header) =>
+        createInvoice.mutateAsync({ ...header, ...fields }).then((created) => navigate(`/invoices/${created.id}`))
+      }
     />
   )
 }
@@ -216,20 +213,6 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
     })
   }
   const lineValues = useWatch({ control: form.control, name: "lines" })
-  // The required details, in the order the sheet asks for them; the first one missing is highlighted (as on the
-  // quotation form).
-  const [customerId, salesManagerId, paymentMethod] = useWatch({
-    control: form.control,
-    name: ["customerId", "salesManagerId", "paymentMethod"],
-  })
-  const steps = [
-    { label: "Customer", done: customerId !== "" },
-    { label: "Sales manager", done: salesManagerId !== "" },
-    { label: "Products", done: lineValues.length > 0 },
-    { label: "Payment method", done: paymentMethod !== "" },
-  ]
-  const next = steps.find((step) => !step.done)?.label
-
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
   const quotationPrice = (productId: string) => quotationLines.find((line) => line.productId === productId)?.unitPrice
   // The figures the server will save, worked out the same way (MoneyDocuments/preview.ts), with the VAT rates
@@ -261,20 +244,30 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
       items: values.lines.map(toItemInput),
       expectedGrandTotal,
     }
-    onSubmit(
-      fields,
-      source.kind === "direct"
-        ? {
-            customerId: values.customerId,
-            salesManagerId: values.salesManagerId,
-            deliveryLocation: values.deliveryLocation || null,
-          }
-        : null,
-    ).catch(totalsCheck.onSaveError(values, shown))
+    onSubmit(fields, {
+      customerId: values.customerId,
+      salesManagerId: values.salesManagerId,
+      deliveryLocation: values.deliveryLocation || null,
+    }).catch(totalsCheck.onSaveError(values, shown))
   }
+
+  // The required details, in the order the sheet asks for them; the first one missing is highlighted (as on the
+  // quotation form). Shown only on an invoice without a quotation, where they are filled in on the form.
+  const [customerId, salesManagerId, paymentMethod] = useWatch({
+    control: form.control,
+    name: ["customerId", "salesManagerId", "paymentMethod"],
+  })
+  const steps = [
+    { label: "Customer", done: customerId !== "" },
+    { label: "Sales manager", done: salesManagerId !== "" },
+    { label: "Products", done: lineValues.length > 0 },
+    { label: "Payment method", done: paymentMethod !== "" },
+  ]
+  const next = steps.find((step) => !step.done)?.label
 
   // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
   const changed = totalsCheck.changed
+  const saveDisabled = pending || (invoice !== undefined && !form.formState.isDirty)
   const linesEditor = (
     <LinesEditor
       preview={preview}
@@ -288,49 +281,49 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
 
   return (
     <Form {...form}>
-      {/* Also at the end of the form. The top bar is outside the <form>; `form` ties the button to it. */}
       <TopBarActions>
+        {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
         <TopBarButton
           tone="main"
           type="submit"
           form="invoice-form"
           icon={SaveIcon}
           label={pending ? "Saving…" : submitLabel}
-          disabled={pending || (invoice !== undefined && !form.formState.isDirty)}
+          disabled={saveDisabled}
         />
       </TopBarActions>
       <form id="invoice-form" onSubmit={form.handleSubmit(submit, showFirstError)} className={cn("space-y-4", source.kind === "direct" && "mx-auto max-w-6xl space-y-5")}>
         {source.kind === "direct" ? (
           <>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
-              {steps.map((step, index) => (
-                <li key={step.label} className="flex items-center gap-2">
-                  {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
-                  <span
-                    className={cn(
-                      "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
-                      step.done
-                        ? "bg-status-confirmed text-background"
-                        : step.label === next
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {step.done ? <CheckIcon className="size-3" /> : index + 1}
-                  </span>
-                  <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
-                    {step.label}
-                    <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <DirectInvoiceSheet form={form} salesManagers={source.salesManagers}>
-            {linesEditor}
-          </DirectInvoiceSheet>
+            <div className="space-y-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+              <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
+                {steps.map((step, index) => (
+                  <li key={step.label} className="flex items-center gap-2">
+                    {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
+                    <span
+                      className={cn(
+                        "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
+                        step.done
+                          ? "bg-status-confirmed text-background"
+                          : step.label === next
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {step.done ? <CheckIcon className="size-3" /> : index + 1}
+                    </span>
+                    <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
+                      {step.label}
+                      <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <DirectInvoiceSheet form={form} salesManagers={source.salesManagers}>
+              {linesEditor}
+            </DirectInvoiceSheet>
           </>
         ) : (
           <>
@@ -359,9 +352,10 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
           </>
         )}
 
-        <div className="flex items-center justify-end gap-3">
+        {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {hasErrors && <p className="text-sm text-destructive">Fill in the fields marked in red above.</p>}
-          <Button type="submit" variant="positive" disabled={pending || (invoice !== undefined && !form.formState.isDirty)}>
+          <Button type="submit" variant="positive" disabled={saveDisabled}>
             <SaveIcon />
             {pending ? "Saving…" : submitLabel}
           </Button>
@@ -376,8 +370,9 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
           pending={pending}
           onClose={totalsCheck.clear}
           onSave={() => {
+            const { values, figures } = changed
             totalsCheck.clear()
-            save(changed.values, changed.figures.grandTotal, null)
+            save(values, figures.grandTotal, null)
           }}
         />
       )}
@@ -756,6 +751,19 @@ function SheetRow({
         {required && <RequiredMark />}
       </span>
       <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+// One labelled detail in the panel next to the customer.
+function CustomerDetail({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-2 sm:px-4 sm:first:pl-1">
+      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div className="min-w-0 space-y-1">
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs break-words text-muted-foreground">{children}</p>
+      </div>
     </div>
   )
 }
