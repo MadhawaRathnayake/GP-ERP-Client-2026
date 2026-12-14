@@ -5,7 +5,7 @@ import { useMemo, useState, type ComponentProps } from "react"
 import type { GridFeatures } from "@/components/DataGrid"
 import { PickerDialog, PickerField } from "@/components/PickerDialog"
 import { Button } from "@/components/ui/button"
-import { CountryName } from "@/pages/Countries/CountrySelect"
+import { countryName } from "@/app/countries"
 
 import { useSuppliers } from "./api"
 import type { SupplierRow } from "./types"
@@ -19,7 +19,7 @@ const columns = columnHelper.columns([
     cell: (info) => <div className="max-w-64 whitespace-normal">{info.getValue()}</div>,
   }),
   columnHelper.accessor((supplier) => supplier.city ?? "", { id: "city", header: "City" }),
-  columnHelper.accessor("country", { header: "Country", cell: (info) => <CountryName code={info.getValue()} /> }),
+  columnHelper.accessor("country", { header: "Country", cell: (info) => countryName(info.getValue()) }),
   columnHelper.accessor((supplier) => supplier.phones.join(", "), {
     id: "phones",
     header: "Phones",

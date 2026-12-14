@@ -40,7 +40,7 @@ export function EditInvoicePage() {
             pending={updateInvoice.isPending}
             source={{ kind: "invoice", invoice: invoice.data }}
             onSubmit={(fields) =>
-              updateInvoice.mutate({ id: invoice.data.id, ...fields }, { onSuccess: () => navigate(`/invoices/${id}`) })
+              updateInvoice.mutateAsync({ id: invoice.data.id, ...fields }).then(() => navigate(`/invoices/${id}`))
             }
           />
         </>

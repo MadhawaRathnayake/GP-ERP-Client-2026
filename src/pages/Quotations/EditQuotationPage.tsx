@@ -44,7 +44,7 @@ export function EditQuotationPage() {
           salesManagers={salesManagers.data}
           quotation={quotation.data}
           onSubmit={(changes) =>
-            updateQuotation.mutate({ id: quotation.data.id, ...changes }, { onSuccess: () => navigate(`/quotations/${id}`) })
+            updateQuotation.mutateAsync({ id: quotation.data.id, ...changes }).then(() => navigate(`/quotations/${id}`))
           }
         />
       )}

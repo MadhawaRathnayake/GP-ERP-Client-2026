@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
+import { serverFiguresOf } from "@/pages/Quotations/lines"
 import type { SalesManager } from "@/pages/Quotations/types"
 
 import {
@@ -156,6 +157,8 @@ export function useCreateInvoice() {
       toast.success(`Created draft invoice ${invoiceNumberOf(invoice)}`)
     },
     onError: (error) => {
+      // The form shows the server's figures in a dialog instead.
+      if (serverFiguresOf(error)) return
       toast.error(`Could not create invoice: ${error.message}`)
     },
   })
@@ -174,6 +177,8 @@ export function useCreateDirectInvoice() {
       toast.success(`Created draft invoice ${invoiceNumberOf(invoice)}`)
     },
     onError: (error) => {
+      // The form shows the server's figures in a dialog instead.
+      if (serverFiguresOf(error)) return
       toast.error(`Could not create invoice: ${error.message}`)
     },
   })
@@ -192,6 +197,8 @@ export function useUpdateInvoice() {
       toast.success(`Saved invoice ${invoiceNumberOf(invoice)}`)
     },
     onError: (error) => {
+      // The form shows the server's figures in a dialog instead.
+      if (serverFiguresOf(error)) return
       toast.error(`Could not save invoice: ${error.message}`)
     },
   })

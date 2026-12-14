@@ -1,6 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
-import { HOME_COUNTRY } from "@/pages/Countries/api"
 
 import { paymentTermsLabels, type DocumentCustomer, type Quotation } from "./types"
 
@@ -64,10 +63,10 @@ const formatDate = (day: string) => {
   return `${month}/${date}/${year}`
 }
 
-// The old address was one line, with the country's name added unless it's Sri Lanka.
+// The old address was one line, with the country's name added; the page passes "" for the company's own country (useAddressCountry).
 function documentAddress(customer: DocumentCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
-  return customer.country === HOME_COUNTRY ? address : [address, countryName].filter(Boolean).join(", ")
+  return [address, countryName].filter(Boolean).join(", ")
 }
 
 // The PDF can only draw PNG and JPEG images; anything else shows "N/A", as a missing image does.
@@ -84,8 +83,8 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
   const summaryLabelWidth = hasDiscounts ? "74%" : "66%"
   // The old Subtotal is the lines after their discounts, before VAT.
   const afterDiscounts = quotation.subtotal - quotation.discountTotal
-  // Every line takes the VAT rate from the settings when it's saved, so they share one.
-  const vatRate = items[0]?.taxRate ?? 0
+  // Lines can have different rates (a product's own rate), so every rate on the quotation is named.
+  const vatRate = [...new Set(items.map((item) => item.taxRate))].join("% / ")
 
   const summaryRow = (label: string, value: number) => (
     <View style={[styles.tableRow, styles.quoteTable]} wrap={false}>

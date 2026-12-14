@@ -1,12 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { MailIcon, MapPinIcon, PhoneIcon, PlusIcon, SaveIcon, Trash2Icon, TriangleAlertIcon, UserIcon } from "lucide-react"
-import { useMemo, useState, type BaseSyntheticEvent, type ReactNode } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Fragment, useMemo, useState, type BaseSyntheticEvent, type ReactNode } from "react"
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 
 import { useCan, useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
+import { LineBreakdown, TotalsChangedDialog, type ServerFigures } from "@/components/DocumentAmounts"
 import { PageLoader } from "@/components/PageLoader"
 import { NoAccessPage, QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -17,12 +19,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import type { DocumentAmounts } from "@/lib/documentAmounts"
 import { useCustomers } from "@/pages/Customers/api"
 import { useProducts } from "@/pages/Products/api"
 import type { ProductRow } from "@/pages/Products/types"
 import { useQuotation } from "@/pages/Quotations/api"
 import { CustomerDetail, TableLineProduct, type LineProduct } from "@/pages/Quotations/CreateQuotationPage"
-import { lineAmounts, lineSchema } from "@/pages/Quotations/lines"
+import { fromCents, lineSchema, previewAmounts, serverFiguresOf, toCents, vatRateFor } from "@/pages/Quotations/lines"
 import { ProductPickerDialog } from "@/pages/Products/ProductPicker"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { paymentTermsLabels, type Quotation, type QuotationItem, type SalesManager } from "@/pages/Quotations/types"
@@ -72,8 +75,9 @@ interface InvoiceFormProps {
   submitLabel: string
   pending: boolean
   source: InvoiceSource
-  // header is set only for an invoice made without a quotation.
-  onSubmit: (fields: InvoiceFields, header: DirectHeader | null) => void
+  // header is set only for an invoice made without a quotation. Rejects when the server refuses, so the form can show
+  // the server's figures when they differ from its own.
+  onSubmit: (fields: InvoiceFields, header: DirectHeader | null) => Promise<unknown>
 }
 
 export function CreateInvoicePage() {
@@ -122,10 +126,9 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
       pending={createInvoice.isPending}
       source={{ kind: "quotation", quotation: quotation.data }}
       onSubmit={(fields) =>
-        createInvoice.mutate(
-          { quotationId: quotation.data.id, ...fields },
-          { onSuccess: (created) => navigate(`/invoices/${created.id}`) },
-        )
+        createInvoice
+          .mutateAsync({ quotationId: quotation.data.id, ...fields })
+          .then((created) => navigate(`/invoices/${created.id}`))
       }
     />
   )
@@ -147,10 +150,11 @@ function CreateDirect() {
       submitLabel="Save as draft"
       pending={createInvoice.isPending}
       source={{ kind: "direct", salesManagers: salesManagers.data }}
-      onSubmit={(fields, header) =>
-        header &&
-        createInvoice.mutate({ ...header, ...fields }, { onSuccess: (created) => navigate(`/invoices/${created.id}`) })
-      }
+      onSubmit={async (fields, header) => {
+        if (!header) return
+        const created = await createInvoice.mutateAsync({ ...header, ...fields })
+        navigate(`/invoices/${created.id}`)
+      }}
     />
   )
 }
@@ -176,8 +180,14 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
   const { data: me } = useMe()
   const { data: settings } = useSettings()
   const products = useProducts()
+  const queryClient = useQueryClient()
   const [pickerOpen, setPickerOpen] = useState(false)
-  const vatRate = settings?.vatRate ?? 0
+  // Set when the server's figures differ from the form's: nothing was saved, and a dialog shows them.
+  const [changedFigures, setChangedFigures] = useState<{
+    figures: ServerFigures
+    values: InvoiceValues
+    shown: DocumentAmounts | null
+  } | null>(null)
   const header: Header | null =
     source.kind === "quotation" ? source.quotation : source.kind === "invoice" ? source.invoice : null
   const invoice = source.kind === "invoice" ? source.invoice : undefined
@@ -233,12 +243,23 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
     }
   }
   const quotationPrice = (productId: string) => quotationLines.find((line) => line.productId === productId)?.unitPrice
-  const amounts = lineValues.map((line) => lineAmounts(line, vatRate))
-  const sum = (pick: (line: ReturnType<typeof lineAmounts>) => number) => amounts.reduce((total, line) => total + pick(line), 0)
-  const totals: [string, number][] = [
-    ["Subtotal", sum((line) => line.subtotal)],
-    ["Discount", -sum((line) => line.discount)],
-    [`VAT (${vatRate}%)`, sum((line) => line.tax)],
+  // The figures the server will save, worked out the same way (Quotations/lines.ts previewAmounts), with the VAT rates
+  // it will use (GP-ERP-Server docs/plans/document-amounts.md D8): a product on the quotation keeps the quotation's
+  // rate; any other follows the quotation's method, or for an invoice without a quotation the company setting now.
+  const quotationVatMethod = source.kind === "quotation" ? source.quotation.vatMethod : invoice?.quotation?.vatMethod
+  const rateOf = (line: { productId: string }) => {
+    if (!settings) return 0n
+    const quoted = quotationLines.find((quotationLine) => quotationLine.productId === line.productId)?.taxRate
+    if (quoted !== undefined) return toCents(quoted)
+    return vatRateFor({ vatRate: settings.vatRate, vatMethod: quotationVatMethod ?? settings.vatMethod }, productsById.get(line.productId)?.vatRate)
+  }
+  const preview = settings ? previewAmounts(lineValues, rateOf) : null
+  const rates = new Set(preview?.lines.map((line) => line.vatRate))
+  const onlyRate = rates.size === 1 ? [...rates][0] : undefined
+  const totals: [string, bigint | undefined][] = [
+    ["Subtotal", preview?.subtotal],
+    ["Discount", preview ? -preview.discount : undefined],
+    [onlyRate === undefined ? "VAT" : `VAT (${fromCents(onlyRate)}%)`, preview?.vat],
   ]
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
@@ -257,6 +278,12 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
   }
 
   const submit = (values: InvoiceValues) => {
+    const shown = settings ? previewAmounts(values.lines, rateOf) : null
+    save(values, shown ? fromCents(shown.grandTotal) : undefined, shown)
+  }
+
+  // expectedGrandTotal: the total the user saw (`shown`). The server saves only if its own is the same, to the cent.
+  const save = (values: InvoiceValues, expectedGrandTotal: number | undefined, shown: DocumentAmounts | null) => {
     // The schema refuses an empty payment method; this only narrows its type.
     if (values.paymentMethod === "") return
     const fields: InvoiceFields = {
@@ -275,6 +302,7 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
           discountValue,
         }
       }),
+      expectedGrandTotal,
     }
     onSubmit(
       fields,
@@ -286,7 +314,14 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
             deliveryLocation: values.deliveryLocation || null,
           }
         : null,
-    )
+    ).catch((error: unknown) => {
+      // Any other error was already shown by the save's own message.
+      const figures = serverFiguresOf(error)
+      if (!figures) return
+      setChangedFigures({ figures, values, shown })
+      // A VAT rate changed: the next preview uses the new settings.
+      void queryClient.invalidateQueries({ queryKey: ["settings"] })
+    })
   }
 
   return (
@@ -423,99 +458,119 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
                     const quoted = quotationPrice(line.productId)
                     // The server refuses to invoice more than is available; warn before saving.
                     const short = available !== undefined && Number(lineValues[index]?.quantity) > available
+                    const figures = preview?.lines[index]
                     return (
-                      <TableRow key={line.id}>
-                        <TableLineProduct sku={line.sku} title={line.description} product={lineProduct(line.productId)} />
-                        <TableCell className={short ? "text-right font-medium text-destructive" : "text-right"}>
-                          {available ?? "—"}
-                        </TableCell>
-                        <TableCell className="text-right text-muted-foreground">
-                          {quoted === undefined ? "—" : format.money(quoted)}
-                        </TableCell>
-                        <TableCell className="text-right">{format.money(line.price)}</TableCell>
-                        <TableCell>
-                          <FormField
-                            control={form.control}
-                            name={`lines.${index}.specialPrice`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormControl>
-                                  <Input className="w-28" inputMode="decimal" placeholder="—" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <FormField
-                            control={form.control}
-                            name={`lines.${index}.quantity`}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormControl>
-                                  <Input className="w-20" inputMode="numeric" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
+                      <Fragment key={line.id}>
+                        <TableRow className="border-b-0">
+                          <TableLineProduct sku={line.sku} title={line.description} product={lineProduct(line.productId)} />
+                          <TableCell className={short ? "text-right font-medium text-destructive" : "text-right"}>
+                            {available ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {quoted === undefined ? "—" : format.money(quoted)}
+                          </TableCell>
+                          <TableCell className="text-right">{format.money(line.price)}</TableCell>
+                          <TableCell>
                             <FormField
                               control={form.control}
-                              name={`lines.${index}.discount`}
+                              name={`lines.${index}.specialPrice`}
                               render={({ field }) => (
                                 <FormItem>
                                   <FormControl>
-                                    <Input className="w-24" inputMode="decimal" placeholder="0" {...field} />
+                                    <Input className="w-28" inputMode="decimal" placeholder="—" {...field} />
                                   </FormControl>
                                   <FormMessage />
                                 </FormItem>
                               )}
                             />
+                          </TableCell>
+                          <TableCell>
                             <FormField
                               control={form.control}
-                              name={`lines.${index}.discountType`}
+                              name={`lines.${index}.quantity`}
                               render={({ field }) => (
                                 <FormItem>
-                                  <Select
-                                    value={field.value}
-                                    onValueChange={(value) => {
-                                      field.onChange(value)
-                                      void form.trigger(`lines.${index}.discount`)
-                                    }}
-                                  >
-                                    <FormControl>
-                                      <SelectTrigger>
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                      <SelectItem value="percentage">%</SelectItem>
-                                      <SelectItem value="fixed">Amount</SelectItem>
-                                    </SelectContent>
-                                  </Select>
+                                  <FormControl>
+                                    <Input className="w-20" inputMode="numeric" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
                                 </FormItem>
                               )}
                             />
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">{amounts[index] && format.money(amounts[index].total)}</TableCell>
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive"
-                            aria-label={`Remove ${line.sku}`}
-                            onClick={() => lines.remove(index)}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <FormField
+                                control={form.control}
+                                name={`lines.${index}.discount`}
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormControl>
+                                      <Input className="w-24" inputMode="decimal" placeholder="0" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                              <FormField
+                                control={form.control}
+                                name={`lines.${index}.discountType`}
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <Select
+                                      value={field.value}
+                                      onValueChange={(value) => {
+                                        field.onChange(value)
+                                        void form.trigger(`lines.${index}.discount`)
+                                      }}
+                                    >
+                                      <FormControl>
+                                        <SelectTrigger>
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                      </FormControl>
+                                      <SelectContent>
+                                        <SelectItem value="percentage">%</SelectItem>
+                                        <SelectItem value="fixed">Amount</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  </FormItem>
+                                )}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">{figures && format.money(fromCents(figures.total))}</TableCell>
+                          <TableCell>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive"
+                              aria-label={`Remove ${line.sku}`}
+                              onClick={() => lines.remove(index)}
+                            >
+                              <Trash2Icon />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                        {/* How the line's amount is made up, as the server works it out: discount first, then VAT. */}
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={15} className="pt-0 pb-3">
+                            {figures ? (
+                              <LineBreakdown
+                                subtotal={fromCents(figures.subtotal)}
+                                discount={fromCents(figures.discount)}
+                                taxable={fromCents(figures.taxable)}
+                                vatRate={fromCents(figures.vatRate)}
+                                vat={fromCents(figures.vat)}
+                                total={fromCents(figures.total)}
+                              />
+                            ) : (
+                              <p className="text-xs text-muted-foreground">The breakdown shows once the line&apos;s figures are filled in correctly.</p>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      </Fragment>
                     )
                   })}
                 </TableBody>
@@ -527,14 +582,16 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
               </p>
             )}
             <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-right text-sm">
+              {/* A preview; the saved invoice's totals come from the server. */}
               {totals.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd>{format.money(value)}</dd>
+                  {/* "|| 0" keeps a zero discount from showing as -0.00. */}
+                  <dd>{value === undefined ? "—" : format.money(fromCents(value) || 0)}</dd>
                 </div>
               ))}
               <dt className="border-t pt-2 text-base font-semibold">Total</dt>
-              <dd className="border-t pt-2 text-base font-semibold">{format.money(sum((line) => line.total))}</dd>
+              <dd className="border-t pt-2 text-base font-semibold">{preview ? format.money(fromCents(preview.grandTotal)) : "—"}</dd>
             </dl>
             <Button type="button" className="w-full" onClick={() => setPickerOpen(true)}>
               <PlusIcon />
@@ -557,6 +614,21 @@ export function InvoiceForm({ title, submitLabel, pending, source, onSubmit }: I
           </Button>
         </div>
       </form>
+
+      {changedFigures && (
+        <TotalsChangedDialog
+          figures={changedFigures.figures}
+          shown={changedFigures.shown}
+          descriptions={changedFigures.values.lines.map((line) => line.description)}
+          pending={pending}
+          onClose={() => setChangedFigures(null)}
+          onSave={() => {
+            const { values, figures } = changedFigures
+            setChangedFigures(null)
+            save(values, figures.grandTotal, null)
+          }}
+        />
+      )}
     </Form>
   )
 }

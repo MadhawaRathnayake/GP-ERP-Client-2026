@@ -145,10 +145,7 @@ export interface CurrentUser {
   email: string
   roleId: string
   roleName: string
-  // Where the user works; the documents they make get this branch. code: "01", "02", …
   branch: { id: number; code: string; name: string }
-  // The one Super Admin: has every permission and is the only one who gives Settings, Dropdowns, Approvals and
-  // Branches.
   isSuperAdmin: boolean
   permissions: PermissionKey[]
 }
@@ -163,7 +160,6 @@ async function fetchMe(): Promise<CurrentUser> {
   return data
 }
 
-// A 401 means "not signed in", so it is not retried. Refetches on window focus pick up role changes.
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false })
 }
@@ -197,7 +193,6 @@ export function useLogout() {
   const navigate = useNavigate()
   return useMutation({
     mutationFn: () => http.post("/auth/logout"),
-    // The server always ends the session, so leave the app even if the request failed (e.g. offline).
     onSettled: () => {
       navigate("/login", { replace: true })
       queryClient.clear()

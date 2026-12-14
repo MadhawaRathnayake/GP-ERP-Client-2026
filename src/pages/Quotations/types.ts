@@ -1,3 +1,5 @@
+import type { VatMethod } from "@/lib/documentAmounts"
+
 // Mirrors QuotationStatus in GP-ERP-Server/prisma/schema.prisma. Every saved quotation is active; users move it to
 // cancelled, creditConfirmed or paymentConfirmed and back. Cancelling a confirmed one makes the server store
 // cancelledAfterCredit / cancelledAfterPayment. invoiceCreated is set by invoicing and locks it. autoCancelled is set by
@@ -94,6 +96,10 @@ export interface QuotationSummary {
   discountTotal: number
   taxTotal: number
   grandTotal: number
+  // How its lines' VAT rates were chosen, and how its amounts were worked out (GP-ERP-Server
+  // docs/decisions/document-amounts.md: version 1 rounded each line's VAT on its own).
+  vatMethod: VatMethod
+  calculationVersion: number
   // notes are internal; terms are for the customer.
   notes: string | null
   terms: string | null
@@ -146,6 +152,9 @@ export interface NewQuotation {
   isPreOrdered: boolean
   // At least one.
   items: QuotationItemInput[]
+  // Not saved: the grand total the form showed. The server saves only if its own is the same, to the cent; otherwise
+  // it answers 409 TOTALS_CHANGED with its figures (lines.ts serverFiguresOf).
+  expectedGrandTotal?: number
 }
 
 // `items` replaces every line. Only an active quotation can change anything but its status and isDeleted.
@@ -153,5 +162,6 @@ export type QuotationUpdate = Partial<NewQuotation & { status: SettableStatus; i
 
 // A saved line was given a special price when its price differs from the product's price kept beside it.
 export function hasSpecialPrice(item: Pick<QuotationItem, "unitPrice" | "listPrice">) {
-  return item.listPrice !== null && item.unitPrice !== item.listPrice
+  // undefined, not only null: a response the server cached before list prices were kept doesn't have the field.
+  return item.listPrice !== null && item.listPrice !== undefined && item.unitPrice !== item.listPrice
 }

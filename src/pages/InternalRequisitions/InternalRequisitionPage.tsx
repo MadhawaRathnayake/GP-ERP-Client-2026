@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { PurchaseOrderStatusLabel } from "@/pages/PurchaseOrders/PurchaseOrdersPage"
 import { isCancelled as isCancelledOrder } from "@/pages/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
@@ -43,7 +43,7 @@ import { isCancelled, isEditable, type Approval } from "./types"
 
 export function InternalRequisitionPage() {
   const { id = "" } = useParams()
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const can = useCan()
   const format = useFormat()
   const { data: requisition, isPending, isError, error } = useInternalRequisition(id)
@@ -188,7 +188,7 @@ export function InternalRequisitionPage() {
             fileName={`${requisition.internalRequisitionNumber}.pdf`}
             document={() =>
               import("./InternalRequisitionDocument").then((module) =>
-                <module.InternalRequisitionDocument requisition={requisition} countryName={countryName(requisition.supplier.country)} />,
+                <module.InternalRequisitionDocument requisition={requisition} countryName={addressCountry(requisition.supplier.country)} />,
               )
             }
           />

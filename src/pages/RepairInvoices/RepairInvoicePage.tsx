@@ -26,7 +26,7 @@ import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useBranchName } from "@/pages/Admin/api"
-import { useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { invoiceNumberOf, isCancelled, paymentMethodLabels, statusLabels, type InvoiceStatus } from "@/pages/Invoices/types"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
@@ -55,7 +55,7 @@ export function RepairInvoicePage() {
   const can = useCan()
   const format = useFormat()
   const { data: settings } = useSettings()
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const { data: invoice, isPending, isError, error } = useRepairInvoice(id)
   const branchName = useBranchName(invoice?.branchId)
   const confirmPayment = useConfirmRepairInvoicePayment()
@@ -156,7 +156,7 @@ export function RepairInvoicePage() {
             fileName={`${number} ${customer.name}.pdf`}
             document={() =>
               import("./RepairInvoiceDocument").then((module) => (
-                <module.RepairInvoiceDocument invoice={invoice} invoiceDate={invoiceDate} countryName={countryName(customer.country)} />
+                <module.RepairInvoiceDocument invoice={invoice} invoiceDate={invoiceDate} countryName={addressCountry(customer.country)} />
               ))
             }
           />

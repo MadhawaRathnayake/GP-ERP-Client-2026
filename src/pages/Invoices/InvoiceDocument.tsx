@@ -1,6 +1,5 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
-import { HOME_COUNTRY } from "@/pages/Countries/api"
 import { warrantyLabel } from "@/pages/Products/types"
 
 import { invoiceNumberOf, paymentMethodLabels, type Invoice, type InvoiceCustomer } from "./types"
@@ -63,10 +62,10 @@ const formatDay = (day: string) => {
   return `${month}/${date}/${year}`
 }
 
-// The old address was one line, with the country's name added unless it's Sri Lanka.
+// The old address was one line, with the country's name added; the page passes "" for the company's own country (useAddressCountry).
 function documentAddress(customer: InvoiceCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
-  return customer.country === HOME_COUNTRY ? address : [address, countryName].filter(Boolean).join(", ")
+  return [address, countryName].filter(Boolean).join(", ")
 }
 
 const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
@@ -117,8 +116,8 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
   const isService = invoice.type === "service"
   const isTypeWithReferences = invoice.type === "warranty" || isService
   const hasDiscount = !isService && items.some((item) => item.discountType !== "none")
-  // Every line takes the VAT rate from the settings when it's saved, so they share one.
-  const vatRate = (isService ? invoice.serviceTaxRate : items[0]?.taxRate) ?? 0
+  // Lines can have different rates (a product's own rate), so every rate on the invoice is named.
+  const vatRate = isService ? String(invoice.serviceTaxRate ?? 0) : [...new Set(items.map((item) => item.taxRate))].join("% / ")
   const totalValueOfSupply = invoice.subtotal - invoice.discountTotal
   const purchaserTin = customer.tinNumber || customer.vatNumber?.split("-")[0] || "N/A"
   const modeOfPayment = invoice.paymentMethod

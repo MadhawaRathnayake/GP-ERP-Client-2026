@@ -39,7 +39,12 @@ GP ERP holds the company's money and stock. Every design and every change follow
   `Decimal(14, 2)`. Totals, VAT, discounts and costs shown for a saved record are the server's numbers, shown as they
   are, formatted only with `format.money`.
 - Amounts the client calculates (a form's totals, a VAT preview) are previews only. They are never sent to the server
-  as totals and never written into cached data.
+  as totals and never written into cached data. The quotation and invoice forms preview with `lib/documentAmounts.ts`,
+  an exact copy of the server's `#money/documentAmounts.ts` (rules: `../GP-ERP-Server/docs/decisions/document-amounts.md`;
+  `npm run check:amounts` proves the copy and the shared examples): never edit it here alone. They send the total they
+  showed as `expectedGrandTotal`, a check only: when the server's differs it saves nothing and the form shows
+  `TotalsChangedDialog`. Other forms still preview with `lineAmounts` (`pages/Quotations/lines.ts`), matching their
+  server's version 1.
 - Loading, caching, syncing, merging and showing data never round, convert or recalculate an amount. A cached row
   holds exactly what the server sent.
 - Rounding rules, VAT calculation, decimal precision and how amounts are stored or sent change only with the user's
@@ -136,6 +141,7 @@ src/
 │  ├─ WarehouseSelect.tsx ← the warehouse a worker picks where goods are handled
 │  ├─ PickerDialog.tsx   ← picking a record: PickerDialog (search + grid) and PickerField (the form field)
 │  ├─ FormSection.tsx    ← create/edit form sections (title left, fields right) and the required-field star
+│  ├─ DocumentAmounts.tsx ← a quotation's or invoice's amounts: LineBreakdown (a line's figures) and TotalsChangedDialog
 │  └─ ui/                ← shadcn components (generated; do not edit by hand)
 ├─ app/              ← Infrastructure (layout, providers). Rarely touched.
 │  ├─ auth.ts             ← signed-in user (`useMe`), `useCan(permission)`, login/logout, `PermissionKey`

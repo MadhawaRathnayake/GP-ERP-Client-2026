@@ -10,7 +10,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useBranchName } from "@/pages/Admin/api"
-import { useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { ApprovalHistory, ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
@@ -30,7 +30,7 @@ function discountLabel(item: PurchaseOrderItem, money: (value: number) => string
 
 export function PurchaseOrderPage() {
   const { id = "" } = useParams()
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const can = useCan()
   const format = useFormat()
   const { data: order, isPending, isError, error } = usePurchaseOrder(id)
@@ -156,7 +156,7 @@ export function PurchaseOrderPage() {
               fileName={`${order.purchaseOrderNumber}.pdf`}
               document={() =>
                 import("./PurchaseOrderDocument").then((module) =>
-                  <module.PurchaseOrderDocument order={order} countryName={countryName(order.supplier.country)} />,
+                  <module.PurchaseOrderDocument order={order} countryName={addressCountry(order.supplier.country)} />,
                 )
               }
             />

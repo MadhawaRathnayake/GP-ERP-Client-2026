@@ -77,6 +77,8 @@ export function ProductPage() {
     ["Available stock", product.stockAvailable],
     ["Cost", format.money(product.cost)],
     ["Price", format.money(product.price)],
+    // Its own rate counts only when Company settings say each product has its own (quotation and invoice lines).
+    ["Own VAT rate", product.vatRate === null || product.vatRate === undefined ? "None (the company's rate)" : `${product.vatRate}%`],
     ["Tracking", trackingLabels[product.trackingType]],
     ["Slug", product.slug ?? "—"],
     ["Document", externalLink(product.documentUrl)],

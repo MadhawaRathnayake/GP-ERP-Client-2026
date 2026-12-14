@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { useCountryName } from "@/pages/Countries/api"
+import { countryName } from "@/app/countries"
 
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from "./api"
 
@@ -35,7 +35,6 @@ export function CustomerPage() {
   const navigate = useNavigate()
   const can = useCan()
   const format = useFormat()
-  const countryName = useCountryName()
   const { data: customer, isPending, isError, error } = useCustomer(id)
   const deleteCustomer = useDeleteCustomer()
   const updateCustomer = useUpdateCustomer()

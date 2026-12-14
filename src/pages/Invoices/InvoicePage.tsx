@@ -1,10 +1,11 @@
 import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon } from "lucide-react"
-import { type ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
+import { LineBreakdown } from "@/components/DocumentAmounts"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
@@ -12,9 +13,10 @@ import { Card } from "@/components/ui/card"
 import { ApiError } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/pages/Quotations/QuotationPage"
+import { fromCents, toCents } from "@/pages/Quotations/lines"
 import { paymentTermsLabels } from "@/pages/Quotations/types"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNotesPage"
 
@@ -36,7 +38,7 @@ import {
 const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
 
 export function InvoicePage() {
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const { data: settings } = useSettings()
   const { id = "" } = useParams()
   const can = useCan()
@@ -176,7 +178,7 @@ export function InvoicePage() {
             fileName={`${invoiceNumberOf(invoice)} ${invoice.customer.name}.pdf`}
             document={() =>
               import("./InvoiceDocument").then((module) =>
-                <module.InvoiceDocument invoice={invoice} invoiceDate={invoiceDate} countryName={countryName(invoice.customer.country)} />,
+                <module.InvoiceDocument invoice={invoice} invoiceDate={invoiceDate} countryName={addressCountry(invoice.customer.country)} />,
               )
             }
           />
@@ -224,8 +226,8 @@ export function InvoicePage() {
                   <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
                     {customer.name}
                   </Link>
-                  {(address || customer.country !== HOME_COUNTRY) && (
-                    <p>{[address, customer.country !== HOME_COUNTRY && countryName(customer.country)].filter(Boolean).join(", ")}</p>
+                  {(address || addressCountry(customer.country)) && (
+                    <p>{[address, addressCountry(customer.country)].filter(Boolean).join(", ")}</p>
                   )}
                   {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
                   {customer.email && <p>{customer.email}</p>}
@@ -261,55 +263,71 @@ export function InvoicePage() {
                   <th className="text-right!">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody>
                 {invoice.items.map((item) => {
                   const fromQuotation = quotationLine(item.productId)
                   return (
-                    <tr key={item.id} className="[&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
-                      <td>{item.lineNo}</td>
-                      <td className="leading-relaxed">
-                        {item.description}
-                        {item.product.description && item.product.description !== item.description && (
-                          <span className="block text-muted-foreground">{item.product.description}</span>
-                        )}
-                        <span className="block text-muted-foreground">{item.product.sku}</span>
-                        {quotation && !fromQuotation && <span className="block text-muted-foreground">Not on the quotation</span>}
-                        {item.warrantyEndsAt && (
-                          <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
-                        )}
-                        {item.product.trackingType === "serial" && (
-                          <SerialList
-                            picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
-                            quantity={item.quantity}
-                            showCount={isDraft}
+                    <Fragment key={item.id}>
+                      <tr className="[&>td]:px-2 [&>td]:pt-3 [&>td]:pb-1 [&>td]:text-center">
+                        <td>{item.lineNo}</td>
+                        <td className="leading-relaxed">
+                          {item.description}
+                          {item.product.description && item.product.description !== item.description && (
+                            <span className="block text-muted-foreground">{item.product.description}</span>
+                          )}
+                          <span className="block text-muted-foreground">{item.product.sku}</span>
+                          {quotation && !fromQuotation && <span className="block text-muted-foreground">Not on the quotation</span>}
+                          {item.warrantyEndsAt && (
+                            <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
+                          )}
+                          {item.product.trackingType === "serial" && (
+                            <SerialList
+                              picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
+                              quantity={item.quantity}
+                              showCount={isDraft}
+                            />
+                          )}
+                        </td>
+                        <td>
+                          <span className="inline-flex justify-center">
+                            <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
+                          </span>
+                        </td>
+                        <td className="tabular-nums">
+                          {item.quantity}
+                          {fromQuotation && fromQuotation.quantity !== item.quantity && (
+                            <span className="block text-muted-foreground">Quotation: {fromQuotation.quantity}</span>
+                          )}
+                        </td>
+                        <td className="tabular-nums">
+                          {format.money(item.unitPrice)}
+                          {quoted(item.unitPrice, fromQuotation?.unitPrice)}
+                        </td>
+                        <td className="tabular-nums">
+                          {item.discountType === "none"
+                            ? "-"
+                            : item.discountType === "percentage"
+                              ? `${item.discountValue}%`
+                              : format.money(item.discountValue)}
+                        </td>
+                        <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
+                        <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
+                      </tr>
+                      {/* How the saved line's amount is made up: the server's figures as they are. */}
+                      <tr className="border-b last:border-b-0">
+                        <td />
+                        <td colSpan={7} className="px-2 pb-3">
+                          <LineBreakdown
+                            subtotal={item.subtotal}
+                            discount={item.discountAmount}
+                            taxable={fromCents(toCents(item.lineTotal) - toCents(item.taxAmount))}
+                            vatRate={item.taxRate}
+                            vat={item.taxAmount}
+                            total={item.lineTotal}
                           />
-                        )}
-                      </td>
-                      <td>
-                        <span className="inline-flex justify-center">
-                          <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
-                        </span>
-                      </td>
-                      <td className="tabular-nums">
-                        {item.quantity}
-                        {fromQuotation && fromQuotation.quantity !== item.quantity && (
-                          <span className="block text-muted-foreground">Quotation: {fromQuotation.quantity}</span>
-                        )}
-                      </td>
-                      <td className="tabular-nums">
-                        {format.money(item.unitPrice)}
-                        {quoted(item.unitPrice, fromQuotation?.unitPrice)}
-                      </td>
-                      <td className="tabular-nums">
-                        {item.discountType === "none"
-                          ? "-"
-                          : item.discountType === "percentage"
-                            ? `${item.discountValue}%`
-                            : format.money(item.discountValue)}
-                      </td>
-                      <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
-                      <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
-                    </tr>
+                        </td>
+                      </tr>
+                    </Fragment>
                   )
                 })}
                 {invoice.items.length === 0 && (

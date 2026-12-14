@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
 
+import { COUNTRIES } from "@/app/countries"
 import { useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -11,7 +12,7 @@ import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { CountrySelect } from "@/pages/Countries/CountrySelect"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 import { useCreateSupplier } from "./api"
 import type { NewSupplier, Supplier } from "./types"
@@ -208,7 +209,20 @@ export function SupplierForm({ title, submitLabel, back, pending, supplier, onSu
                     Country
                     <RequiredMark />
                   </FormLabel>
-                  <CountrySelect value={field.value} onChange={field.onChange} />
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Choose a country" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.entries(COUNTRIES).map(([code, name]) => (
+                        <SelectItem key={code} value={code}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

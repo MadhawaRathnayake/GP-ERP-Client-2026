@@ -10,9 +10,10 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSettings } from "@/app/settings"
 import { cn } from "@/lib/utils"
 import { useCategories } from "@/pages/Categories/api"
 
@@ -35,6 +36,12 @@ const schema = z.object({
   warrantyMonths: wholeNumber,
   price: optionalAmount,
   cost: optionalAmount,
+  // Empty = the company's rate. 0 is a real rate (exempt), so it's kept, not treated as empty.
+  vatRate: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,3}(\.\d{1,2})?)?$/, "Enter a percent, e.g. 18 or 7.5")
+    .refine((value) => value === "" || Number(value) <= 100, "Up to 100%"),
   additionalInfo: z.string().trim().max(5000),
   description: z.string().trim().max(5000),
   manufacturer: z.string().trim().max(200),
@@ -93,6 +100,7 @@ export function CreateProductPage() {
 // Shared by the create and edit pages. Same layout as the customer form.
 export function ProductForm({ title, submitLabel, back, pending, product, onSubmit }: ProductFormProps) {
   const categories = useCategories()
+  const settings = useSettings()
   const uploadImage = useUploadProductImage()
   // The file input is hidden; the "Upload an image" button opens it.
   const imageInput = useRef<HTMLInputElement>(null)
@@ -106,6 +114,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
       warrantyMonths: product ? String(product.warrantyMonths) : "",
       price: product ? String(product.price) : "",
       cost: product ? String(product.cost) : "",
+      vatRate: product?.vatRate === null || product?.vatRate === undefined ? "" : String(product.vatRate),
       additionalInfo: product?.additionalInfo ?? "",
       description: product?.description ?? "",
       manufacturer: product?.manufacturer ?? "",
@@ -123,6 +132,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
       warrantyMonths: Number(values.warrantyMonths),
       price: Number(values.price),
       cost: Number(values.cost),
+      vatRate: values.vatRate === "" ? null : Number(values.vatRate),
       additionalInfo: values.additionalInfo || null,
       description: values.description || null,
       manufacturer: values.manufacturer || null,
@@ -248,6 +258,27 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
           <FormSection title="Pricing" description="Every change is kept in the product's history." icon={TagIcon} tone="amber">
             {textField({ name: "price", label: "Price", placeholder: "0.00", keyboard: "decimal" })}
             {textField({ name: "cost", label: "Cost", placeholder: "0.00", keyboard: "decimal" })}
+            <FormField
+              control={form.control}
+              name="vatRate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Own VAT rate</FormLabel>
+                  <div className="relative">
+                    <FormControl>
+                      <Input inputMode="decimal" placeholder={`${settings.data?.vatRate ?? 18}`} className="pr-8" {...field} />
+                    </FormControl>
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+                  </div>
+                  <FormDescription>
+                    {settings.data?.vatMethod === "perProduct"
+                      ? "Empty: the company's rate. 0: no VAT (exempt)."
+                      : "Used only when Company settings say each product has its own VAT rate. Now every product uses the company's rate."}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </FormSection>
 
           <FormSection title="Details" description="Maker, origin and links." icon={InfoIcon} tone="violet">

@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, PackageIcon, PlusIcon, SaveIcon, TriangleAlertIcon, XIcon, type LucideIcon } from "lucide-react"
-import { useMemo, useState, type ReactNode } from "react"
+import { Fragment, useMemo, useState, type ReactNode } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
-
 import { useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
+import { LineBreakdown, TotalsChangedDialog, type ServerFigures } from "@/components/DocumentAmounts"
 import { RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError, SetupNeeded } from "@/components/StatusView"
@@ -24,9 +25,9 @@ import { cn } from "@/lib/utils"
 import { useCustomers } from "@/pages/Customers/api"
 import { useProducts } from "@/pages/Products/api"
 import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
-
 import { useCreateQuotation, useSalesManagers } from "./api"
-import { lineAmounts, lineSchema } from "./lines"
+import { fromCents, lineSchema, previewAmounts, serverFiguresOf, vatRateFor } from "./lines"
+import type { DocumentAmounts } from "@/lib/documentAmounts"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { hasSpecialPrice, paymentTermsLabels, type NewQuotation, type Quotation, type SalesManager } from "./types"
@@ -36,19 +37,16 @@ const schema = z
     customerId: z.string().min(1, "Choose a customer"),
     salesManagerId: z.string().min(1, "Choose a sales manager"),
     quotationDate: z.string().min(1, "Date is required"),
-    // Form only: the "Valid until" date is asked for, and saved, only when this is ticked.
     expires: z.boolean(),
     validUntil: z.string(),
     notes: z.string().trim().max(2000),
     terms: z.string().trim().max(5000),
-    // "" = not set.
     paymentTerms: z.enum(["", "cashOnDelivery", "advancePayment"]),
     deliveryLocation: z.string().trim().max(500),
     isPreOrdered: z.boolean(),
     lines: z.array(lineSchema).min(1, "Add at least one product").max(200, "Up to 200 products"),
   })
   .refine((values) => !values.expires || values.validUntil !== "", { path: ["validUntil"], message: "Choose the date" })
-  // Dates are YYYY-MM-DD, so they compare as text.
   .refine((values) => !values.expires || values.validUntil >= values.quotationDate, {
     path: ["validUntil"],
     message: "Can't be before the date",
@@ -59,14 +57,11 @@ type QuotationValues = z.infer<typeof schema>
 interface QuotationFormProps {
   title: string
   submitLabel: string
-  // The top bar's back button.
   back: { to: string; label: string }
   pending: boolean
-  // The users the sales manager dropdown offers.
   salesManagers: SalesManager[]
-  // Edit passes the saved quotation; create starts empty.
   quotation?: Quotation
-  onSubmit: (quotation: NewQuotation) => void
+  onSubmit: (quotation: NewQuotation) => Promise<unknown>
 }
 
 export function CreateQuotationPage() {
@@ -76,7 +71,6 @@ export function CreateQuotationPage() {
 
   return (
     <div className="space-y-4">
-      {/* Once the form shows, it puts its own back and save buttons in the top bar. */}
       {!(salesManagers.isSuccess && salesManagers.data.length > 0) && (
         <TopBarActions>
           <BackButton to="/quotations" label="Quotations" />
@@ -96,7 +90,7 @@ export function CreateQuotationPage() {
           pending={createQuotation.isPending}
           salesManagers={salesManagers.data}
           onSubmit={(quotation) =>
-            createQuotation.mutate(quotation, { onSuccess: (created) => navigate(`/quotations/${created.id}`) })
+            createQuotation.mutateAsync(quotation).then((created) => navigate(`/quotations/${created.id}`))
           }
         />
       )}
@@ -111,8 +105,14 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const { data: settings } = useSettings()
   const customers = useCustomers()
   const products = useProducts()
+  const queryClient = useQueryClient()
   const [pickerOpen, setPickerOpen] = useState(false)
-  const vatRate = settings?.vatRate ?? 0
+  // Set when the server's figures differ from the form's: nothing was saved, and a dialog shows them.
+  const [changedFigures, setChangedFigures] = useState<{
+    figures: ServerFigures
+    values: QuotationValues
+    shown: DocumentAmounts | null
+  } | null>(null)
 
   const form = useForm<QuotationValues>({
     resolver: zodResolver(schema),
@@ -127,7 +127,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       validUntil: quotation?.validUntil ?? "",
       notes: quotation?.notes ?? "",
       terms: quotation?.terms ?? "",
-      // Not set by default: the customer's payment is settled on the invoice, not when they ask for a quotation.
       paymentTerms: quotation?.paymentTerms ?? "",
       deliveryLocation: quotation?.deliveryLocation ?? "",
       isPreOrdered: quotation?.isPreOrdered ?? false,
@@ -147,7 +146,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const customerId = useWatch({ control: form.control, name: "customerId" })
-
   const managerOptions = [
     ...salesManagers,
     ...(quotation && !salesManagers.some((manager) => manager.id === quotation.salesManagerId) ? [quotation.salesManager] : []),
@@ -156,8 +154,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const address = customer
     ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
     : ""
-  // Display only: each line shows its product's details. A saved line's product may have left the list, so its
-  // description and image fall back to what the quotation returned.
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
   const lineProduct = (productId: string): LineProduct => {
     const product = productsById.get(productId)
@@ -170,17 +166,17 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       countryOfOrigin: product?.countryOfOrigin,
     }
   }
-  const amounts = lineValues.map((line) => lineAmounts(line, vatRate))
-  const sum = (pick: (line: ReturnType<typeof lineAmounts>) => number) => amounts.reduce((total, line) => total + pick(line), 0)
-  const totals: [string, number][] = [
-    ["Subtotal", sum((line) => line.subtotal)],
-    // "|| 0" keeps a zero discount from showing as -0.00.
-    ["Discount", -sum((line) => line.discount) || 0],
-    [`VAT (${vatRate}%)`, sum((line) => line.tax)],
+  const rateOf = (line: { productId: string }) => (settings ? vatRateFor(settings, productsById.get(line.productId)?.vatRate) : 0n)
+  const preview = settings ? previewAmounts(lineValues, rateOf) : null
+  const rates = new Set(preview?.lines.map((line) => line.vatRate))
+  const onlyRate = rates.size === 1 ? [...rates][0] : undefined
+  const totals: [string, bigint | undefined][] = [
+    ["Subtotal", preview?.subtotal],
+    ["Discount", preview ? -preview.discount : undefined],
+    [onlyRate === undefined ? "VAT" : `VAT (${fromCents(onlyRate)}%)`, preview?.vat],
   ]
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
-  // A product appears once; change its quantity instead of adding it again.
   const addProduct = (product: ProductRow) => {
     if (lineValues.some((line) => line.productId === product.id)) return
     lines.append({
@@ -210,6 +206,12 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       )
       return
     }
+    const shown = settings ? previewAmounts(values.lines, rateOf) : null
+    save(values, shown ? fromCents(shown.grandTotal) : undefined, shown)
+  }
+
+  // expectedGrandTotal: the total the user saw (`shown`). The server saves only if its own is the same, to the cent.
+  const save = (values: QuotationValues, expectedGrandTotal: number | undefined, shown: DocumentAmounts | null) => {
     onSubmit({
       customerId: values.customerId,
       salesManagerId: values.salesManagerId,
@@ -231,6 +233,14 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
           discountValue,
         }
       }),
+      expectedGrandTotal,
+    }).catch((error: unknown) => {
+      // Any other error was already shown by the save's own message.
+      const figures = serverFiguresOf(error)
+      if (!figures) return
+      setChangedFigures({ figures, values, shown })
+      // A VAT rate changed: the next preview uses the new settings.
+      void queryClient.invalidateQueries({ queryKey: ["settings"] })
     })
   }
 
@@ -532,126 +542,147 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                         const product = lineProduct(line.productId)
                         const available = productsById.get(line.productId)?.stockAvailable
                         const short = available !== undefined && available < (Number(lineValues[index]?.quantity) || 0)
+                        const figures = preview?.lines[index]
                         return (
-                          <TableRow key={line.id} className="align-top [&>td]:py-3">
-                            <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
-                            <TableCell className="max-w-72 whitespace-normal">
-                              <p className="font-medium">{line.description}</p>
-                              <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
-                            </TableCell>
-                            <TableCell>
-                              <span className="flex justify-center">
-                                <ProductThumbnail src={product.imageUrl} alt={line.description} />
-                              </span>
-                            </TableCell>
-                            <TableCell>
-                              <FormField
-                                control={form.control}
-                                name={`lines.${index}.quantity`}
-                                render={({ field }) => (
-                                  <FormItem className="w-20">
-                                    <FormControl>
-                                      <Input className={cn(fillable, "w-full text-right")} inputMode="numeric" aria-label="Quantity" {...field} />
-                                    </FormControl>
-                                    {available !== undefined && (
-                                      <p className={cn("text-right text-xs", short ? "font-medium text-chart-3" : "text-muted-foreground")}>
-                                        {available.toLocaleString()} available
-                                      </p>
-                                    )}
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "pt-5 text-right tabular-nums",
-                                lineValues[index]?.specialPrice && "text-muted-foreground line-through",
-                              )}
-                            >
-                              {format.money(line.price)}
-                            </TableCell>
-                            <TableCell>
-                              {/* Left blank, the unit price is used; typing one replaces it on this quotation. */}
-                              <FormField
-                                control={form.control}
-                                name={`lines.${index}.specialPrice`}
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormControl>
-                                      {/* Whole amounts only: the form keeps the digits, the box shows them with commas. */}
-                                      <Input
-                                        className={cn(fillable, "w-24 text-right")}
-                                        inputMode="numeric"
-                                        placeholder="—"
-                                        aria-label="Special price"
-                                        {...field}
-                                        value={field.value && Number(field.value).toLocaleString("en-US")}
-                                        onChange={(event) => field.onChange(event.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
-                                      />
-                                    </FormControl>
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
+                          <Fragment key={line.id}>
+                            <TableRow className="border-b-0 align-top [&>td]:py-3">
+                              <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
+                              <TableCell className="max-w-72 whitespace-normal">
+                                <p className="font-medium">{line.description}</p>
+                                <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
+                              </TableCell>
+                              <TableCell>
+                                <span className="flex justify-center">
+                                  <ProductThumbnail src={product.imageUrl} alt={line.description} />
+                                </span>
+                              </TableCell>
+                              <TableCell>
                                 <FormField
                                   control={form.control}
-                                  name={`lines.${index}.discount`}
+                                  name={`lines.${index}.quantity`}
+                                  render={({ field }) => (
+                                    <FormItem className="w-20">
+                                      <FormControl>
+                                        <Input className={cn(fillable, "w-full text-right")} inputMode="numeric" aria-label="Quantity" {...field} />
+                                      </FormControl>
+                                      {available !== undefined && (
+                                        <p className={cn("text-right text-xs", short ? "font-medium text-chart-3" : "text-muted-foreground")}>
+                                          {available.toLocaleString()} available
+                                        </p>
+                                      )}
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  "pt-5 text-right tabular-nums",
+                                  lineValues[index]?.specialPrice && "text-muted-foreground line-through",
+                                )}
+                              >
+                                {format.money(line.price)}
+                              </TableCell>
+                              <TableCell>
+                                {/* Left blank, the unit price is used; typing one replaces it on this quotation. */}
+                                <FormField
+                                  control={form.control}
+                                  name={`lines.${index}.specialPrice`}
                                   render={({ field }) => (
                                     <FormItem>
                                       <FormControl>
-                                        <Input className={cn(fillable, "w-20 text-right")} inputMode="decimal" placeholder="0" aria-label="Discount" {...field} />
+                                        {/* Whole amounts only: the form keeps the digits, the box shows them with commas. */}
+                                        <Input
+                                          className={cn(fillable, "w-24 text-right")}
+                                          inputMode="numeric"
+                                          placeholder="—"
+                                          aria-label="Special price"
+                                          {...field}
+                                          value={field.value && Number(field.value).toLocaleString("en-US")}
+                                          onChange={(event) => field.onChange(event.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
+                                        />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
                                   )}
                                 />
-                                <FormField
-                                  control={form.control}
-                                  name={`lines.${index}.discountType`}
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <Select
-                                        value={field.value}
-                                        onValueChange={(value) => {
-                                          field.onChange(value)
-                                          void form.trigger(`lines.${index}.discount`)
-                                        }}
-                                      >
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <FormField
+                                    control={form.control}
+                                    name={`lines.${index}.discount`}
+                                    render={({ field }) => (
+                                      <FormItem>
                                         <FormControl>
-                                          <SelectTrigger className={fillable} aria-label="Discount type">
-                                            <SelectValue />
-                                          </SelectTrigger>
+                                          <Input className={cn(fillable, "w-20 text-right")} inputMode="decimal" placeholder="0" aria-label="Discount" {...field} />
                                         </FormControl>
-                                        <SelectContent>
-                                          <SelectItem value="percentage">%</SelectItem>
-                                          <SelectItem value="fixed">Amount</SelectItem>
-                                        </SelectContent>
-                                      </Select>
-                                    </FormItem>
-                                  )}
-                                />
-                              </div>
-                            </TableCell>
-                            <TableCell className="pt-5 text-right font-medium tabular-nums">
-                              {amounts[index] && format.money(amounts[index].total)}
-                            </TableCell>
-                            <TableCell className="pt-3.5">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="text-muted-foreground hover:text-destructive"
-                                aria-label={`Remove ${line.sku}`}
-                                onClick={() => lines.remove(index)}
-                              >
-                                <XIcon />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
+                                        <FormMessage />
+                                      </FormItem>
+                                    )}
+                                  />
+                                  <FormField
+                                    control={form.control}
+                                    name={`lines.${index}.discountType`}
+                                    render={({ field }) => (
+                                      <FormItem>
+                                        <Select
+                                          value={field.value}
+                                          onValueChange={(value) => {
+                                            field.onChange(value)
+                                            void form.trigger(`lines.${index}.discount`)
+                                          }}
+                                        >
+                                          <FormControl>
+                                            <SelectTrigger className={fillable} aria-label="Discount type">
+                                              <SelectValue />
+                                            </SelectTrigger>
+                                          </FormControl>
+                                          <SelectContent>
+                                            <SelectItem value="percentage">%</SelectItem>
+                                            <SelectItem value="fixed">Amount</SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </FormItem>
+                                    )}
+                                  />
+                                </div>
+                              </TableCell>
+                              <TableCell className="pt-5 text-right font-medium tabular-nums">
+                                {figures && format.money(fromCents(figures.total))}
+                              </TableCell>
+                              <TableCell className="pt-3.5">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="text-muted-foreground hover:text-destructive"
+                                  aria-label={`Remove ${line.sku}`}
+                                  onClick={() => lines.remove(index)}
+                                >
+                                  <XIcon />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                            {/* How the line's amount is made up, as the server works it out: discount first, then VAT. */}
+                            <TableRow className="hover:bg-transparent">
+                              <TableCell />
+                              <TableCell colSpan={8} className="pt-0 pb-3">
+                                {figures ? (
+                                  <LineBreakdown
+                                    subtotal={fromCents(figures.subtotal)}
+                                    discount={fromCents(figures.discount)}
+                                    taxable={fromCents(figures.taxable)}
+                                    vatRate={fromCents(figures.vatRate)}
+                                    vat={fromCents(figures.vat)}
+                                    total={fromCents(figures.total)}
+                                  />
+                                ) : (
+                                  <p className="text-xs text-muted-foreground">The breakdown shows once the line&apos;s figures are filled in correctly.</p>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          </Fragment>
                         )
                       })}
                     </TableBody>
@@ -668,11 +699,14 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                 {totals.map(([label, value]) => (
                   <div key={label} className="contents">
                     <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
-                    <dd className="tabular-nums">{format.money(value)}</dd>
+                    {/* "|| 0" keeps a zero discount from showing as -0.00. */}
+                    <dd className="tabular-nums">{value === undefined ? "—" : format.money(fromCents(value) || 0)}</dd>
                   </div>
                 ))}
                 <dt className="border-t pt-2 font-semibold uppercase">Total</dt>
-                <dd className="border-t pt-2 font-semibold tabular-nums">{format.money(sum((line) => line.total))}</dd>
+                <dd className="border-t pt-2 font-semibold tabular-nums">
+                  {preview ? format.money(fromCents(preview.grandTotal)) : "—"}
+                </dd>
               </dl>
             </div>
 
@@ -736,6 +770,21 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
           </Button>
         </div>
       </form>
+
+      {changedFigures && (
+        <TotalsChangedDialog
+          figures={changedFigures.figures}
+          shown={changedFigures.shown}
+          descriptions={changedFigures.values.lines.map((line) => line.description)}
+          pending={pending}
+          onClose={() => setChangedFigures(null)}
+          onSave={() => {
+            const { values, figures } = changedFigures
+            setChangedFigures(null)
+            save(values, figures.grandTotal, null)
+          }}
+        />
+      )}
     </Form>
   )
 }

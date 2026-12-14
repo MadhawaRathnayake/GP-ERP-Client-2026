@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-
+import { serverFiguresOf } from "./lines"
 import { type NewQuotation, type Quotation, type QuotationSummary, type QuotationUpdate, type SalesManager } from "./types"
 
 // The list's window, without lines: the quotations made in the last 3 months and every older one still active or confirmed and not yet invoiced, so
@@ -104,6 +103,8 @@ export function useCreateQuotation() {
       toast.success(`Created quotation ${quotation.quotationNumber}`)
     },
     onError: (error) => {
+      // The form shows the server's figures in a dialog instead.
+      if (serverFiguresOf(error)) return
       toast.error(`Could not create quotation: ${error.message}`)
     },
   })
@@ -120,6 +121,8 @@ export function useUpdateQuotation() {
       toast.success(`Saved quotation ${quotation.quotationNumber}`)
     },
     onError: (error) => {
+      // The form shows the server's figures in a dialog instead.
+      if (serverFiguresOf(error)) return
       toast.error(`Could not save quotation: ${error.message}`)
     },
   })

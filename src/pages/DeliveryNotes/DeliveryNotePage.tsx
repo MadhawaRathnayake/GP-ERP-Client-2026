@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
 import { useBranchName, useWarehouses } from "@/pages/Admin/api"
-import { useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/Invoices/types"
 
@@ -34,7 +34,7 @@ import { DeliveryNoteProgress, DeliveryNoteStatusLabel } from "./DeliveryNotesPa
 import { type DropdownUser } from "./types"
 
 export function DeliveryNotePage() {
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const { data: settings } = useSettings()
   const { id = "" } = useParams()
   const can = useCan()
@@ -150,7 +150,7 @@ export function DeliveryNotePage() {
                     note={note}
                     copy={copy}
                     orderDate={orderDate}
-                    countryName={countryName(customer.country)}
+                    countryName={addressCountry(customer.country)}
                   />
                 ))
               }

@@ -10,15 +10,19 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
-import { CountryName } from "@/pages/Countries/CountrySelect"
+import { countryName, useHomeCountry } from "@/app/countries"
 
 import { useSuppliers } from "./api"
 import type { SupplierRow } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, SupplierRow>()
 
-const reach = (supplier: SupplierRow) => (supplier.country === HOME_COUNTRY ? "local" : "international")
+const reach = (supplier: SupplierRow, homeCountry: string | undefined) => (supplier.country === homeCountry ? "local" : "international")
+
+// A cell is outside the page's hooks, so it reads the company's country itself.
+function Reach({ supplier }: { supplier: SupplierRow }) {
+  return reach(supplier, useHomeCountry()) === "local" ? "Local" : "International"
+}
 
 // Each accessor column is searchable on the values it joins, so the search box finds a supplier by name, code, phone,
 // email, city or country code.
@@ -38,7 +42,9 @@ const columns = columnHelper.columns([
         <Link to={`/suppliers/${supplier.id}`} className="font-medium hover:underline">
           {supplier.name}
         </Link>
-        <div className="text-xs text-muted-foreground">{reach(supplier) === "local" ? "Local" : "International"}</div>
+        <div className="text-xs text-muted-foreground">
+          <Reach supplier={supplier} />
+        </div>
       </div>
     ),
   }),
@@ -57,7 +63,7 @@ const columns = columnHelper.columns([
     header: "City",
     cell: (info) => info.getValue() || "—",
   }),
-  columnHelper.accessor("country", { header: "Country", cell: (info) => <CountryName code={info.getValue()} /> }),
+  columnHelper.accessor("country", { header: "Country", cell: (info) => countryName(info.getValue()) }),
 ])
 
 const reaches = [
@@ -73,7 +79,7 @@ export function SuppliersPage() {
   const can = useCan()
   const suppliers = useSuppliers()
   const rows = suppliers.data
-  const countryName = useCountryName()
+  const homeCountry = useHomeCountry()
 
   // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -97,15 +103,15 @@ export function SuppliersPage() {
       [...new Set(rows?.map((supplier) => supplier.country))]
         .map((code) => ({ code, name: countryName(code) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [rows, countryName],
+    [rows],
   )
   const rowFilter = useMemo(
-    () => (supplier: SupplierRow) => (!where || reach(supplier) === where) && (!country || supplier.country === country),
-    [where, country],
+    () => (supplier: SupplierRow) => (!where || reach(supplier, homeCountry) === where) && (!country || supplier.country === country),
+    [where, country, homeCountry],
   )
   // Each tab counts what it would show with the country filter applied.
   const reachCount = (value: string | undefined) =>
-    rows?.filter((supplier) => (!value || reach(supplier) === value) && (!country || supplier.country === country)).length
+    rows?.filter((supplier) => (!value || reach(supplier, homeCountry) === value) && (!country || supplier.country === country)).length
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">

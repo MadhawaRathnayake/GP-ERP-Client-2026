@@ -1,54 +1,38 @@
-import {
-  BanIcon,
-  CheckIcon,
-  FileTextIcon,
-  PencilIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-  Undo2Icon,
-  type LucideIcon,
-} from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { BanIcon, CheckIcon, FileTextIcon, PencilIcon, 
+  RotateCcwIcon, Trash2Icon, Undo2Icon, type LucideIcon } from "lucide-react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-
 import { useCan, type PermissionKey } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
+import { LineBreakdown } from "@/components/DocumentAmounts"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { useQuotationInvoices } from "@/pages/Invoices/api"
 import { invoiceNumberOf, statusLabels as invoiceStatusLabels, type InvoiceSummary } from "@/pages/Invoices/types"
-
 import { useDeleteQuotation, useQuotation, useUpdateQuotation } from "./api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { QuotationProgress } from "./QuotationsPage"
-import { hasSpecialPrice, isCancelled, paymentTermsLabels, type Quotation, type QuotationStatus, type SettableStatus } from "./types"
+import { fromCents, toCents } from "./lines"
+import { hasSpecialPrice, isCancelled, paymentTermsLabels, type Quotation, 
+  type QuotationStatus, type SettableStatus } from "./types"
 
 export function QuotationPage() {
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const { id = "" } = useParams()
   const navigate = useNavigate()
   const can = useCan()
   const { data: quotation, isPending, isError, error } = useQuotation(id)
   const updateQuotation = useUpdateQuotation()
   const deleteQuotation = useDeleteQuotation()
-  // Its invoices (at most one that isn't cancelled), linked from the details.
   const invoices = useQuotationInvoices(Number(id), can("INVOICES.VIEW"))
 
   if (isPending || isError) {
@@ -166,7 +150,7 @@ export function QuotationPage() {
             fileName={`${number} ${quotation.customer.name}.pdf`}
             document={() =>
               import("./QuotationDocument").then((module) =>
-                <module.QuotationDocument quotation={quotation} countryName={countryName(quotation.customer.country)} />,
+                <module.QuotationDocument quotation={quotation} countryName={addressCountry(quotation.customer.country)} />,
               )
             }
           />
@@ -239,7 +223,7 @@ const VAT_FROM = "2024-01-08"
 function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoices: InvoiceSummary[] }) {
   const format = useFormat()
   const branchName = useBranchName(quotation.branchId)
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const { customer, items } = quotation
   const isVatApplicable = quotation.quotationDate >= VAT_FROM
   const vatRate = items[0]?.taxRate ?? 0
@@ -302,8 +286,8 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                   <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
                     {customer.name}
                   </Link>
-                  {(address || customer.country !== HOME_COUNTRY) && (
-                    <p>{[address, customer.country !== HOME_COUNTRY && countryName(customer.country)].filter(Boolean).join(", ")}</p>
+                  {(address || addressCountry(customer.country)) && (
+                    <p>{[address, addressCountry(customer.country)].filter(Boolean).join(", ")}</p>
                   )}
                   {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
                   {customer.email && <p>{customer.email}</p>}
@@ -346,38 +330,54 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                   <th className="text-right!">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody>
                 {items.map((item) => (
-                  <tr key={item.id} className="[&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
-                    <td>{item.lineNo}</td>
-                    <td className="leading-relaxed">
-                      {item.description}
-                      {item.product.description && item.product.description !== item.description && (
-                        <span className="block text-muted-foreground">{item.product.description}</span>
-                      )}
-                      <span className="block text-muted-foreground">{item.product.sku}</span>
-                    </td>
-                    <td>
-                      <span className="inline-flex justify-center">
-                        <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
-                      </span>
-                    </td>
-                    <td className="tabular-nums">{item.quantity}</td>
-                    {/* The team sees the product's price and the special price; the PDF shows the customer only unitPrice. */}
-                    <td className={cn("tabular-nums", hasSpecialPrice(item) && "text-muted-foreground line-through")}>
-                      {format.money(item.listPrice ?? item.unitPrice)}
-                    </td>
-                    <td className="tabular-nums">{hasSpecialPrice(item) ? format.money(item.unitPrice) : "-"}</td>
-                    <td className="tabular-nums">
-                      {item.discountType === "none"
-                        ? "-"
-                        : item.discountType === "percentage"
-                          ? `${item.discountValue}%`
-                          : format.money(item.discountValue)}
-                    </td>
-                    <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
-                    <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
-                  </tr>
+                  <Fragment key={item.id}>
+                    <tr className="[&>td]:px-2 [&>td]:pt-3 [&>td]:pb-1 [&>td]:text-center">
+                      <td>{item.lineNo}</td>
+                      <td className="leading-relaxed">
+                        {item.description}
+                        {item.product.description && item.product.description !== item.description && (
+                          <span className="block text-muted-foreground">{item.product.description}</span>
+                        )}
+                        <span className="block text-muted-foreground">{item.product.sku}</span>
+                      </td>
+                      <td>
+                        <span className="inline-flex justify-center">
+                          <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
+                        </span>
+                      </td>
+                      <td className="tabular-nums">{item.quantity}</td>
+                      {/* The team sees the product's price and the special price; the PDF shows the customer only unitPrice. */}
+                      <td className={cn("tabular-nums", hasSpecialPrice(item) && "text-muted-foreground line-through")}>
+                        {format.money(item.listPrice ?? item.unitPrice)}
+                      </td>
+                      <td className="tabular-nums">{hasSpecialPrice(item) ? format.money(item.unitPrice) : "-"}</td>
+                      <td className="tabular-nums">
+                        {item.discountType === "none"
+                          ? "-"
+                          : item.discountType === "percentage"
+                            ? `${item.discountValue}%`
+                            : format.money(item.discountValue)}
+                      </td>
+                      <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
+                      <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
+                    </tr>
+                    {/* How the saved line's amount is made up: the server's figures as they are. */}
+                    <tr className="border-b last:border-b-0">
+                      <td />
+                      <td colSpan={8} className="px-2 pb-3">
+                        <LineBreakdown
+                          subtotal={item.subtotal}
+                          discount={item.discountAmount}
+                          taxable={fromCents(toCents(item.lineTotal) - toCents(item.taxAmount))}
+                          vatRate={item.taxRate}
+                          vat={item.taxAmount}
+                          total={item.lineTotal}
+                        />
+                      </td>
+                    </tr>
+                  </Fragment>
                 ))}
                 {items.length === 0 && (
                   <tr>

@@ -11,7 +11,7 @@ import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useBranchName, useWarehouses } from "@/pages/Admin/api"
-import { useCountryName } from "@/pages/Countries/api"
+import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 
 import { useGoodsReceivedNote, useOrderReceipt } from "./api"
@@ -22,7 +22,7 @@ import { CreateGoodsReceivedNoteButton } from "./OrderReceiptSection"
 // delivery. Recording another delivery and adding serials are the actions; there is no approval.
 export function GoodsReceivedNotePage() {
   const { id = "" } = useParams()
-  const countryName = useCountryName()
+  const addressCountry = useAddressCountry()
   const can = useCan()
   const format = useFormat()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
@@ -88,7 +88,7 @@ export function GoodsReceivedNotePage() {
             fileName={`${note.grnNumber}.pdf`}
             document={() =>
               import("./GoodsReceivedNoteDocument").then((module) =>
-                <module.GoodsReceivedNoteDocument goodsReceivedNote={note} countryName={countryName(note.supplier.country)} />,
+                <module.GoodsReceivedNoteDocument goodsReceivedNote={note} countryName={addressCountry(note.supplier.country)} />,
               )
             }
           />

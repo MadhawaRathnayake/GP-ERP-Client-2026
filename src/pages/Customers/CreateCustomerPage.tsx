@@ -13,6 +13,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
 
+import { COUNTRIES } from "@/app/countries"
 import { useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -21,8 +22,8 @@ import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { CountrySelect } from "@/pages/Countries/CountrySelect"
 
 import { useCreateCustomer } from "./api"
 import type { Customer, NewCustomer } from "./types"
@@ -285,7 +286,20 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
                     Country
                     <RequiredMark />
                   </FormLabel>
-                  <CountrySelect value={field.value} onChange={field.onChange} />
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Choose a country" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.entries(COUNTRIES).map(([code, name]) => (
+                        <SelectItem key={code} value={code}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

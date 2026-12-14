@@ -1,4 +1,5 @@
 import type { TrackingType } from "@/pages/Products/types"
+import type { VatMethod } from "@/lib/documentAmounts"
 import type { DiscountType, PaymentTerms, QuotationItemInput, QuotationStatus, SalesManager } from "@/pages/Quotations/types"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 
@@ -163,6 +164,9 @@ export interface InvoiceSummary {
   discountTotal: number
   taxTotal: number
   grandTotal: number
+  // How its lines' VAT rates were chosen, and how its amounts were worked out (as on a quotation).
+  vatMethod: VatMethod
+  calculationVersion: number
   // Internal, not printed.
   notes: string | null
   finalizedBy: string | null
@@ -204,6 +208,8 @@ export interface QuotationLine {
   unitCost: number
   discountAmount: number
   lineTotal: number
+  // The VAT percent an invoice line for this product keeps (the customer pays what was quoted).
+  taxRate: number
 }
 
 interface Person {
@@ -220,6 +226,8 @@ export interface Invoice extends Omit<InvoiceSummary, "customer" | "quotation"> 
     quotationNumber: string
     status: QuotationStatus
     grandTotal: number
+    // The method a product added to the invoice that wasn't quoted follows.
+    vatMethod: VatMethod
     createdAt: string
     items: QuotationLine[]
   } | null
@@ -238,6 +246,8 @@ export interface InvoiceFields {
   notes: string | null
   // At least one.
   items: QuotationItemInput[]
+  // Not saved: the grand total the form showed. The server saves only if its own is the same, to the cent.
+  expectedGrandTotal?: number
 }
 
 export interface NewInvoice extends InvoiceFields {

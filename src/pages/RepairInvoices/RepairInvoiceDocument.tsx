@@ -1,6 +1,5 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 
-import { HOME_COUNTRY } from "@/pages/Countries/api"
 import { invoiceNumberOf, paymentMethodLabels, type InvoiceCustomer } from "@/pages/Invoices/types"
 import { warrantyLabel } from "@/pages/Products/types"
 
@@ -55,10 +54,10 @@ const formatDay = (day: string) => {
   return `${month}/${date}/${year}`
 }
 
-// The old address was one line, with the country's name added unless it's Sri Lanka.
+// The old address was one line, with the country's name added; the page passes "" for the company's own country (useAddressCountry).
 function documentAddress(customer: InvoiceCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
-  return customer.country === HOME_COUNTRY ? address : [address, countryName].filter(Boolean).join(", ")
+  return [address, countryName].filter(Boolean).join(", ")
 }
 
 const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]

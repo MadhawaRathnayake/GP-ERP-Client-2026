@@ -36,6 +36,9 @@ export interface Product {
   // Current price, cost and stock. The server records every change to them as a price, cost or stock movement.
   price: number
   cost: number
+  // The product's own VAT percent, used only when the company's VAT method is perProduct. null = the company's rate;
+  // 0 = exempt.
+  vatRate: number | null
   // The stock figures (GP-ERP-Server docs/plans/warehouses.md §3). Not on the product form: they change through GRNs,
   // invoices, delivery notes and stock adjustments.
   // What can still be sold: on hand in every warehouse − committed − reserved on stock transfers.
@@ -71,6 +74,7 @@ export const productRowFields = [
   "imageUrl",
   "warrantyMonths",
   "price",
+  "vatRate",
   "stockAvailable",
   "stockCommitted",
   "stockInTransit",
@@ -95,6 +99,7 @@ export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrant
       | "slug"
       | "price"
       | "cost"
+      | "vatRate"
       | "additionalInfo"
     >
   >

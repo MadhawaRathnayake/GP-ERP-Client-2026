@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { HOME_COUNTRY, useCountryName } from "@/pages/Countries/api"
+import { countryName, useHomeCountry } from "@/app/countries"
 
 import { useDeleteSupplier, useSupplier, useUpdateSupplier } from "./api"
 
@@ -33,7 +33,7 @@ export function SupplierPage() {
   const navigate = useNavigate()
   const can = useCan()
   const format = useFormat()
-  const countryName = useCountryName()
+  const homeCountry = useHomeCountry()
   const { data: supplier, isPending, isError, error } = useSupplier(id)
   const deleteSupplier = useDeleteSupplier()
   const updateSupplier = useUpdateSupplier()
@@ -67,7 +67,7 @@ export function SupplierPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border bg-card px-2 py-1 font-mono text-xs font-medium">{supplier.code}</span>
             <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-              {supplier.country === HOME_COUNTRY ? "Local" : "International"}
+              {supplier.country === homeCountry ? "Local" : "International"}
             </span>
             {supplier.isDeleted && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">

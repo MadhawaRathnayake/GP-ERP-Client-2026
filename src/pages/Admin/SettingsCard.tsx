@@ -4,12 +4,13 @@ import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { useCan } from "@/app/auth"
+import { COUNTRIES } from "@/app/countries"
 import { useSettings, useUpdateSettings, type Settings } from "@/app/settings"
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { CountrySelect } from "@/pages/Countries/CountrySelect"
 import { isEmail, splitEmails } from "@/pages/Troubleshoots/types"
 
 // What the server keeps (afterSalesEmailCc in settings.schema.ts).
@@ -38,6 +39,7 @@ const schema = z.object({
     .trim()
     .regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percent, e.g. 18 or 7.5")
     .refine((value) => Number(value) <= 100, "Up to 100%"),
+  vatMethod: z.enum(["flat", "perProduct"]),
   // Typed as a list; each address is checked so the wrong one can be named.
   afterSalesEmailCc: z.string().superRefine((text, ctx) => {
     const addresses = splitEmails(text)
@@ -62,6 +64,7 @@ const toValues = (settings: Settings): SettingsValues => ({
   country: settings.country,
   timezone: settings.timezone,
   vatRate: String(settings.vatRate),
+  vatMethod: settings.vatMethod,
   afterSalesEmailCc: settings.afterSalesEmailCc.join("\n"),
 })
 
@@ -128,8 +131,21 @@ function SettingsForm({ settings }: { settings: Settings }) {
               control={form.control}
               name="country"
               render={({ field }) => (
-                <SettingRow label="Country" hint="Where the company is based.">
-                  <CountrySelect value={field.value} onChange={field.onChange} />
+                <SettingRow label="Country" hint="The company’s own country. Customers and suppliers there count as local; their addresses leave it out.">
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Choose a country" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.entries(COUNTRIES).map(([code, name]) => (
+                        <SelectItem key={code} value={code}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </SettingRow>
               )}
             />
@@ -157,6 +173,31 @@ function SettingsForm({ settings }: { settings: Settings }) {
                       %
                     </span>
                   </div>
+                </SettingRow>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="vatMethod"
+              render={({ field }) => (
+                <SettingRow
+                  label="VAT on each product"
+                  hint="Which VAT rate a product on a new quotation or invoice gets. Saved ones keep theirs. A product's own rate is set on the product."
+                >
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="flat">The VAT rate above, for every product</SelectItem>
+                      {/* The server refuses it until repair and warranty invoices use a product's own rate too. */}
+                      <SelectItem value="perProduct" disabled>
+                        The product&apos;s own rate, else the one above (not yet: repair and warranty invoices don&apos;t use it)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </SettingRow>
               )}
             />
