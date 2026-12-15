@@ -63,15 +63,16 @@ export function SerialItemsPage() {
       {(stockCheck.data?.length ?? 0) > 0 && (
         <details className="rounded-md border p-3">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <AlertTriangleIcon className="size-4 text-destructive" />
-            {stockCheck.data!.length} serial product(s) whose stock on hand isn&apos;t their units on hand
+            {stockCheck.data!.some((row) => row.withoutSerial < 0) && <AlertTriangleIcon className="size-4 text-destructive" />}
+            {stockCheck.data!.length} serial product(s) with stock that isn&apos;t all units with a serial number
           </summary>
           <Table className="mt-2">
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead className="text-right">On hand</TableHead>
-                <TableHead className="text-right">Units on hand</TableHead>
+                <TableHead className="text-right">Stock</TableHead>
+                <TableHead className="text-right">Committed</TableHead>
+                <TableHead className="text-right">Units in stock</TableHead>
                 <TableHead className="text-right">Without a serial</TableHead>
               </TableRow>
             </TableHeader>
@@ -84,15 +85,18 @@ export function SerialItemsPage() {
                     </Link>{" "}
                     <span className="text-muted-foreground">{row.title}</span>
                   </TableCell>
-                  <TableCell className="text-right">{row.onHand}</TableCell>
-                  <TableCell className="text-right">{row.unitsOnHand}</TableCell>
+                  <TableCell className="text-right">{row.stock}</TableCell>
+                  <TableCell className="text-right">{row.committed}</TableCell>
+                  <TableCell className="text-right">{row.unitsInStock}</TableCell>
                   <TableCell className={cn("text-right", row.withoutSerial < 0 && "text-destructive")}>{row.withoutSerial}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
           <p className="mt-2 text-xs text-muted-foreground">
-            Above 0: old stock still to register (Adjust stock → Register on the product). Below 0: more units than stock.
+            Without a serial = stock − committed − units in stock. Above 0 is normal: that stock gets its serials when it is
+            sold (or with Adjust stock → Register on the product). Below 0: more units than stock left to sell them from,
+            to check with Adjust stock.
           </p>
         </details>
       )}

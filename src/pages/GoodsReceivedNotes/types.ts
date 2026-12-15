@@ -2,14 +2,15 @@ import type { DocumentSupplier } from "@/pages/InternalRequisitions/types"
 import type { TrackingType } from "@/pages/Products/types"
 import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
-// Mirrors GoodsReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma, worked out by the server: needSerialNumbers
-// while a serial-tracked line has fewer serials than it received, else partiallyCompleted while something ordered is
-// still to come, else completed. There is no approval: a delivery puts its goods in stock when it is saved.
-export type GoodsReceivedNoteStatus = "partiallyCompleted" | "needSerialNumbers" | "completed"
+// Mirrors GoodsReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma, worked out by the server: partiallyCompleted
+// while something ordered is still to come, else finalizedWithoutSerials while a serial-tracked line has fewer serials
+// than it received (serials are optional: it blocks nothing), else completed. There is no approval: a delivery puts
+// every product in stock when it is saved.
+export type GoodsReceivedNoteStatus = "partiallyCompleted" | "finalizedWithoutSerials" | "completed"
 
 export const statusLabels: Record<GoodsReceivedNoteStatus, string> = {
   partiallyCompleted: "Partially completed",
-  needSerialNumbers: "Need serial numbers",
+  finalizedWithoutSerials: "Finalized without S/Ns",
   completed: "Completed",
 }
 
@@ -56,7 +57,7 @@ export interface GoodsReceivedNoteItem {
   // Over every delivery.
   receivedQuantity: number
   outstandingQuantity: number
-  // Serial-tracked lines: units with a serial so far, and how many still need one (both 0 for counted lines).
+  // Serial-tracked lines: units with a serial so far, and how many still have none (both 0 for counted lines).
   serialsEntered: number
   serialsMissing: number
 }

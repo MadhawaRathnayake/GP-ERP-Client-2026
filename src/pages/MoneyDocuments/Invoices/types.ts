@@ -77,7 +77,10 @@ export interface InvoiceItem {
   id: number
   lineNo: number
   productId: string
-  product: { sku: string; title: string; description: string | null; imageUrl: string | null; warrantyMonths: number; trackingType: TrackingType }
+  product: { sku: string; title: string; description: string | null; imageUrl: string | null; warrantyMonths: number }
+  // The product's tracking type when the line was made: a draft keeps it if the product's changes later. A serial line
+  // needs a scanned unit for each before finalizing; a quantity line may have some.
+  trackingType: TrackingType
   description: string
   quantity: number
   unitPrice: number
@@ -103,27 +106,70 @@ export interface InvoiceItem {
 // The rest of the faulty unit's warranty, a new full one (the product's), another period, or none (D24).
 export type WarrantyChoice = "rest" | "full" | "other" | "none"
 
-// A unit the warehouse scanned for a serial-tracked line: picked on the draft, sold once finalized.
+// A unit the warehouse scanned for a line: picked on the draft, sold once finalized.
 export interface InvoiceSerialPick {
   productId: string
   serialItem: {
     id: number
     serialNumber: string
     palletNumber: string | null
-    // Where the unit is (all of an invoice's units are in one warehouse); null once its delivery note is issued.
+    // Where the unit was scanned (all of an invoice's units in one warehouse); null once its delivery note is issued.
     warehouseId: number | null
     accessories: { serialNumber: string; accessory: { name: string } }[]
   }
 }
 
-// Each serial-tracked line with how many of its units are scanned. Finalizing needs every one.
-export function serialProgress(invoice: Pick<Invoice, "items" | "serialPicks">) {
-  return invoice.items
-    .filter((item) => item.product.trackingType === "serial")
-    .map((item) => ({
-      item,
+// One scan on a draft: a known unit's serial, an accessory serial or a pallet number. With newSerialProductId, `code` is
+// registered as a new unit of that product (it wasn't in the system).
+export interface InvoiceScanRequest {
+  id: number
+  code: string
+  warehouseId: number
+  newSerialProductId?: string
+}
+
+export interface InvoiceScanResult {
+  added: { serialItemId: number; serialNumber: string; sku: string }[]
+  // Units of a scanned pallet that couldn't be added.
+  skipped: number
+  isNew: boolean
+}
+
+// Each product on the invoice with the units scanned for it. A serial-tracked product (`required`) needs one per unit
+// before finalizing; a quantity-tracked one may have some. A product on two lines shares its units, so it is listed once.
+export interface SerialProgress {
+  productId: string
+  sku: string
+  description: string
+  quantity: number
+  required: boolean
+  picks: InvoiceSerialPick[]
+}
+
+export function serialProgress(invoice: Pick<Invoice, "items" | "serialPicks">): SerialProgress[] {
+  const products: SerialProgress[] = []
+  for (const item of invoice.items) {
+    const listed = products.find((product) => product.productId === item.productId)
+    if (listed) {
+      listed.quantity += item.quantity
+      listed.required ||= item.trackingType === "serial"
+      continue
+    }
+    products.push({
+      productId: item.productId,
+      sku: item.product.sku,
+      description: item.description,
+      quantity: item.quantity,
+      required: item.trackingType === "serial",
       picks: invoice.serialPicks.filter((pick) => pick.productId === item.productId),
-    }))
+    })
+  }
+  return products
+}
+
+// The units still to scan before the invoice can be finalized (serial-tracked products only).
+export function serialsStillNeeded(progress: SerialProgress[]) {
+  return progress.filter((product) => product.required).reduce((total, product) => total + product.quantity - product.picks.length, 0)
 }
 
 export interface InvoiceSummary {

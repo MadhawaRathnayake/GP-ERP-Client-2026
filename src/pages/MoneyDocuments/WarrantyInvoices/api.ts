@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-import { invoiceNumberOf } from "@/pages/MoneyDocuments/Invoices/types"
+import { invoiceNumberOf, type InvoiceScanRequest, type InvoiceScanResult } from "@/pages/MoneyDocuments/Invoices/types"
 
 import type { NewWarrantyInvoice, WarrantyInvoice, WarrantyInvoiceSummary, WarrantyInvoiceUpdate } from "./types"
 
@@ -90,12 +90,9 @@ export async function fetchWarrantyInvoicesByIds(ids: number[]): Promise<Warrant
   return data
 }
 
-// One scan on a draft: a replacement unit's serial, an accessory serial or a pallet number, in `warehouseId`.
-export async function scanWarrantyInvoiceSerial({ id, ...body }: { id: number; code: string; warehouseId: number }) {
-  const { data } = await http.post<{ added: { serialItemId: number; serialNumber: string; sku: string }[]; skipped: number }>(
-    `/warranty-invoices/${id}/serials/scan`,
-    body,
-  )
+// One scan on a draft, as on a sales invoice (scanInvoiceSerial).
+export async function scanWarrantyInvoiceSerial({ id, ...body }: InvoiceScanRequest): Promise<InvoiceScanResult> {
+  const { data } = await http.post<InvoiceScanResult>(`/warranty-invoices/${id}/serials/scan`, body)
   return data
 }
 

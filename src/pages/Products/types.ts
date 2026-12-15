@@ -1,6 +1,7 @@
 import type { UnitInput } from "@/pages/SerialItems/types"
 
-// quantity = counted only; serial = every unit has a serial number.
+// Stock is always counted. quantity: a sale may record serial numbers, but needn't; serial: every unit sold or used on a
+// repair needs its serial number. A change affects only documents made after it.
 export type TrackingType = "quantity" | "serial"
 
 // "10 years" when it's whole years, otherwise "18 months".
@@ -171,9 +172,9 @@ export interface StockMovementPage {
   total: number
 }
 
-// Stock changed by hand, with the reason (PRODUCTS.ADJUST_STOCK). Exactly one of: quantity (quantity-tracked: + adds,
-// - takes); add, remove or register (serial-tracked: its stock moves with its units; register gives serials to old
-// stock that was counted without them, and doesn't change stock).
+// Stock changed by hand, with the reason (PRODUCTS.ADJUST_STOCK). Exactly one of: quantity (any product: + adds,
+// - takes); add, remove or register (serial-tracked: units added or removed by serial, with the stock; register gives
+// serials to stock already counted without them, and doesn't change stock).
 // warehouseId: the warehouse whose stock changes.
 export type StockAdjustment = { id: string; warehouseId: number; reason: string } & (
   | { quantity: number }

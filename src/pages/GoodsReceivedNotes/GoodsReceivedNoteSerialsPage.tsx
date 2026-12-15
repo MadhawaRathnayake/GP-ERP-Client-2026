@@ -16,9 +16,9 @@ import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
 
 import { useAddSerials, useGoodsReceivedNote } from "./api"
 
-// The last step of a delivery, on the warehouse's phone (Zebra TC21): pick a serial-tracked line, scan each unit (and
-// its accessories), save. Each saved unit goes into stock in the warehouse picked at the top (remembered on the
-// phone). Can be done in parts: what isn't saved yet stays on screen.
+// Optional, on the warehouse's phone (Zebra TC21): pick a serial-tracked line, scan each unit (and its accessories),
+// save. The goods are already in stock (the delivery put them there); this records their serial numbers, in the
+// warehouse picked at the top (remembered on the phone). Can be done in parts, at any time.
 export function GoodsReceivedNoteSerialsPage() {
   const { id = "" } = useParams()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
@@ -42,7 +42,7 @@ export function GoodsReceivedNoteSerialsPage() {
       <h1 className="text-xl font-semibold">Serial numbers for {note.grnNumber}</h1>
 
       <div className="space-y-1.5">
-        <Label htmlFor="scan-warehouse">Warehouse the units go into</Label>
+        <Label htmlFor="scan-warehouse">Warehouse the units are in</Label>
         <WarehouseSelect
           id="scan-warehouse"
           value={warehouseId}
@@ -93,7 +93,7 @@ export function GoodsReceivedNoteSerialsPage() {
             }
           >
             <SaveIcon />
-            {addSerials.isPending ? "Saving…" : warehouseId === null ? "Choose the warehouse first" : `Save ${units.length} unit(s) into stock`}
+            {addSerials.isPending ? "Saving…" : warehouseId === null ? "Choose the warehouse first" : `Save ${units.length} serial number(s)`}
           </Button>
         </div>
       )}

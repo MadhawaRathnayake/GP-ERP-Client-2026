@@ -61,8 +61,6 @@ export interface StockTransferItem {
   // that invoice the whole way.
   invoiceId: number | null
   invoice: { id: number; invoiceNumber: string | null } | null
-  // The units sent on this line, with the shipment and receipt of each (receiptId null while in transit).
-  serialItems: { serialItemId: number; serialItem: { serialNumber: string }; shipmentId: number; receiptId: number | null }[]
 }
 
 // A shipment or a receipt: who sent or received it (creator), when, and how many of each line.
@@ -98,11 +96,11 @@ export interface NewStockTransfer {
 
 export type StockTransferUpdate = Partial<NewStockTransfer> & { id: number }
 
-// A shipment or a receipt: per line how many now, and for a serial product one serial (or accessory serial) per unit.
+// A shipment or a receipt: per line how many now. Transfers move quantities, not serial numbers.
 export interface BatchInput {
   id: number
   remarks: string | null
-  items: { stockTransferItemId: number; quantity: number; serialNumbers: string[] }[]
+  items: { stockTransferItemId: number; quantity: number }[]
 }
 
 // What is left to do on a line.

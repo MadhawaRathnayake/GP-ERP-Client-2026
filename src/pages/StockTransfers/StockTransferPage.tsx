@@ -225,16 +225,6 @@ function LinesCard({ transfer }: { transfer: StockTransfer }) {
                     </DocumentLink>
                   </span>
                 )}
-                {item.serialItems.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs">
-                    {item.serialItems.map((unit) => (
-                      <li key={unit.serialItemId} className="font-mono">
-                        {unit.serialItem.serialNumber}{" "}
-                        <span className="font-sans text-muted-foreground">{unit.receiptId === null ? "in transit" : "received"}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </TableCell>
               <TableCell className="align-top">
                 <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />

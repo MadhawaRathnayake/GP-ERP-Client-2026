@@ -18,7 +18,7 @@ export async function fetchDeliveryNote(id: string): Promise<DeliveryNote> {
   return data
 }
 
-// The verifier also picks the warehouse the goods leave from; the server refuses one that doesn't hold them.
+// The verifier also picks the warehouse the goods leave from; the server refuses one that doesn't have them in stock.
 export async function setItemVerifier({ id, ...body }: { id: number; userId: string; warehouseId: number }): Promise<DeliveryNote> {
   const { data } = await http.post<DeliveryNote>(`/delivery-notes/${id}/verifier`, body)
   return data

@@ -1,20 +1,18 @@
 import {
   BanIcon,
-  CheckCircle2Icon,
   CheckIcon,
   PencilIcon,
   ReceiptIcon,
   RotateCcwIcon,
   Trash2Icon,
-  XCircleIcon,
 } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
-import { DetailSkeleton } from "@/components/DetailCard"
+import { DetailSkeleton, Empty } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleBar } from "@/components/LifecycleBar"
 import { QueryError } from "@/components/StatusView"
@@ -33,8 +31,7 @@ import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 import { fetchRepairReceivedNote, useCancelRepairReceivedNote, useReopenRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { JobHistoryCard } from "@/pages/RepairReceivedNotes/RepairReceivedNotePage"
 import { isCancellable, isReopenable as isJobReopenable, jobLifecycle, statusLabels as jobStatusLabels } from "@/pages/RepairReceivedNotes/types"
-import { scanFeedback } from "@/pages/SerialItems/scan"
-import { ScanInput } from "@/pages/SerialItems/ScanInput"
+import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/SerialScanner"
 
 import { useCompleteRepair, useReleaseRepairSerial, useRepair, useReopenRepair, useScanRepairSerial } from "./api"
 import { canInvoice, isEditable, isReopenable, missingUnits, repairCustomerName, statusLabels, type Repair } from "./types"
@@ -363,47 +360,36 @@ function statusBand(status: Repair["status"]) {
 }
 
 // The spare parts, each from its warehouse. A serial-tracked part needs a unit scanned for each one before the repair
-// is completed; while it is in progress, units are scanned here (a scanner types like a keyboard) and saved at once.
+// is completed, and any part may have some; while it is in progress, units are scanned here and saved at once.
 function SpareParts({ repair, canScan, unscanned }: { repair: Repair; canScan: boolean; unscanned: number }) {
   const scan = useScanRepairSerial()
   const release = useReleaseRepairSerial()
-  const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
-  const hasSerialParts = repair.parts.some((part) => part.product.trackingType === "serial")
+  const targets: ScanTarget[] = repair.parts.map((part) => ({
+    productId: part.productId,
+    sku: part.product.sku,
+    description: part.product.title,
+    room: part.quantity - part.units.length,
+  }))
 
-  const onScan = (code: string) =>
-    scan.mutate(
-      { id: repair.id, code },
-      {
-        onSuccess: (unit) => {
-          scanFeedback(true)
-          setLast({ ok: true, text: `${unit.serialNumber} (${unit.sku}) added` })
-        },
-        onError: (scanError) => {
-          scanFeedback(false)
-          setLast({ ok: false, text: scanError.message })
-        },
-      },
-    )
+  const onScan = async (code: string, newSerialProductId?: string) => {
+    const unit = await scan.mutateAsync({ id: repair.id, code, newSerialProductId })
+    return `${unit.serialNumber} (${unit.sku}) added${unit.isNew ? " as a new serial number" : ""}`
+  }
 
   return (
     <section className="space-y-2">
       <h3 className="text-xs font-semibold">Spare Parts Used</h3>
-      {canScan && hasSerialParts && (
+      {canScan && repair.parts.length > 0 && (
         <div className="space-y-2 rounded-md border p-4">
-          <ScanInput
+          <SerialScanner
             onScan={onScan}
-            disabled={scan.isPending || unscanned === 0}
-            placeholder={unscanned === 0 ? "Every unit is scanned" : "Scan a spare part's serial or accessory serial"}
+            targets={targets}
+            disabled={targets.every((target) => target.room <= 0)}
+            placeholder="Scan a spare part's serial or accessory serial"
           />
           <p className={cn("text-sm font-medium", unscanned === 0 && "text-primary")}>
-            {unscanned === 0 ? "Every unit is scanned." : `${unscanned} unit(s) still to scan`}
+            {unscanned === 0 ? "Every required unit is scanned." : `${unscanned} unit(s) still to scan`}
           </p>
-          {last && (
-            <p className={cn("flex items-center gap-2 text-sm", last.ok ? "text-primary" : "text-destructive")} role="status">
-              {last.ok ? <CheckCircle2Icon className="size-4" /> : <XCircleIcon className="size-4" />}
-              {last.text}
-            </p>
-          )}
         </div>
       )}
       {repair.parts.length === 0 ? (
@@ -433,13 +419,15 @@ function SpareParts({ repair, canScan, unscanned }: { repair: Repair; canScan: b
                   <td className="whitespace-normal">{part.product.title}</td>
                   <td>{part.warehouse.name}</td>
                   <td>
-                    {part.product.trackingType === "quantity" ? (
-                      <span className="text-muted-foreground">Not serial-numbered</span>
+                    {part.trackingType === "quantity" && part.units.length === 0 ? (
+                      canScan ? <span className="text-muted-foreground">Optional</span> : <Empty />
                     ) : (
                       <div className="space-y-1">
-                        <span className={cn("text-xs font-medium", part.units.length < part.quantity ? "text-destructive" : "text-primary")}>
-                          {part.units.length} / {part.quantity} scanned
-                        </span>
+                        {part.trackingType === "serial" && (
+                          <span className={cn("text-xs font-medium", part.units.length < part.quantity ? "text-destructive" : "text-primary")}>
+                            {part.units.length} / {part.quantity} scanned
+                          </span>
+                        )}
                         <ul className="space-y-0.5">
                           {part.units.map((unit) => (
                             <li key={unit.serialItemId} className="flex items-center gap-1">
@@ -454,12 +442,7 @@ function SpareParts({ repair, canScan, unscanned }: { repair: Repair; canScan: b
                                   className="text-destructive"
                                   aria-label={`Take ${unit.serialNumber} off`}
                                   disabled={release.isPending}
-                                  onClick={() =>
-                                    release.mutate(
-                                      { id: repair.id, serialItemId: unit.serialItemId },
-                                      { onSuccess: () => setLast({ ok: true, text: `${unit.serialNumber} taken off` }) },
-                                    )
-                                  }
+                                  onClick={() => release.mutate({ id: repair.id, serialItemId: unit.serialItemId })}
                                 >
                                   <Trash2Icon />
                                 </Button>

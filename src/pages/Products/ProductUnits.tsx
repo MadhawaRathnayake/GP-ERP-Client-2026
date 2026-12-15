@@ -18,20 +18,19 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAccessories, useProductAccessories, useSetProductAccessories } from "@/pages/Accessories/api"
 import type { ProductAccessory } from "@/pages/Accessories/types"
-import { useSerialItems } from "@/pages/SerialItems/api"
+import { useSerialItems, useStockCheck } from "@/pages/SerialItems/api"
 
 import type { Product } from "./types"
 
-// A serial-tracked product's units in stock (against its stock not yet sold) and what comes with each unit.
+// A serial-tracked product's units in stock and what comes with each unit. Stock is counted; a unit is the record of
+// one serial number, so some stock may have none yet (it gets one when it is sold, or from Adjust stock → Register).
 export function ProductUnits({ product }: { product: Product }) {
   const can = useCan()
   const inStock = useSerialItems({ productId: product.id, status: "inStock", limit: 1 }, can("SERIAL_ITEMS.VIEW"))
   const accessories = useProductAccessories(product.id)
   const unitsInStock = inStock.data?.total
-  // A unit stays in stock while it is reserved on a transfer, so it counts against available + reserved (on hand −
-  // committed), not available alone.
-  const reserved = product.stockOnHand.reduce((sum, level) => sum + level.reserved, 0)
-  const withoutSerial = unitsInStock === undefined ? 0 : product.stockAvailable + reserved - unitsInStock
+  const stockCheck = useStockCheck(can("SERIAL_ITEMS.VIEW"), product.id)
+  const withoutSerial = stockCheck.data?.[0]?.withoutSerial ?? 0
 
   return (
     <section className="space-y-3 rounded-md border p-4">
@@ -40,12 +39,12 @@ export function ProductUnits({ product }: { product: Product }) {
         <p className="text-sm">
           {unitsInStock ?? "…"} unit(s) with a serial in stock
           {withoutSerial > 0 && (
-            <span className="text-destructive">
+            <span className="text-muted-foreground">
               {" "}
-              · {withoutSerial} in stock without a serial: register them with Adjust stock → Register
+              · {withoutSerial} can still be sold without a serial number: recorded when sold, or with Adjust stock → Register
             </span>
           )}
-          {withoutSerial < 0 && <span className="text-destructive"> · more units than stock: check with Adjust stock</span>}
+          {withoutSerial < 0 && <span className="text-destructive"> · more units than stock left to sell them from: check with Adjust stock</span>}
           {" · "}
           <Link to={`/serial-items?productId=${product.id}`} className="underline underline-offset-4">
             See all units

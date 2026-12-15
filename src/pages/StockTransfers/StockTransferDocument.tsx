@@ -6,8 +6,8 @@ import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { statusLabels, type StockTransfer } from "./types"
 
 // The printed stock transfer, which travels with the goods. New (the old system had none), so it follows the printed
-// GRN's layout and styles, the closest document: the letterhead and an info box at the top, one table row per line
-// with the serials sent on it, then the shipments and receipts, and a place to sign for sending and receiving.
+// GRN's layout and styles, the closest document: the letterhead and an info box at the top, one table row per line,
+// then the shipments and receipts, and a place to sign for sending and receiving.
 // from, to, branch: names (the PDF renders outside the app's data hooks).
 export function StockTransferDocument({ transfer, from, to, branch }: { transfer: StockTransfer; from: string; to: string; branch: string }) {
   const infoRows: [string, string][] = [
@@ -55,7 +55,6 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
             <Text style={[styles.headerCell, styles.col3]}>Qty</Text>
             <Text style={[styles.headerCell, styles.col3]}>Sent</Text>
             <Text style={[styles.headerCell, styles.col3]}>Received</Text>
-            <Text style={[styles.headerCell, styles.col4]}>Serial Numbers</Text>
           </View>
 
           {transfer.items.map((item) => (
@@ -68,9 +67,6 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
               <Text style={[styles.tableCell, styles.col3]}>{item.quantity}</Text>
               <Text style={[styles.tableCell, styles.col3]}>{item.sentQuantity}</Text>
               <Text style={[styles.tableCell, styles.col3]}>{item.receivedQuantity}</Text>
-              <Text style={[styles.tableCell, styles.col4, { textAlign: "left" }]}>
-                {item.serialItems.map((unit) => unit.serialItem.serialNumber).join(", ") || "-"}
-              </Text>
             </View>
           ))}
         </View>
@@ -160,15 +156,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   col2: {
-    width: "30%",
+    width: "57%",
     textAlign: "center",
   },
   col3: {
     width: "9%",
-    textAlign: "center",
-  },
-  col4: {
-    width: "27%",
     textAlign: "center",
   },
   headerCell: {

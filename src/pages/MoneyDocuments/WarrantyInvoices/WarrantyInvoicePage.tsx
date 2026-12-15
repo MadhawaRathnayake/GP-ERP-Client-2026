@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
-import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, statusLabels, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
+import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, serialsStillNeeded, statusLabels, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
 import { ConfirmAction } from "@/pages/MoneyDocuments/RepairInvoices/RepairInvoicePage"
 import { amountInWords, ssclNote, supplier } from "@/pages/MoneyDocuments/RepairInvoices/types"
@@ -79,8 +79,7 @@ export function WarrantyInvoicePage() {
   const isCredit = invoice.paymentMethod === "credit"
   // As the server (canFinalize): a 0.00 one from its draft, one with a fee once its payment or credit is confirmed.
   const canFinalize = isFree ? isDraft : isConfirmed
-  const serialLines = serialProgress(invoice)
-  const unscanned = serialLines.reduce((total, line) => total + line.item.quantity - line.picks.length, 0)
+  const unscanned = serialsStillNeeded(serialProgress(invoice))
   const customerAddress = [customer.houseNumber, customer.street, customer.city, customer.district, addressCountry(customer.country)]
     .filter(Boolean)
     .join(", ")
@@ -106,11 +105,11 @@ export function WarrantyInvoicePage() {
       <TopBarActions>
         <BackButton to="/warranty-invoices" label="Warranty invoices" />
         {isDraft && can("WARRANTY_INVOICES.EDIT") && <TopBarButton to={`/warranty-invoices/${invoice.id}/edit`} icon={PencilIcon} label="Edit" />}
-        {isDraft && serialLines.length > 0 && can("WARRANTY_INVOICES.ADD_SERIALS") && (
+        {isDraft && can("WARRANTY_INVOICES.ADD_SERIALS") && (
           <TopBarButton
             to={`/warranty-invoices/${invoice.id}/serials`}
             icon={ScanBarcodeIcon}
-            label="Scan replacement units"
+            label={unscanned > 0 ? `Scan replacement units (${unscanned} to go)` : "Add serial numbers"}
             tone={unscanned > 0 ? "main" : "soft"}
           />
         )}
@@ -358,7 +357,7 @@ export function WarrantyInvoicePage() {
                         {picks.length > 0 && (
                           <span className="block font-mono text-muted-foreground">S/N: {picks.map((pick) => pick.serialItem.serialNumber).join(", ")}</span>
                         )}
-                        {isDraft && item.product.trackingType === "serial" && picks.length < item.quantity && (
+                        {isDraft && item.trackingType === "serial" && picks.length < item.quantity && (
                           <span className="block text-destructive">{item.quantity - picks.length} unit(s) still to scan</span>
                         )}
                       </td>

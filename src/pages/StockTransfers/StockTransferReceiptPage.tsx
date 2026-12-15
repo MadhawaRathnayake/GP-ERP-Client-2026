@@ -7,8 +7,7 @@ import { useReceiveGoods, useStockTransfer } from "./api"
 import { TransferBatchForm } from "./StockTransferShipmentPage"
 
 // Receiving goods in the destination, on the warehouse's phone (Zebra TC21) or a computer: how many of each line
-// arrived, and for a serial product the serial of each unit (a unit of this transfer finds its own line). Several
-// shipments may arrive together; the transfer stays open until everything sent has been received.
+// arrived. Several shipments may arrive together; the transfer stays open until everything sent has been received.
 export function StockTransferReceiptPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()

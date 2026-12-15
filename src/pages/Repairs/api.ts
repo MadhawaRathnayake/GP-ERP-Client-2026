@@ -43,10 +43,10 @@ export async function reopenRepair({ id, reason }: { id: number; reason: string 
   return data
 }
 
-// A unit (its serial or an accessory's) for one of the repair's serial-tracked parts: held for the repair, still in
-// stock until it is completed.
-export async function scanRepairSerial({ id, code }: { id: number; code: string }) {
-  const { data } = await http.post<{ serialItemId: number; serialNumber: string; sku: string }>(`/repairs/${id}/serials`, { code })
+// A unit (its serial or an accessory's) for one of the repair's parts: held for the repair, still in stock until it is
+// completed. With newSerialProductId, `code` is registered as a new unit of that part's product.
+export async function scanRepairSerial({ id, ...body }: { id: number; code: string; newSerialProductId?: string }) {
+  const { data } = await http.post<{ serialItemId: number; serialNumber: string; sku: string; isNew: boolean }>(`/repairs/${id}/serials`, body)
   return data
 }
 

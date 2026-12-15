@@ -67,11 +67,13 @@ export interface RepairPart {
   id: number
   lineNo: number
   productId: string
-  product: { sku: string; title: string; trackingType: "quantity" | "serial" }
+  product: { sku: string; title: string }
+  // The product's tracking type when the part was added. A serial part needs a unit scanned for each before Complete;
+  // a quantity part may have some.
+  trackingType: "quantity" | "serial"
   warehouseId: number
   warehouse: { name: string }
   quantity: number
-  // A serial-tracked part's units scanned for it: Complete needs one per unit.
   units: { serialItemId: number; serialNumber: string }[]
 }
 
@@ -123,7 +125,7 @@ export type RepairUpdate = Partial<RepairFields> & { id: number }
 
 // The serial-tracked parts still missing scanned units (Complete is refused until none are).
 export const missingUnits = (repair: Pick<Repair, "parts">) =>
-  repair.parts.filter((part) => part.product.trackingType === "serial").reduce((total, part) => total + part.quantity - part.units.length, 0)
+  repair.parts.filter((part) => part.trackingType === "serial").reduce((total, part) => total + part.quantity - part.units.length, 0)
 
 // Who owns the item, in words: the GP customer, or the typed name.
 export const repairCustomerName = (repair: Pick<RepairSummary, "repairReceivedNote">) =>

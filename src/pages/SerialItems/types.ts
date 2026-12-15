@@ -75,14 +75,19 @@ export interface SerialNumberCheck {
   existing: { serialItemId: number; sku: string } | null
 }
 
-// A serial product whose stock on hand isn't its units on hand (in stock, or sold and not yet issued).
+// A product's stock and units, over every warehouse (stockWithoutSerial in the server's serial-items.units.ts).
 export interface StockCheckRow {
   productId: string
   sku: string
   title: string
-  onHand: number
-  unitsOnHand: number
-  // Old stock still to register (below 0: more units than stock, a mistake).
+  // On hand in every warehouse, plus in transit.
+  stock: number
+  // Committed to finalized invoices and repairs.
+  committed: number
+  // Units in stock that no repair holds.
+  unitsInStock: number
+  // What can still go without a serial number: normal above 0 (its serials are recorded when it is sold). Below 0:
+  // data from before the rule.
   withoutSerial: number
 }
 

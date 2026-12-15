@@ -229,7 +229,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Tracking</FormLabel>
-                  {/* Quantity: counted only. Serial number: every unit is scanned in and out. */}
+                  {/* Quantity: serials optional. Serial number: every unit sold needs its serial scanned. */}
                   <div role="radiogroup" aria-label="Tracking" className="grid h-9 grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                     {trackingTypes.map(({ value, label, icon: Icon }) => (
                       <button
@@ -248,6 +248,13 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
                       </button>
                     ))}
                   </div>
+                  {product && field.value !== product.trackingType && (
+                    <p className="text-sm text-status-open">
+                      {field.value === "quantity"
+                        ? "Units already recorded keep their serial numbers. From now on, new documents count this product by quantity (serial numbers optional); drafts already made still need them."
+                        : "Stock already counted has no serial numbers: they are recorded when it is sold (or with Adjust stock → Register). Drafts already made don't ask for them."}
+                    </p>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}

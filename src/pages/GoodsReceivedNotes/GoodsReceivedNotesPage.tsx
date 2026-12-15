@@ -18,7 +18,7 @@ import { statusLabels, type GoodsReceivedNoteStatus, type GoodsReceivedNoteSumma
 
 const statusColours: Record<GoodsReceivedNoteStatus, string> = {
   partiallyCompleted: "text-status-open",
-  needSerialNumbers: "text-destructive",
+  finalizedWithoutSerials: "text-muted-foreground",
   completed: "text-status-confirmed",
 }
 
@@ -75,7 +75,7 @@ export function GoodsReceivedNotesPage() {
   const statusCount = (key: GoodsReceivedNoteStatus | undefined) =>
     rows?.filter((grn) => (!key || grn.status === key) && matchesOthers(grn)).length
 
-  // Status is a searchable column, so typing "serial" in the search box shows the GRNs that need serial numbers.
+  // Status is a searchable column, so typing "S/N" in the search box shows the GRNs finalized without serial numbers.
   const columns = useMemo(
     () =>
       columnHelper.columns([
@@ -182,7 +182,7 @@ export function GoodsReceivedNotesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Goods received notes</h1>
         <p className="text-sm text-muted-foreground">
-          Goods that arrived from suppliers. Record each delivery on its order, then add the serial numbers.
+          Goods that arrived from suppliers. Record each delivery on its order; serial numbers can be added at any time.
         </p>
       </div>
 

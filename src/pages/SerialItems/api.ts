@@ -45,8 +45,9 @@ export async function checkSerialNumbers(serialNumbers: string[]): Promise<Seria
   return data
 }
 
-export async function fetchStockCheck(): Promise<StockCheckRow[]> {
-  const { data } = await http.get<StockCheckRow[]>("/serial-items/stock-check")
+// Without productId: the serial products whose stock isn't all units with a serial. With it: that product's row.
+export async function fetchStockCheck(productId?: string): Promise<StockCheckRow[]> {
+  const { data } = await http.get<StockCheckRow[]>("/serial-items/stock-check", { params: { productId } })
   return data
 }
 
@@ -77,6 +78,6 @@ export function useUpdateSerialItem() {
   })
 }
 
-export function useStockCheck(enabled = true) {
-  return useQuery({ queryKey: ["serial-items", "stock-check"], queryFn: fetchStockCheck, enabled })
+export function useStockCheck(enabled = true, productId?: string) {
+  return useQuery({ queryKey: ["serial-items", "stock-check", productId ?? "all"], queryFn: () => fetchStockCheck(productId), enabled })
 }

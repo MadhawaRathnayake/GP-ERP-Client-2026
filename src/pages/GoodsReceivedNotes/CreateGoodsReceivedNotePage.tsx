@@ -102,7 +102,7 @@ function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: st
       title={`Record a delivery of ${orderLabel(receipt.data)}${existing ? ` on ${existing.grnNumber}` : ""}`}
       note={
         hasSerialLines
-          ? "Counted products go into stock when it's saved. Serial-numbered products go into stock as their serial numbers are added, the next step."
+          ? "The products go into stock when it's saved. Serial numbers can be added on the GRN now or later, or when the units are sold."
           : "The products go into stock when it's saved."
       }
       pending={createNote.isPending || addDelivery.isPending}
@@ -344,7 +344,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                           <TableCell className="max-w-64 pt-4 whitespace-normal">
                             <p className="font-medium">{line.product.title}</p>
                             <p className="font-mono text-xs text-muted-foreground">{line.product.sku}</p>
-                            {line.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers added next</p>}
+                            {line.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers optional</p>}
                             {line.outstandingQuantity === 0 && <p className="text-xs">All received</p>}
                           </TableCell>
                           <TableCell>

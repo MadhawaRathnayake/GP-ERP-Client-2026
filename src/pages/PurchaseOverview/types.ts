@@ -18,7 +18,7 @@ export type ProcurementStage =
   | "purchaseOrderApproved"
   | "cancelledAfterApproval"
   | "partiallyReceived"
-  | "needSerialNumbers"
+  | "finalizedWithoutSerials"
   | "completed"
 
 export const stageLabels: Record<ProcurementStage, string> = {
@@ -32,7 +32,7 @@ export const stageLabels: Record<ProcurementStage, string> = {
   purchaseOrderApproved: "Purchase order approved",
   cancelledAfterApproval: "Cancelled after approval",
   partiallyReceived: "Partly received",
-  needSerialNumbers: "Received, serial numbers needed",
+  finalizedWithoutSerials: "Received, without some serial numbers",
   completed: "Completed",
 }
 

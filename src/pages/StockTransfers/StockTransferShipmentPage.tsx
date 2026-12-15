@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, PackageCheckIcon, SendIcon, Trash2Icon, XCircleIcon } from "lucide-react"
+import { PackageCheckIcon, SendIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
@@ -10,17 +10,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { cn } from "@/lib/utils"
 import { useWarehouseName } from "@/pages/Admin/api"
-import { scanFeedback } from "@/pages/SerialItems/scan"
-import { ScanInput } from "@/pages/SerialItems/ScanInput"
 
 import { useSendShipment, useStockTransfer } from "./api"
 import { inTransit, toSend, type BatchInput, type StockTransfer, type StockTransferItem } from "./types"
 
-// Sending a shipment, on the warehouse's phone (Zebra TC21) or a computer: how many of each line go now, and for a
-// serial product the serial of each unit. Nothing is saved until Send; then the goods leave the source warehouse and
-// are in transit until the destination receives them.
+// Sending a shipment, on the warehouse's phone (Zebra TC21) or a computer: how many of each line go now. Transfers move
+// quantities, not serial numbers. Nothing is saved until Send; then the goods leave the source warehouse and are in
+// transit until the destination receives them.
 export function StockTransferShipmentPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -48,25 +45,20 @@ export function StockTransferShipmentPage() {
 
 type Mode = "send" | "receive"
 
-// What one line of the batch holds so far: a count for a quantity product, scanned serials for a serial product.
-interface Entry {
-  count: string
-  serials: string[]
-}
-
 interface TransferBatchFormProps {
   mode: Mode
   transfer: StockTransfer
   pending: boolean
-  // Call `saved` once the server has saved the batch: it forgets the scans kept on the device.
+  // Call `saved` once the server has saved the batch: it forgets the counts kept on the device.
   onSave: (batch: BatchInput, saved: () => void) => void
 }
 
-// What is chosen and scanned so far, kept on the device until it is saved, so a reload, a lost signal or a flat battery
-// doesn't lose a shipment's scans (the server takes the whole batch at once). Lines that are no longer open are ignored;
-// the server checks everything again on save. Storage can be unavailable (private mode): then nothing is kept.
+// The counts typed so far, kept on the device until they are saved, so a reload, a lost signal or a flat battery
+// doesn't lose them (the server takes the whole batch at once). Lines that are no longer open are ignored; the server
+// checks everything again on save. Storage can be unavailable (private mode): then nothing is kept.
 interface BatchDraft {
-  entries: Record<number, Entry>
+  // The typed count per line id.
+  counts: Record<number, string>
   remarks: string
 }
 
@@ -75,11 +67,14 @@ const draftKey = (mode: Mode, transferId: number) => `gp-erp.stock-transfer-${mo
 function readDraft(key: string): BatchDraft {
   try {
     const saved = localStorage.getItem(key)
-    if (saved) return JSON.parse(saved) as BatchDraft
+    if (saved) {
+      const draft = JSON.parse(saved) as Partial<BatchDraft>
+      return { counts: draft.counts ?? {}, remarks: draft.remarks ?? "" }
+    }
   } catch {
     // Unreadable or unavailable: start empty.
   }
-  return { entries: {}, remarks: "" }
+  return { counts: {}, remarks: "" }
 }
 
 function writeDraft(key: string, draft: BatchDraft | null) {
@@ -91,69 +86,36 @@ function writeDraft(key: string, draft: BatchDraft | null) {
   }
 }
 
-// A shipment (send) or a receipt (receive): both list the lines with something left to move, take a count or the scanned
-// serials of each, and save them together. Shared with StockTransferReceiptPage.
+// A shipment (send) or a receipt (receive): both list the lines with something left to move, take a count of each, and
+// save them together. Shared with StockTransferReceiptPage.
 export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferBatchFormProps) {
   const from = useWarehouseName(transfer.fromWarehouseId) ?? "…"
   const to = useWarehouseName(transfer.toWarehouseId) ?? "…"
   const key = draftKey(mode, transfer.id)
-  const [entries, setEntries] = useState(() => readDraft(key).entries)
-  const [activeLineId, setActiveLineId] = useState<number | null>(null)
+  const [counts, setCounts] = useState(() => readDraft(key).counts)
   const [remarks, setRemarks] = useState(() => readDraft(key).remarks)
-  useEffect(() => writeDraft(key, { entries, remarks }), [key, entries, remarks])
-  const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => writeDraft(key, { counts, remarks }), [key, counts, remarks])
   const [confirming, setConfirming] = useState(false)
 
   const leftOf = mode === "send" ? toSend : inTransit
   const lines = transfer.items.filter((item) => leftOf(item) > 0)
-  const serialLines = lines.filter((item) => item.product.trackingType === "serial")
-  const activeLine = serialLines.find((item) => item.id === activeLineId) ?? serialLines.find((item) => entryOf(item).serials.length < leftOf(item))
   const back = { to: `/stock-transfers/${transfer.id}`, label: transfer.stockTransferNumber }
 
-  function entryOf(item: StockTransferItem): Entry {
-    return entries[item.id] ?? { count: "", serials: [] }
-  }
-  // How many of the line move now: the scans of a serial line, the typed count of a quantity line (0 if not a number).
-  const quantityOf = (item: StockTransferItem) => {
-    const entry = entryOf(item)
-    if (item.product.trackingType === "serial") return entry.serials.length
-    return /^\d+$/.test(entry.count) ? Number(entry.count) : 0
-  }
-  const setEntry = (item: StockTransferItem, change: Partial<Entry>) => setEntries((all) => ({ ...all, [item.id]: { ...entryOf(item), ...change } }))
+  const countOf = (item: StockTransferItem) => counts[item.id] ?? ""
+  // How many of the line move now: the typed count (0 if not a number).
+  const quantityOf = (item: StockTransferItem) => (/^\d+$/.test(countOf(item)) ? Number(countOf(item)) : 0)
+  const setCount = (item: StockTransferItem, count: string) => setCounts((all) => ({ ...all, [item.id]: count }))
 
   const tooMany = lines.filter((item) => quantityOf(item) > leftOf(item))
   const chosen = lines.filter((item) => quantityOf(item) > 0)
   const units = chosen.reduce((sum, item) => sum + quantityOf(item), 0)
-
-  const report = (ok: boolean, text: string) => {
-    scanFeedback(ok)
-    setLast({ ok, text })
-  }
-  // Receiving: a unit of this transfer finds its own line. Otherwise (and for accessory serials) the chosen line.
-  const onScan = (code: string) => {
-    const key = code.toUpperCase()
-    if (Object.values(entries).some((entry) => entry.serials.some((serial) => serial.toUpperCase() === key))) {
-      report(false, `${code} is already scanned`)
-      return
-    }
-    const own = mode === "receive" ? serialLines.find((item) => item.serialItems.some((unit) => unit.receiptId === null && unit.serialItem.serialNumber.toUpperCase() === key)) : undefined
-    // The scan box is off when every serial line is full, so there is always a line here.
-    const line = own ?? activeLine
-    if (!line) return
-    if (entryOf(line).serials.length >= leftOf(line)) {
-      report(false, `${line.product.sku}: all ${leftOf(line)} are scanned`)
-      return
-    }
-    setEntry(line, { serials: [...entryOf(line).serials, code] })
-    report(true, `${code} added to ${line.product.sku}`)
-  }
 
   const save = () =>
     onSave(
       {
         id: transfer.id,
         remarks: remarks.trim() || null,
-        items: chosen.map((item) => ({ stockTransferItemId: item.id, quantity: quantityOf(item), serialNumbers: entryOf(item).serials })),
+        items: chosen.map((item) => ({ stockTransferItemId: item.id, quantity: quantityOf(item) })),
       },
       () => writeDraft(key, null),
     )
@@ -196,32 +158,12 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
         <p className="text-sm text-muted-foreground">{words.none}</p>
       ) : (
         <>
-          {serialLines.length > 0 && (
-            <div className="space-y-2">
-              <ScanInput
-                onScan={onScan}
-                disabled={!activeLine}
-                placeholder={activeLine ? `Scan a ${activeLine.product.sku} serial` : "Scan a serial number"}
-              />
-              {last && (
-                <p className={cn("flex items-center gap-2 text-sm", last.ok ? "text-primary" : "text-destructive")} role="status">
-                  {last.ok ? <CheckCircle2Icon className="size-4" /> : <XCircleIcon className="size-4" />}
-                  {last.text}
-                </p>
-              )}
-            </div>
-          )}
-
           <div className="space-y-3">
             {lines.map((item) => {
               const left = leftOf(item)
               const quantity = quantityOf(item)
-              const isSerial = item.product.trackingType === "serial"
               return (
-                <section
-                  key={item.id}
-                  className={cn("space-y-2 rounded-md border p-3", isSerial && item.id === activeLine?.id && "border-primary")}
-                >
+                <section key={item.id} className="space-y-2 rounded-md border p-3">
                   <h2 className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium">
                     <span>
                       {item.product.sku} <span className="font-normal text-muted-foreground">{item.product.title}</span>
@@ -230,47 +172,21 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
                       {quantity} / {left} {words.left}
                     </span>
                   </h2>
-                  {item.invoice && <p className="text-xs text-muted-foreground">Goods sold on {item.invoice.invoiceNumber}: its scanned units.</p>}
-                  {isSerial ? (
-                    <>
-                      {item.id !== activeLine?.id && quantity < left && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => setActiveLineId(item.id)}>
-                          Scan for this line
-                        </Button>
-                      )}
-                      <ul className="space-y-1">
-                        {entryOf(item).serials.map((serial) => (
-                          <li key={serial} className="flex items-center justify-between gap-2 text-sm">
-                            <span className="font-mono">{serial}</span>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              aria-label={`Take ${serial} off`}
-                              onClick={() => setEntry(item, { serials: entryOf(item).serials.filter((each) => each !== serial) })}
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        aria-label={`How many ${item.product.sku}`}
-                        className="h-12 w-28"
-                        inputMode="numeric"
-                        placeholder="0"
-                        value={entryOf(item).count}
-                        onFocus={(event) => event.currentTarget.select()}
-                        onChange={(event) => setEntry(item, { count: event.target.value.replace(/\D/g, "") })}
-                      />
-                      <Button type="button" variant="outline" className="h-12" onClick={() => setEntry(item, { count: String(left) })}>
-                        All {left}
-                      </Button>
-                    </div>
-                  )}
+                  {item.invoice && <p className="text-xs text-muted-foreground">Goods sold on {item.invoice.invoiceNumber}.</p>}
+                  <div className="flex items-center gap-2">
+                    <Input
+                      aria-label={`How many ${item.product.sku}`}
+                      className="h-12 w-28"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={countOf(item)}
+                      onFocus={(event) => event.currentTarget.select()}
+                      onChange={(event) => setCount(item, event.target.value.replace(/\D/g, ""))}
+                    />
+                    <Button type="button" variant="outline" className="h-12" onClick={() => setCount(item, String(left))}>
+                      All {left}
+                    </Button>
+                  </div>
                 </section>
               )
             })}

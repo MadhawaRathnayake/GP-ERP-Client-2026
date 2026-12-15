@@ -28,6 +28,7 @@ import {
   isCancelled,
   paymentMethodLabels,
   serialProgress,
+  serialsStillNeeded,
   typeFieldLabels,
   typeFieldText,
   typeLabels,
@@ -111,9 +112,9 @@ export function InvoicePage() {
         ]
   const finalizeLabel = "Finalize & create delivery note"
   const quotationLine = (productId: string) => quotation?.items.find((line) => line.productId === productId)
-  // Finalizing needs a scanned serial for every unit of the serial-tracked lines (the warehouse does it).
-  const serialLines = serialProgress(invoice)
-  const unscanned = serialLines.reduce((total, line) => total + line.item.quantity - line.picks.length, 0)
+  // Finalizing needs a scanned serial for every unit of the serial-tracked lines (the warehouse does it); the other
+  // lines may have serials too, but don't need them.
+  const unscanned = serialsStillNeeded(serialProgress(invoice))
 
   // The printed date: the day it was finalized (a draft: the day it was made), in the company's timezone.
   const invoiceDate = new Intl.DateTimeFormat("en-US", {
@@ -127,12 +128,12 @@ export function InvoicePage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <TopBarActions>
         <BackButton to="/invoices" label="Invoices" />
-        {isDraft && serialLines.length > 0 && can("INVOICES.ADD_SERIALS") && (
+        {isDraft && can("INVOICES.ADD_SERIALS") && (
           <TopBarButton
             tone={unscanned > 0 ? "main" : "soft"}
             to={`/invoices/${invoice.id}/serials`}
             icon={ScanBarcodeIcon}
-            label={unscanned > 0 ? `Scan serial numbers (${unscanned} to go)` : "Serial numbers"}
+            label={unscanned > 0 ? `Scan serial numbers (${unscanned} to go)` : "Add serial numbers"}
           />
         )}
         {isDraft && can("INVOICES.FINALIZE") && unscanned > 0 && (
@@ -287,13 +288,11 @@ export function InvoicePage() {
                               <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
                             )
                           )}
-                          {item.product.trackingType === "serial" && (
-                            <SerialList
-                              picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
-                              quantity={item.quantity}
-                              showCount={isDraft}
-                            />
-                          )}
+                          <SerialList
+                            picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
+                            quantity={item.quantity}
+                            showCount={isDraft && item.trackingType === "serial"}
+                          />
                         </td>
                         <td>
                           <span className="inline-flex justify-center">
@@ -421,8 +420,9 @@ export function InvoicePage() {
   )
 }
 
-// The serials of a line's units (and their accessories'), with "n / quantity scanned" on a draft.
+// The serials of a line's units (and their accessories'), with "n / quantity scanned" on a draft's serial-tracked line.
 function SerialList({ picks, quantity, showCount }: { picks: Invoice["serialPicks"]; quantity: number; showCount: boolean }) {
+  if (!showCount && picks.length === 0) return null
   return (
     <span className="mt-1 block text-xs">
       {showCount && (

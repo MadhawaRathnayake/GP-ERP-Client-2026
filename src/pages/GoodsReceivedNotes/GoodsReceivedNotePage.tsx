@@ -86,7 +86,7 @@ export function GoodsReceivedNotePage() {
         <BackButton to="/goods-received-notes" label="Goods received notes" />
         <CreateGoodsReceivedNoteButton receipt={receipt.data} />
         {canAddSerials && (
-          <TopBarButton tone="main" to={`/goods-received-notes/${note.id}/serials`} icon={ScanBarcodeIcon} label="Add serial numbers" />
+          <TopBarButton to={`/goods-received-notes/${note.id}/serials`} icon={ScanBarcodeIcon} label="Add serial numbers" />
         )}
         <PdfButtons
           fileName={`${note.grnNumber}.pdf`}
@@ -195,7 +195,7 @@ export function GoodsReceivedNotePage() {
                     <td className="tabular-nums">{item.orderedQuantity}</td>
                     <td className="font-medium tabular-nums">{item.receivedQuantity}</td>
                     <td className="tabular-nums">{item.outstandingQuantity}</td>
-                    <td className={cn("tabular-nums", item.serialsMissing > 0 && "font-medium text-destructive")}>
+                    <td className="tabular-nums">
                       {item.product.trackingType === "serial" ? (
                         <>
                           {item.serialsEntered} / {item.receivedQuantity}
@@ -219,8 +219,9 @@ export function GoodsReceivedNotePage() {
             </table>
           </div>
           {serialsMissing > 0 && (
-            <p className="text-sm text-destructive">
-              {serialsMissing} unit(s) arrived without serial numbers yet; they go into stock as their serials are added.
+            <p className="text-sm text-muted-foreground">
+              {serialsMissing} unit(s) are in stock without serial numbers. Adding them is optional: here now or later, or when
+              they are sold.
             </p>
           )}
         </div>
@@ -285,6 +286,6 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
 // Same colours as the status label.
 function statusBand(status: GoodsReceivedNoteStatus) {
   if (status === "completed") return "bg-status-done"
-  if (status === "needSerialNumbers") return "bg-destructive"
+  if (status === "finalizedWithoutSerials") return "bg-muted-foreground"
   return "bg-status-open"
 }

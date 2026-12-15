@@ -69,7 +69,7 @@ export function DeliveryNotePage() {
 
   const { invoice } = note
   const { customer } = invoice
-  // The verifier's warehouse: the note's, else where the scanned units are (all in one warehouse), else asked.
+  // The verifier's warehouse: the note's, else where the units were scanned (a suggestion), else asked.
   const unitsIn = invoice.serialPicks.find((pick) => pick.serialItem.warehouseId !== null)?.serialItem.warehouseId ?? null
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
   // The printed "Order Date": the invoice's date in the company's timezone, "16-11-2026".
@@ -101,7 +101,7 @@ export function DeliveryNotePage() {
           <PersonDialog
             icon={UserCheckIcon}
             label={note.itemVerifierId ? "Change verifier" : "Add verifier"}
-            description="The person who checks the items against the invoice, and the warehouse the items leave from. That warehouse must hold them."
+            description="The person who checks the items against the invoice, and the warehouse the items leave from. That warehouse must have them in stock."
             current={note.itemVerifierId}
             warehouse={{ current: note.warehouseId, suggested: note.warehouseId ?? unitsIn }}
             users={verifiers.data}

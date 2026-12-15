@@ -12,6 +12,8 @@ import {
   type FoundInvoices,
   type Invoice,
   type InvoiceFinderParams,
+  type InvoiceScanRequest,
+  type InvoiceScanResult,
   type InvoiceStatus,
   type InvoiceSummary,
   type InvoiceUpdate,
@@ -55,13 +57,10 @@ export async function cancelInvoice(id: number): Promise<Invoice> {
   return data
 }
 
-// One scan on a draft: a unit's serial, an accessory serial or a pallet number.
-// One scan, in the warehouse the phone is in: the unit must be in stock there, as the invoice's other scanned units.
-export async function scanInvoiceSerial({ id, ...body }: { id: number; code: string; warehouseId: number }) {
-  const { data } = await http.post<{ added: { serialItemId: number; serialNumber: string; sku: string }[]; skipped: number }>(
-    `/invoices/${id}/serials/scan`,
-    body,
-  )
+// One scan on a draft, in the warehouse the phone is in: a unit's serial, an accessory serial or a pallet number, or a
+// new serial with newSerialProductId.
+export async function scanInvoiceSerial({ id, ...body }: InvoiceScanRequest): Promise<InvoiceScanResult> {
+  const { data } = await http.post<InvoiceScanResult>(`/invoices/${id}/serials/scan`, body)
   return data
 }
 
