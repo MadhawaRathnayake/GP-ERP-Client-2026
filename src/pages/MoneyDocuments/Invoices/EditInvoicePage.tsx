@@ -38,7 +38,10 @@ export function EditInvoicePage() {
             title={`Edit draft invoice ${invoice.data.draftNumber}`}
             submitLabel="Save changes"
             pending={updateInvoice.isPending}
-            source={{ kind: "invoice", invoice: invoice.data }}
+            header={invoice.data}
+            quoted={invoice.data.quotation}
+            lines={invoice.data.items}
+            invoice={invoice.data}
             onSubmit={(fields) =>
               updateInvoice.mutateAsync({ id: invoice.data.id, ...fields }).then(() => navigate(`/invoices/${id}`))
             }

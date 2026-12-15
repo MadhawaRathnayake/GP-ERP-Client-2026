@@ -52,6 +52,15 @@ const schema = z
 
 type QuotationValues = z.infer<typeof schema>
 
+// The details a quotation may have besides the required ones, each added from "Add more".
+const extras = {
+  validUntil: { label: "Valid until", hint: "" },
+  deliveryLocation: { label: "Delivery location", hint: "Site or address" },
+  terms: { label: "Terms", hint: "Printed on the quotation" },
+  notes: { label: "Notes", hint: "Only the team sees these" },
+}
+type Extra = keyof typeof extras
+
 interface QuotationFormProps {
   title: string
   submitLabel: string
@@ -135,6 +144,17 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   })
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const customerId = useWatch({ control: form.control, name: "customerId" })
+  const salesManagerId = useWatch({ control: form.control, name: "salesManagerId" })
+  const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
+  // The optional details show only once added (or when an edited quotation already has them).
+  const [visibleExtras, setVisibleExtras] = useState<Set<Extra>>(
+    () =>
+      new Set(
+        (Object.keys(extras) as Extra[]).filter((key) =>
+          key === "validUntil" ? Boolean(quotation?.validUntil) : Boolean(quotation?.[key]),
+        ),
+      ),
+  )
   const managerOptions = [
     ...salesManagers,
     ...(quotation && !salesManagers.some((manager) => manager.id === quotation.salesManagerId) ? [quotation.salesManager] : []),
@@ -143,7 +163,18 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const address = customer
     ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
     : ""
-  const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
+
+  // The required details, in the order the form asks for them; the first one missing is highlighted.
+  const steps = [
+    { label: "Customer", done: customerId !== "" },
+    { label: "Sales manager", done: salesManagerId !== "" },
+    { label: "Products", done: lineValues.length > 0 },
+  ]
+  const next = steps.find((step) => !step.done)?.label
+  // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
+  const changed = totalsCheck.changed
+  const saveDisabled = pending || (quotation !== undefined && !form.formState.isDirty)
+
   const rateOf = (line: { productId: string }) => (settings ? vatRateFor(settings, productsById.get(line.productId)?.vatRate) : 0n)
   const preview = settings ? previewAmounts(lineValues, rateOf) : null
 
@@ -182,24 +213,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
     }).catch(totalsCheck.onSaveError(values, shown))
   }
 
-  // The required details, in the order the form asks for them; the first one missing is highlighted.
-  const salesManagerId = useWatch({ control: form.control, name: "salesManagerId" })
-  const steps = [
-    { label: "Customer", done: customerId !== "" },
-    { label: "Sales manager", done: salesManagerId !== "" },
-    { label: "Products", done: lineValues.length > 0 },
-  ]
-  const next = steps.find((step) => !step.done)?.label
-
-  // The optional details show only once added (or when an edited quotation already has them).
-  const [visibleExtras, setVisibleExtras] = useState<Set<Extra>>(
-    () =>
-      new Set(
-        (Object.keys(extras) as Extra[]).filter((key) =>
-          key === "validUntil" ? Boolean(quotation?.validUntil) : Boolean(quotation?.[key]),
-        ),
-      ),
-  )
   const addExtra = (key: Extra) => {
     setVisibleExtras((current) => new Set(current).add(key))
     if (key === "validUntil") form.setValue("expires", true, { shouldDirty: true })
@@ -216,10 +229,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
       form.setValue("validUntil", "", { shouldDirty: true })
     } else form.setValue(key, "", { shouldDirty: true })
   }
-
-  // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
-  const changed = totalsCheck.changed
-  const saveDisabled = pending || (quotation !== undefined && !form.formState.isDirty)
 
   return (
     <Form {...form}>
@@ -494,15 +503,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
     </Form>
   )
 }
-
-// The details a quotation may have besides the required ones, each added from "Add more".
-const extras = {
-  validUntil: { label: "Valid until", hint: "" },
-  deliveryLocation: { label: "Delivery location", hint: "Site or address" },
-  terms: { label: "Terms", hint: "Printed on the quotation" },
-  notes: { label: "Notes", hint: "Only the team sees these" },
-}
-type Extra = keyof typeof extras
 
 function RemoveExtra({ label, onClick }: { label: string; onClick: () => void }) {
   return (
