@@ -9,7 +9,8 @@ import {
   XCircleIcon,
 } from "lucide-react"
 import { useState, type ReactNode } from "react"
-import { useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
+import { toast } from "sonner"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
@@ -118,7 +119,16 @@ export function RepairPage() {
         )}
         {isEditable(status) && can("REPAIRS.COMPLETE") &&
           (completeBlocker ? (
-            <TopBarButton tone="main" icon={CheckIcon} label="Complete" disabled title={completeBlocker} />
+            // Looks disabled but still answers a click with what is missing (a disabled button can't be clicked).
+            <TopBarButton
+              tone="main"
+              icon={CheckIcon}
+              label="Complete"
+              aria-disabled
+              className="opacity-50"
+              title={completeBlocker}
+              onClick={() => toast.error(completeBlocker)}
+            />
           ) : (
             <ConfirmButton
               icon={CheckIcon}
@@ -278,7 +288,15 @@ export function RepairPage() {
           <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 text-xs">
             <dt className="text-right font-semibold uppercase">Service charge (without VAT)</dt>
             <dd className="text-right tabular-nums">
-              {repair.serviceCharge === null ? <span className="text-muted-foreground">Not entered</span> : format.money(repair.serviceCharge)}
+              {repair.serviceCharge === null ? <span className="font-medium text-destructive">Not entered</span> : format.money(repair.serviceCharge)}
+              {isEditable(status) && can("REPAIRS.EDIT") && (
+                <Button asChild variant="link" size="sm" className="ml-2 h-auto p-0 text-xs">
+                  <Link to={`/repairs/${repair.id}/edit`}>
+                    <PencilIcon className="size-3" />
+                    Edit
+                  </Link>
+                </Button>
+              )}
             </dd>
           </dl>
 

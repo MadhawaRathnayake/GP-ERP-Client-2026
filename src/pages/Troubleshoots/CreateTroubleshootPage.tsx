@@ -1,26 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import {
-  ActivityIcon,
-  BatteryChargingIcon,
-  CpuIcon,
-  HardHatIcon,
-  MapPinIcon,
-  MessageSquareTextIcon,
-  PlusIcon,
-  SaveIcon,
-  SearchIcon,
-  Trash2Icon,
-  UserIcon,
-  XIcon,
-} from "lucide-react"
-import { useState, type ComponentProps } from "react"
+import { CheckIcon, PlusIcon, SaveIcon, SearchIcon, XIcon } from "lucide-react"
+import { Fragment, useState, type ComponentProps, type ReactNode } from "react"
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import { useFormat } from "@/app/settings"
-import { FormSection, RequiredMark } from "@/components/FormSection"
+import { RequiredMark } from "@/components/FormSection"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
@@ -30,7 +17,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
+import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { InvoiceLookup } from "@/pages/MoneyDocuments/Invoices/InvoiceFinder"
 import type { InvoicePick } from "@/pages/MoneyDocuments/Invoices/types"
 import { ProductPickerDialog } from "@/pages/Products/ProductPicker"
@@ -220,77 +209,112 @@ export function TroubleshootForm({ title, submitLabel, back, pending, troublesho
     onSubmit(bodyOf(values, reportedAt))
   }
 
+  // The required details, in the order the form asks for them; the first one missing is highlighted.
+  const [customerId, customerName, customerPhone, model, serialNumber, installationDate, installerName, distributorName, country, city] = useWatch({
+    control: form.control,
+    name: ["customerId", "customerName", "customerPhone", "model", "serialNumber", "installationDate", "installerName", "distributorName", "country", "city"],
+  })
+  const steps = [
+    { label: "Customer", done: isNonGp ? customerName.trim() !== "" && customerPhone.trim() !== "" : customerId !== "" },
+    { label: "Faulty unit", done: (productId !== null || model.trim() !== "") && (isNonGp || serialNumber.trim() !== "") },
+    {
+      label: "Installation",
+      done: [installationDate, installerName, distributorName, country, city].every((value) => value.trim() !== ""),
+    },
+  ]
+  const next = steps.find((step) => !step.done)?.label
+  const saveDisabled = pending || (troubleshoot !== undefined && !form.formState.isDirty)
+
+  // A GP sale is picked; a unit bought elsewhere has its customer typed, and wasn't sold on a Gunda Power invoice.
+  const setNonGp = (value: boolean) => {
+    form.setValue("isNonGp", value, fieldOptions)
+    if (value) clearInvoice()
+  }
+
   return (
     <Form {...form}>
       <TopBarActions>
         <BackButton to={back.to} label={back.label} />
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
-        <TopBarButton
-          tone="main"
-          type="submit"
-          form="troubleshoot-form"
-          icon={SaveIcon}
-          label={pending ? "Saving…" : submitLabel}
-          disabled={pending || (troubleshoot !== undefined && !form.formState.isDirty)}
-        />
+        <TopBarButton tone="main" type="submit" form="troubleshoot-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
 
-      <form id="troubleshoot-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <Card className="gap-0 divide-y py-0 shadow-card">
-          <FormSection
-            title="Find the purchase"
-            description="Scan or type the faulty unit's serial, or a number from the customer's invoice. Advanced search finds it from the customer, product, date or amount."
-            icon={SearchIcon}
-            tone="blue"
-          >
-            <div className="sm:col-span-2 lg:col-span-3">
-              <InvoiceLookup onPick={pickFromInvoice} />
-            </div>
-          </FormSection>
+      <form id="troubleshoot-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
+            {steps.map((step, index) => (
+              <li key={step.label} className="flex items-center gap-2">
+                {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
+                    step.done ? "bg-status-confirmed text-background" : step.label === next ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {step.done ? <CheckIcon className="size-3" /> : index + 1}
+                </span>
+                <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
+                  {step.label}
+                  <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-          <FormSection
-            title="Customer"
-            description="A Gunda Power sale is picked; a unit bought elsewhere (non-GP) has its customer typed. The replacement email goes to this customer."
-            icon={UserIcon}
-            tone="teal"
-          >
-            <FormField
-              control={form.control}
-              name="isNonGp"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={(checked) => {
-                        field.onChange(checked === true)
-                        // A non-GP unit wasn't sold on a Gunda Power invoice.
-                        if (checked === true) clearInvoice()
-                      }}
-                    />
-                  </FormControl>
-                  <FormLabel>Bought elsewhere (non-GP)</FormLabel>
-                </FormItem>
-              )}
-            />
-            {isNonGp ? (
-              <>
-                <TextField form={form} name="customerName" label="Name" required placeholder="e.g. Nimal Perera" />
-                <TextField form={form} name="customerPhone" label="Phone" required inputMode="tel" placeholder="e.g. 0771234567" />
-                <TextField form={form} name="customerEmail" label="Email" inputMode="email" placeholder="e.g. nimal@example.com" />
-              </>
-            ) : (
-              <>
+        {/* The quickest start for a GP unit: its sale fills the customer, the invoice, the product and the serial. */}
+        {!isNonGp && (
+          <div className="space-y-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 p-4">
+            <p className="flex items-center gap-2 font-semibold">
+              <SearchIcon className="size-4 text-primary" />
+              Find the purchase
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Scan or type the faulty unit&apos;s serial, or a number from the customer&apos;s invoice. Advanced search finds it from the customer, product, date or amount.
+            </p>
+            <InvoiceLookup onPick={pickFromInvoice} />
+          </div>
+        )}
+
+        {/* Not on the manufacturer's form: who the claim is for (the replacement email goes to them) and whose site it is. */}
+        <Card className="gap-0 p-5 shadow-card">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">
+                  Customer
+                  <RequiredMark />
+                </p>
+                <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
+                  {[
+                    { label: "Gunda Power sale", value: false },
+                    { label: "Bought elsewhere", value: true },
+                  ].map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      aria-pressed={isNonGp === option.value}
+                      onClick={() => setNonGp(option.value)}
+                      className={cn("rounded px-2.5 py-1 font-medium", isNonGp === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {isNonGp ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField form={form} name="customerName" label="Name" required placeholder="e.g. Nimal Perera" />
+                  <TextField form={form} name="customerPhone" label="Phone" required inputMode="tel" placeholder="e.g. 0771234567" />
+                  <TextField form={form} name="customerEmail" label="Email (the replacement email goes here)" inputMode="email" placeholder="e.g. nimal@example.com" className="sm:col-span-2" />
+                </div>
+              ) : (
                 <FormField
                   control={form.control}
                   name="customerId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
-                        Customer
-                        <RequiredMark />
-                      </FormLabel>
                       <FormControl>
                         <CustomerPicker
                           value={field.value}
@@ -300,214 +324,290 @@ export function TroubleshootForm({ title, submitLabel, back, pending, troublesho
                             if (id !== form.getValues("savedCustomer")?.id) clearInvoice()
                           }}
                           saved={savedCustomer ?? undefined}
+                          className={fillable}
                         />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <FormItem>
-                  <FormLabel>Invoice</FormLabel>
-                  {oldInvoiceNumber ? (
-                    <div className="flex h-9 items-center gap-2">
-                      <span className="font-mono text-sm">{oldInvoiceNumber}</span>
-                      <Button type="button" variant="ghost" size="icon" aria-label="Remove the invoice" onClick={clearInvoice}>
-                        <XIcon />
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="flex h-9 items-center text-sm text-muted-foreground">Set by finding the purchase</p>
-                  )}
-                </FormItem>
-              </>
-            )}
-          </FormSection>
-
-          <FormSection
-            title="Faulty unit"
-            description="A serial Gunda Power sold must be the purchase found above; it is linked to its unit when saved, which sets the product."
-            icon={CpuIcon}
-            tone="violet"
-          >
-            {productId ? (
-              <FormItem>
-                <FormLabel>Product</FormLabel>
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{sku}</p>
-                    <p className="text-sm">{productTitle}</p>
-                    {warrantyEndsAt && <p className="text-xs text-muted-foreground">Warranty until {format.date(warrantyEndsAt)}</p>}
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Type the model instead" onClick={clearProduct}>
-                    <XIcon />
-                  </Button>
-                </div>
-              </FormItem>
-            ) : (
-              <FormField
-                control={form.control}
-                name="model"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      Model
-                      <RequiredMark />
-                    </FormLabel>
-                    <div className="flex gap-2">
-                      <FormControl>
-                        <Input placeholder="e.g. Solis S6-GR1P5K" {...field} />
-                      </FormControl>
-                      <Button type="button" variant="soft" onClick={() => setChoosingProduct(true)}>
-                        GP product
-                      </Button>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-            <TextField form={form} name="serialNumber" label="Serial number" required={!isNonGp} mono placeholder="e.g. 1031190233310024" />
-            <TextField form={form} name="softwareVersion" label="Software version" placeholder="e.g. 3F0021" />
-            <ChoiceField
-              form={form}
-              name="dcInsulation"
-              label="DC insulation (ISO) check passed"
-              options={{ unknown: "Not checked", yes: "Yes", no: "No" }}
-            />
-            <ProductPickerDialog
-              open={choosingProduct}
-              onOpenChange={setChoosingProduct}
-              addedIds={[]}
-              onAdd={chooseProduct}
-              title="Choose the product"
-              actionLabel="Choose"
-            />
-          </FormSection>
-
-          <FormSection title="Installation" description="When the fault was reported, and where and by whom the unit was installed." icon={MapPinIcon} tone="amber">
-            <FormField
-              control={form.control}
-              name="reportedAt"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    Reported
-                    <RequiredMark />
-                  </FormLabel>
-                  <FormControl>
-                    <Input type="datetime-local" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
               )}
-            />
-            <FormField
-              control={form.control}
-              name="installationDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    Installation date
-                    <RequiredMark />
-                  </FormLabel>
-                  <FormControl>
-                    <Input type="date" max={localDay(new Date())} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <TextField form={form} name="installerName" label="Installer company" required placeholder="e.g. Sunrise Solar (Pvt) Ltd" />
-            <TextField form={form} name="distributorName" label="Distributor company" required />
-            <TextField form={form} name="country" label="Country" required />
-            <TextField form={form} name="city" label="City" required placeholder="e.g. Kandy" />
-            <TextField form={form} name="gridStandard" label="Grid standard selected now" placeholder="e.g. USER-DEF" />
-          </FormSection>
-
-          <FormSection title="Failure" description="What the unit shows, and the readings taken on site." icon={ActivityIcon} tone="rose">
-            <ErrorCodeField form={form} />
-            <TextField form={form} name="errorMessage" label="Error message" className="lg:col-span-2" placeholder="e.g. GRID INTF" />
-            <TextField form={form} name="errorDisplay" label="Error shown on the display" className="sm:col-span-2 lg:col-span-3" placeholder="e.g. Grid fault, flashing red" />
-            <div className="space-y-2">
-              <p className="text-sm font-medium">LED lights on</p>
-              <div className="flex flex-wrap gap-4">
-                <CheckField form={form} name="ledPower" label="Power" />
-                <CheckField form={form} name="ledOperation" label="Operation" />
-                <CheckField form={form} name="ledAlarm" label="Alarm" />
+            </div>
+            <div className="space-y-3">
+              <p className="font-semibold">End user</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField form={form} name="endUserName" label="Name" placeholder="e.g. Sunil Fernando" />
+                <TextField form={form} name="endUserPhone" label="Phone" inputMode="tel" placeholder="e.g. 0712345678" />
+                <TextField form={form} name="endUserEmail" label="Email" inputMode="email" placeholder="e.g. sunil@example.com" className="sm:col-span-2" />
               </div>
             </div>
-            <ChoiceField form={form} name="display" label="Display" options={{ unknown: "Not checked", on: "On", off: "Off" }} />
-            <div className="hidden lg:block" />
-            <ChoiceField form={form} name="gridPhase" label="Grid connection" options={{ "": "Not checked", ...gridPhaseLabels }} />
-            <ChoiceField form={form} name="gridSystem" label="Grid system" options={{ "": "Not checked", ...gridSystemLabels }} />
-            <div className="hidden lg:block" />
-            <Readings form={form} title="AC voltage" fields={[["acVoltageL1", "L1"], ["acVoltageL2", "L2"], ["acVoltageL3", "L3"], ["acVoltageNPe", "N-PE"]]} />
-            <Readings form={form} title="PV voltage" fields={[["pvVoltageDc1", "DC1"], ["pvVoltageDc2", "DC2"], ["pvVoltageDc3", "DC3"], ["pvVoltageDc4", "DC4"]]} />
-          </FormSection>
+          </div>
+        </Card>
 
-          <FormSection title="Battery" description="For a battery or hybrid system: its voltage and the faulty cells." icon={BatteryChargingIcon} tone="teal">
-            <TextField form={form} name="batteryVoltage" label="Battery voltage" placeholder="e.g. 51.2 V" />
-            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
-              {cells.fields.length > 0 && <p className="text-sm font-medium">Faulty cells</p>}
-              {cells.fields.map((cell, index) => (
-                <div key={cell.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2 sm:max-w-md">
-                  <TextField form={form} name={`batteryCells.${index}.cell`} label={`Cell ${index + 1}`} hideLabel placeholder="Cell, e.g. 7" />
-                  <TextField form={form} name={`batteryCells.${index}.voltage`} label={`Cell ${index + 1} voltage`} hideLabel placeholder="Voltage, e.g. 2.9 V" />
-                  <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label={`Remove cell ${index + 1}`} onClick={() => cells.remove(index)}>
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              ))}
-              {cells.fields.length < MAX_BATTERY_CELLS && (
-                <Button type="button" variant="soft" size="sm" onClick={() => cells.append({ cell: "", voltage: "" })}>
-                  <PlusIcon />
-                  Add a faulty cell
-                </Button>
-              )}
-            </div>
-          </FormSection>
+        {/* Laid out like the TS form sent to the manufacturer: its numbered boxes, the failure table, the remarks and the
+            technician. Only the form scrolls sideways on a narrow screen. */}
+        <Card className="gap-0 overflow-hidden py-0 shadow-card">
+          <div className="h-1.5 bg-primary" />
+          <div className="overflow-x-auto p-5 text-xs sm:p-8">
+            <div className="min-w-[56rem] border border-foreground/60">
+              <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
+                <h2 className="text-sm font-semibold tracking-wide">
+                  TROUBLESHOOTING PROCEDURES{" "}
+                  <span className="font-normal text-muted-foreground">/ {troubleshoot?.troubleshootNumber ?? "number given when saved"}</span>
+                </h2>
+                <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+              </div>
 
-          <FormSection title="On-site check" description="The technician who checked the unit, and whose site it is installed at." icon={HardHatIcon} tone="blue">
-            <TextField form={form} name="technicianName" label="Technician" placeholder="e.g. Kamal Silva" />
-            <TextField form={form} name="technicianPhone" label="Technician phone" inputMode="tel" placeholder="e.g. 0771234567" />
-            <TextField form={form} name="technicianEmail" label="Technician email" inputMode="email" placeholder="e.g. kamal@example.com" />
-            <TextField form={form} name="endUserName" label="End user" placeholder="e.g. Sunil Fernando" />
-            <TextField form={form} name="endUserPhone" label="End user phone" inputMode="tel" placeholder="e.g. 0712345678" />
-            <TextField form={form} name="endUserEmail" label="End user email" inputMode="email" placeholder="e.g. sunil@example.com" />
-          </FormSection>
-
-          <FormSection title="Installer comments" description={`Anything else the manufacturer should know, up to ${MAX_COMMENTS}. Printed on the forms.`} icon={MessageSquareTextIcon} tone="violet">
-            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
-              {comments.fields.map((comment, index) => (
-                <div key={comment.id} className="flex items-start gap-2">
+              <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
+                <Box label="1.0 Report Date" required>
                   <FormField
                     control={form.control}
-                    name={`installerComments.${index}.text`}
+                    name="reportedAt"
                     render={({ field }) => (
-                      <FormItem className="flex-1">
+                      <FormItem>
                         <FormControl>
-                          <Textarea rows={2} aria-label={`Comment ${index + 1}`} placeholder="e.g. Customer reports the unit trips every afternoon" {...field} />
+                          <Input type="datetime-local" aria-label="Report date" className={fillable} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label={`Remove comment ${index + 1}`} onClick={() => comments.remove(index)}>
-                    <Trash2Icon />
+                </Box>
+                <Box label="1.1 Installation Date" required>
+                  <FormField
+                    control={form.control}
+                    name="installationDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input type="date" max={localDay(new Date())} aria-label="Installation date" className={fillable} {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </Box>
+                <Box label="1.2 Installer Company Name" required>
+                  <TextField form={form} name="installerName" label="Installer company" hideLabel placeholder="e.g. Sunrise Solar (Pvt) Ltd" />
+                </Box>
+                <Box label="1.3 Distributor Company Name" required>
+                  <TextField form={form} name="distributorName" label="Distributor company" hideLabel />
+                </Box>
+
+                <Box label="2.0 Model Type" required>
+                  {productId ? (
+                    <div className="flex items-start gap-1">
+                      <div className="min-w-0">
+                        <p className="font-medium">{productTitle}</p>
+                        <p className="font-mono text-muted-foreground">{sku}</p>
+                        {warrantyEndsAt && <p className="text-muted-foreground">Warranty until {format.date(warrantyEndsAt)}</p>}
+                      </div>
+                      <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label="Type the model instead" onClick={clearProduct}>
+                        <XIcon />
+                      </Button>
+                    </div>
+                  ) : (
+                    <FormField
+                      control={form.control}
+                      name="model"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input aria-label="Model" placeholder="e.g. Solis S6-GR1P5K" className={fillable} {...field} />
+                          </FormControl>
+                          <Button type="button" variant="soft" size="sm" onClick={() => setChoosingProduct(true)}>
+                            Pick a GP product
+                          </Button>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </Box>
+                <Box label="2.1 Serial Number" required={!isNonGp}>
+                  <TextField form={form} name="serialNumber" label="Serial number" hideLabel mono placeholder="e.g. 1031190233310024" />
+                </Box>
+                <Box label="2.2 Invoice Number">
+                  {oldInvoiceNumber ? (
+                    <div className="flex items-center justify-center gap-1">
+                      <span className="font-mono">{oldInvoiceNumber}</span>
+                      <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Remove the invoice" onClick={clearInvoice}>
+                        <XIcon />
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="py-2 text-center text-muted-foreground">{isNonGp ? "Non-GP" : "Set by finding the purchase"}</p>
+                  )}
+                </Box>
+                <Box label="2.3 Error shown on the display">
+                  <TextField form={form} name="errorDisplay" label="Error shown on the display" hideLabel placeholder="e.g. Grid fault, flashing red" />
+                </Box>
+
+                <Box label="3.0 Country" required>
+                  <TextField form={form} name="country" label="Country" hideLabel />
+                </Box>
+                <Box label="3.1 City" required>
+                  <TextField form={form} name="city" label="City" hideLabel placeholder="e.g. Kandy" />
+                </Box>
+                <Box label="3.2 Software version">
+                  <TextField form={form} name="softwareVersion" label="Software version" hideLabel placeholder="e.g. 3F0021" />
+                </Box>
+                <Box label="3.3 Grid standard selected now">
+                  <TextField form={form} name="gridStandard" label="Grid standard selected now" hideLabel placeholder="e.g. USER-DEF" />
+                </Box>
+              </div>
+
+              <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
+              <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[35%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[35%]" />
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td className="border-r pt-4 font-medium">Error Code</td>
+                    <td className="border-r">
+                      <ErrorCodeField form={form} />
+                    </td>
+                    <td className="border-r pt-4 font-medium">Error Message</td>
+                    <td>
+                      <TextField form={form} name="errorMessage" label="Error message" hideLabel placeholder="e.g. GRID INTF" />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r font-medium">LED Light Status</td>
+                    <td className="border-r">
+                      <div className="flex flex-wrap gap-4">
+                        <CheckField form={form} name="ledPower" label="Power" />
+                        <CheckField form={form} name="ledOperation" label="Operation" />
+                        <CheckField form={form} name="ledAlarm" label="Alarm" />
+                      </div>
+                    </td>
+                    <td className="border-r pt-4 font-medium">Display Status</td>
+                    <td>
+                      <ChoiceField form={form} name="display" label="Display status" options={{ unknown: "Not checked", on: "On", off: "Off" }} />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r pt-4 font-medium">Ac Voltage</td>
+                    <td className="border-r">
+                      <Readings form={form} fields={[["acVoltageL1", "L1"], ["acVoltageL2", "L2"], ["acVoltageL3", "L3"], ["acVoltageNPe", "NPE"]]} />
+                    </td>
+                    <td className="border-r pt-4 font-medium">Grid Connection Type</td>
+                    <td className="space-y-2">
+                      <ChoiceField form={form} name="gridPhase" label="Grid connection" options={{ "": "Phase not checked", ...gridPhaseLabels }} />
+                      <ChoiceField form={form} name="gridSystem" label="Grid system" options={{ "": "System not checked", ...gridSystemLabels }} />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r pt-4 font-medium">Pv Voltage</td>
+                    <td className="border-r">
+                      <Readings form={form} fields={[["pvVoltageDc1", "DC1"], ["pvVoltageDc2", "DC2"], ["pvVoltageDc3", "DC3"], ["pvVoltageDc4", "DC4"]]} />
+                    </td>
+                    {/* Not on the paper form: asked here, shown on the claim. */}
+                    <td className="border-r pt-4 font-medium">DC insulation (ISO) check</td>
+                    <td>
+                      <ChoiceField form={form} name="dcInsulation" label="DC insulation (ISO) check" options={{ unknown: "Not checked", yes: "Passed", no: "Failed" }} />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r pt-4 font-medium">Battery Voltage</td>
+                    <td className="border-r">
+                      <TextField form={form} name="batteryVoltage" label="Battery voltage" hideLabel placeholder="e.g. 51.2 V (battery or hybrid only)" />
+                    </td>
+                    <td className="border-r pt-4 font-medium">Faulty Cell Voltages</td>
+                    <td className="space-y-2">
+                      {cells.fields.map((cell, index) => (
+                        <div key={cell.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
+                          <TextField form={form} name={`batteryCells.${index}.cell`} label={`Cell ${index + 1}`} hideLabel placeholder="Cell, e.g. 7" />
+                          <TextField form={form} name={`batteryCells.${index}.voltage`} label={`Cell ${index + 1} voltage`} hideLabel placeholder="e.g. 2.9 V" />
+                          <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove cell ${index + 1}`} onClick={() => cells.remove(index)}>
+                            <XIcon />
+                          </Button>
+                        </div>
+                      ))}
+                      {cells.fields.length < MAX_BATTERY_CELLS && (
+                        <Button type="button" variant="soft" size="sm" onClick={() => cells.append({ cell: "", voltage: "" })}>
+                          <PlusIcon />
+                          Add a faulty cell
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className="space-y-2 border-b border-foreground/60 px-3 py-3">
+                <p className="font-semibold">Fault Descriptions / Remarks</p>
+                <p className="text-muted-foreground">Anything else the manufacturer should know, up to {MAX_COMMENTS}. Printed on the forms.</p>
+                {comments.fields.map((comment, index) => (
+                  <div key={comment.id} className="flex items-start gap-2">
+                    <span className="pt-2 font-medium">{index + 1}.</span>
+                    <FormField
+                      control={form.control}
+                      name={`installerComments.${index}.text`}
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Textarea rows={2} aria-label={`Comment ${index + 1}`} placeholder="e.g. Customer reports the unit trips every afternoon" className={fillable} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove comment ${index + 1}`} onClick={() => comments.remove(index)}>
+                      <XIcon />
+                    </Button>
+                  </div>
+                ))}
+                {comments.fields.length < MAX_COMMENTS && (
+                  <Button type="button" variant="soft" size="sm" onClick={() => comments.append({ text: "" })}>
+                    <PlusIcon />
+                    Add a comment
                   </Button>
+                )}
+              </div>
+
+              <div className="px-3 py-3">
+                <p className="mb-2 text-center font-semibold underline">Technical Details</p>
+                <div className="grid max-w-2xl grid-cols-[9rem_1fr] items-center gap-x-3 gap-y-2">
+                  <span className="font-medium">Technician Name :</span>
+                  <TextField form={form} name="technicianName" label="Technician name" hideLabel placeholder="e.g. Kamal Silva" />
+                  <span className="font-medium">Contact Number :</span>
+                  <TextField form={form} name="technicianPhone" label="Technician contact number" hideLabel inputMode="tel" placeholder="e.g. 0771234567" />
+                  <span className="font-medium">Email :</span>
+                  <TextField form={form} name="technicianEmail" label="Technician email" hideLabel inputMode="email" placeholder="e.g. kamal@example.com" />
                 </div>
-              ))}
-              {comments.fields.length < MAX_COMMENTS && (
-                <Button type="button" variant="soft" size="sm" onClick={() => comments.append({ text: "" })}>
-                  <PlusIcon />
-                  Add a comment
-                </Button>
-              )}
+              </div>
             </div>
-          </FormSection>
+          </div>
+          <ProductPickerDialog open={choosingProduct} onOpenChange={setChoosingProduct} addedIds={[]} onAdd={chooseProduct} title="Choose the product" actionLabel="Choose" />
         </Card>
+
+        {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
+        <div className="flex justify-end">
+          <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
+            <SaveIcon />
+            {pending ? "Saving…" : submitLabel === "Create" ? "Create troubleshoot" : submitLabel}
+          </Button>
+        </div>
       </form>
     </Form>
+  )
+}
+
+// One numbered box of the TS form: its label over the field.
+function Box({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="border-b border-foreground/30 px-3 py-1.5 text-center font-semibold">
+        {label}
+        {required && <RequiredMark />}
+      </p>
+      <div className="p-2">{children}</div>
+    </div>
   )
 }
 
@@ -543,7 +643,7 @@ function TextField({ form, name, label, required, hideLabel, mono, className, ..
             {required && <RequiredMark />}
           </FormLabel>
           <FormControl>
-            <Input className={mono ? "font-mono" : undefined} {...inputProps} {...field} />
+            <Input className={cn(fillable, mono && "font-mono")} {...inputProps} {...field} />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -564,10 +664,9 @@ function ChoiceField({ form, name, label, options }: { form: UseFormReturn<Troub
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
           <Select value={field.value || NONE} onValueChange={(value) => field.onChange(value === NONE ? "" : value)}>
             <FormControl>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={label} className={cn(fillable, "w-full")}>
                 <SelectValue />
               </SelectTrigger>
             </FormControl>
@@ -603,17 +702,17 @@ function CheckField({ form, name, label }: { form: UseFormReturn<TroubleshootVal
   )
 }
 
-// A group of voltage readings (AC per phase, PV per DC input), typed as read, with their unit.
-function Readings({ form, title, fields }: { form: UseFormReturn<TroubleshootValues>; title: string; fields: [TextPath, string][] }) {
+// A group of voltage readings (AC per phase, PV per DC input), as the form's lines: the label and the value typed as read.
+function Readings({ form, fields }: { form: UseFormReturn<TroubleshootValues>; fields: [TextPath, string][] }) {
   return (
-    <fieldset className="space-y-2 sm:col-span-2 lg:col-span-3">
-      <legend className="mb-2 text-sm font-medium">{title}</legend>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {fields.map(([name, label]) => (
-          <TextField key={name} form={form} name={name} label={label} placeholder="e.g. 230 V" />
-        ))}
-      </div>
-    </fieldset>
+    <div className="grid grid-cols-[3rem_1fr] items-center gap-x-2 gap-y-1.5">
+      {fields.map(([name, label]) => (
+        <Fragment key={name}>
+          <span className="font-medium">{label}</span>
+          <TextField form={form} name={name} label={label} hideLabel placeholder="e.g. 230 V" />
+        </Fragment>
+      ))}
+    </div>
   )
 }
 
@@ -625,10 +724,9 @@ function ErrorCodeField({ form }: { form: UseFormReturn<TroubleshootValues> }) {
       name="errorCode"
       render={({ field }) => (
         <FormItem>
-          <FormLabel>Error code</FormLabel>
           <div className="flex gap-2">
             <FormControl>
-              <Input placeholder="e.g. 1030" {...field} />
+              <Input aria-label="Error code" placeholder="e.g. 1030" className={fillable} {...field} />
             </FormControl>
             <Select
               value=""

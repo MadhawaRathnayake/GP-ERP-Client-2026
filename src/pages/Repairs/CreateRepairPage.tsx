@@ -1,13 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { BanknoteIcon, ClipboardListIcon, ListChecksIcon, PackageIcon, PlusIcon, SaveIcon, Trash2Icon, WrenchIcon, XIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, SaveIcon, XIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useCan, useMe } from "@/app/auth"
 import { useSettings } from "@/app/settings"
-import { FormSection, RequiredMark } from "@/components/FormSection"
+import { RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -25,10 +24,11 @@ import { useWarehouses } from "@/pages/Admin/api"
 import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import type { ProductRow } from "@/pages/Products/types"
-import { optionalAmount } from "@/pages/MoneyDocuments/lineForm"
+import { cn } from "@/lib/utils"
+import { fillable, optionalAmount, plainAmount, withCommas } from "@/pages/MoneyDocuments/lineForm"
+import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { useRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { canCreateRepair, customerNameOf } from "@/pages/RepairReceivedNotes/types"
-
 import { useCreateRepair, useRepairTechnicians } from "./api"
 import { repairTypeOptions, type Repair, type RepairFields } from "./types"
 
@@ -214,244 +214,332 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
     })
   }
 
+  // The required details, in the order the form asks for them; the first one missing is highlighted.
+  const reportDate = useWatch({ control: form.control, name: "reportDate" })
+  const technicianId = useWatch({ control: form.control, name: "technicianId" })
+  const steps = [
+    { label: "Report date", done: reportDate !== "" },
+    { label: "Technician", done: technicianId !== "" },
+  ]
+  const next = steps.find((step) => !step.done)?.label
+  const saveDisabled = pending || (repair !== undefined && !form.formState.isDirty)
+
   return (
     <Form {...form}>
       <TopBarActions>
         <BackButton to={back.to} label={back.label} />
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
-        <TopBarButton
-          tone="main"
-          type="submit"
-          form="repair-form"
-          icon={SaveIcon}
-          label={pending ? "Saving…" : submitLabel}
-          disabled={pending || (repair !== undefined && !form.formState.isDirty)}
-        />
+        <TopBarButton tone="main" type="submit" form="repair-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
 
-      <form id="repair-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <Card className="gap-0 divide-y py-0 shadow-card">
-          <FormSection title="Item received" description={`From repair received note ${note.repairReceivedNoteNumber}.`} icon={ClipboardListIcon} tone="violet">
-            <div className="space-y-1 text-sm">
-              <p className="text-muted-foreground">Customer</p>
-              <p className="font-medium">{note.customerName}</p>
-            </div>
-            <div className="space-y-1 text-sm sm:col-span-1 lg:col-span-2">
-              <p className="text-muted-foreground">Items</p>
-              <ul className="space-y-0.5">
-                {note.items.map((item, index) => (
-                  <li key={index}>
-                    {item.model}
-                    {item.serialNumber && <span className="ml-2 font-mono text-xs text-muted-foreground">{item.serialNumber}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {note.initialObservations && (
-              <div className="space-y-1 text-sm sm:col-span-2 lg:col-span-3">
-                <p className="text-muted-foreground">Initial observations</p>
-                <p className="whitespace-pre-line">{note.initialObservations}</p>
+      <form id="repair-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
+            {steps.map((step, index) => (
+              <li key={step.label} className="flex items-center gap-2">
+                {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
+                    step.done ? "bg-status-confirmed text-background" : step.label === next ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {step.done ? <CheckIcon className="size-3" /> : index + 1}
+                </span>
+                <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
+                  {step.label}
+                  <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <Card className="gap-0 overflow-hidden py-0 shadow-card">
+          <div className="h-1.5 bg-primary" />
+          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+            {/* Letterhead: the logo and company on the left, the report's details on the right, as on the printed report. */}
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="space-y-4">
+                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                  {company.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </address>
               </div>
-            )}
-          </FormSection>
+              <div className="w-full space-y-4 sm:w-96">
+                <div>
+                  <h2 className="mb-3 text-base font-semibold tracking-widest">REPAIR REPORT</h2>
+                  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                    <dt className="text-muted-foreground">Repair No.</dt>
+                    <dd className={cn("text-right", !repair && "text-muted-foreground")}>{repair?.repairNumber ?? "Given when saved"}</dd>
+                    <dt className="text-muted-foreground">RRN No.</dt>
+                    <dd className="text-right">{note.repairReceivedNoteNumber}</dd>
+                    <dt className="text-muted-foreground">
+                      Report date
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="reportDate"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input type="date" aria-label="Report date" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                    <dt className="text-muted-foreground">
+                      Technician
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="technicianId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <Select value={field.value} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger aria-label="Technician" className={cn(fillable, "w-full")}>
+                                  <SelectValue placeholder="Choose the technician" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {/* A saved technician no longer in the list still shows by name. */}
+                                {repair && !isTechnician(repair.technicianId) && <SelectItem value={repair.technicianId}>{repair.technician.name}</SelectItem>}
+                                {technicians.data?.map((technician) => (
+                                  <SelectItem key={technician.id} value={technician.id}>
+                                    {technician.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                  </dl>
+                </div>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  <p className="mb-1 font-semibold">Customer Details</p>
+                  <p className="font-medium">{note.customerName}</p>
+                  {note.isNonGp && <p className="text-muted-foreground">Bought elsewhere (non-GP)</p>}
+                </div>
+              </div>
+            </div>
 
-          <FormSection title="Repair" description="Who did the repair, and what was wrong." icon={WrenchIcon} tone="blue">
-            <FormField
-              control={form.control}
-              name="reportDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    Report date
-                    <RequiredMark />
-                  </FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+            {/* The items received, as the note lists them. */}
+            <div className="space-y-2">
+              <p className="font-semibold">Product Details</p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[28rem] border text-xs">
+                  <thead className="border-b bg-muted/50 font-semibold">
+                    <tr className="[&>th]:border-r [&>th]:px-2 [&>th]:py-2 [&>th]:text-left [&>th]:last:border-r-0">
+                      <th className="w-10 text-center!">#</th>
+                      <th>Model</th>
+                      <th>Serial Number</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {note.items.map((item, index) => (
+                      <tr key={index} className="border-b last:border-b-0 [&>td]:border-r [&>td]:px-2 [&>td]:py-2 [&>td]:last:border-r-0">
+                        <td className="text-center">{index + 1}</td>
+                        <td>{item.model}</td>
+                        <td className="font-mono">{item.serialNumber ?? "N/A"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {note.initialObservations && (
+                <p className="text-xs whitespace-pre-line text-muted-foreground">
+                  <span className="font-medium text-foreground">Initial observations: </span>
+                  {note.initialObservations}
+                </p>
               )}
-            />
-            <FormField
-              control={form.control}
-              name="technicianId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    Technician
-                    <RequiredMark />
-                  </FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+            </div>
+
+            {/* What was found and what was done. */}
+            <div className="space-y-5">
+              <p className="font-semibold">Diagnosis &amp; Action</p>
+              <FormField
+                control={form.control}
+                name="errorDescription"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Error description</FormLabel>
                     <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Choose the technician" />
-                      </SelectTrigger>
+                      <Textarea rows={3} placeholder="e.g. No output on phase 2; relay board burnt" className={fillable} {...field} />
                     </FormControl>
-                    <SelectContent>
-                      {/* A saved technician no longer in the list still shows by name. */}
-                      {repair && !isTechnician(repair.technicianId) && <SelectItem value={repair.technicianId}>{repair.technician.name}</SelectItem>}
-                      {technicians.data?.map((technician) => (
-                        <SelectItem key={technician.id} value={technician.id}>
-                          {technician.name}
-                        </SelectItem>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="repairTypes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Types of repair</FormLabel>
+                    <RepairTypesPicker value={field.value} onChange={field.onChange} items={note.items} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Held for this repair when saved (no longer for sale), taken out of their warehouse when it is completed. */}
+            <div>
+              <p className="mb-1 font-semibold">Spare Parts</p>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Held for this repair when it is saved (no longer for sale), and taken out of their warehouse when it is completed.
+              </p>
+              {parts.fields.length > 0 && (
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[48rem]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead>Item description</TableHead>
+                        <TableHead className="text-center">Image</TableHead>
+                        <TableHead>From warehouse</TableHead>
+                        <TableHead className="text-right">Free there</TableHead>
+                        <TableHead>Qty</TableHead>
+                        <TableHead />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {parts.fields.map((part, index) => (
+                        <TableRow key={part.id} className="align-top [&>td]:py-3">
+                          <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
+                          <TableCell className="max-w-72 pt-4 whitespace-normal">
+                            <p className="font-medium">{part.title}</p>
+                            <p className="font-mono text-xs text-muted-foreground">{part.sku}</p>
+                            {part.scanned > 0 && (
+                              <p className="text-xs text-muted-foreground">{part.scanned} unit(s) scanned: another warehouse or a lower quantity takes them off</p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <span className="flex justify-center">
+                              <ProductThumbnail src={productsById.get(part.productId)?.imageUrl ?? null} alt={part.title} />
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <FormField
+                              control={form.control}
+                              name={`parts.${index}.warehouseId`}
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormControl>
+                                    <WarehouseSelect value={field.value} onChange={field.onChange} className={cn(fillable, "w-44")} />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </TableCell>
+                          <TableCell className="pt-5 text-right tabular-nums">
+                            {partValues[index]?.warehouseId == null ? "—" : freeIn(part.productId, partValues[index].warehouseId)}
+                          </TableCell>
+                          <TableCell>
+                            <FormField
+                              control={form.control}
+                              name={`parts.${index}.quantity`}
+                              render={({ field }) => (
+                                <FormItem className="w-24">
+                                  <FormControl>
+                                    <Input
+                                      className={cn(fillable, "w-full text-right")}
+                                      inputMode="numeric"
+                                      aria-label="Qty"
+                                      {...field}
+                                      onFocus={(event) => event.currentTarget.select()}
+                                      onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </TableCell>
+                          <TableCell className="pt-3.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-destructive"
+                              aria-label={`Remove ${part.sku}`}
+                              onClick={() => parts.remove(index)}
+                            >
+                              <XIcon />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
+                    </TableBody>
+                  </Table>
+                </div>
               )}
-            />
-            <FormField
-              control={form.control}
-              name="errorDescription"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-3">
-                  <FormLabel>Error description</FormLabel>
-                  <FormControl>
-                    <Textarea rows={3} placeholder="e.g. No output on phase 2; relay board burnt" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </FormSection>
+              {form.formState.errors.parts?.root?.message && <p className="mt-2 text-sm text-destructive">{form.formState.errors.parts.root.message}</p>}
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-5 py-3 font-medium text-primary transition-colors hover:bg-primary/10"
+              >
+                <PlusIcon className="size-4" />
+                Add spare parts
+              </button>
+              <ProductPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} addedIds={partValues.map((part) => part.productId)} onAdd={addPart} />
+            </div>
 
-          <FormSection title="Types of repair" description="What was done. Pick the kind of item for its usual repairs, or type another." icon={ListChecksIcon} tone="amber">
-            <FormField
-              control={form.control}
-              name="repairTypes"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-3">
-                  <RepairTypesPicker value={field.value} onChange={field.onChange} items={note.items} />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </FormSection>
-
-          <FormSection
-            title="Service charge"
-            description={
-              mayChargeNothing
-                ? "Without VAT. Needed to complete the repair: enter 0 when there is no charge."
-                : "Without VAT. Needed to complete the repair. A non-GP item is repaired for no charge only by someone allowed to."
-            }
-            icon={BanknoteIcon}
-            tone="teal"
-          >
+            {/* The charge at the foot, as on the printed report. */}
             <FormField
               control={form.control}
               name="serviceCharge"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Service charge</FormLabel>
+                <FormItem className="ml-auto w-full max-w-xs">
+                  <FormLabel className="justify-end font-semibold">Service charge (without VAT)</FormLabel>
                   <FormControl>
-                    <Input inputMode="decimal" placeholder="e.g. 4500.00" {...field} />
+                    <Input
+                      inputMode="decimal"
+                      placeholder="e.g. 4,500.00"
+                      className={cn(fillable, "text-right text-base")}
+                      {...field}
+                      // The form keeps the plain amount; the box shows it with commas.
+                      value={withCommas(field.value)}
+                      onChange={(event) => field.onChange(plainAmount(event.target.value))}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
                   </FormControl>
+                  <p className="text-right text-xs text-muted-foreground">
+                    {mayChargeNothing
+                      ? "Needed to complete the repair: enter 0 when there is no charge."
+                      : "Needed to complete the repair. A non-GP item is repaired for no charge only by someone allowed to."}
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}
             />
-          </FormSection>
-
-          <section className="space-y-4 p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-2/15 text-chart-2">
-                <PackageIcon className="size-4" />
-              </span>
-              <div>
-                <h2 className="font-medium">Spare parts</h2>
-                <p className="text-xs text-muted-foreground">
-                  Held for this repair when it is saved (no longer for sale), and taken out of their warehouse when it is completed.
-                </p>
-              </div>
-            </div>
-            {parts.fields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No spare parts added.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Image</TableHead>
-                    <TableHead>From warehouse</TableHead>
-                    <TableHead className="text-right">Free there</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {parts.fields.map((part, index) => (
-                    <TableRow key={part.id}>
-                      <TableCell className="max-w-72 align-top whitespace-normal">
-                        <span className="block font-medium">{part.sku}</span>
-                        <span className="block text-sm">{part.title}</span>
-                        {part.scanned > 0 && (
-                          <span className="block text-xs text-muted-foreground">
-                            {part.scanned} unit(s) scanned: another warehouse or a lower quantity takes them off
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="align-top">
-                        <ProductThumbnail src={productsById.get(part.productId)?.imageUrl ?? null} alt={part.title} />
-                      </TableCell>
-                      <TableCell className="align-top">
-                        <FormField
-                          control={form.control}
-                          name={`parts.${index}.warehouseId`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormControl>
-                                <WarehouseSelect value={field.value} onChange={field.onChange} className="w-44" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right align-top tabular-nums">
-                        {partValues[index]?.warehouseId == null ? "—" : freeIn(part.productId, partValues[index].warehouseId)}
-                      </TableCell>
-                      <TableCell className="align-top">
-                        <FormField
-                          control={form.control}
-                          name={`parts.${index}.quantity`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormControl>
-                                <Input className="w-24" inputMode="numeric" {...field} onFocus={(event) => event.currentTarget.select()} onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </TableCell>
-                      <TableCell className="align-top">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive"
-                          aria-label={`Remove ${part.sku}`}
-                          onClick={() => parts.remove(index)}
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-            {form.formState.errors.parts?.root?.message && <p className="text-sm text-destructive">{form.formState.errors.parts.root.message}</p>}
-            <Button type="button" className="w-full" onClick={() => setPickerOpen(true)}>
-              <PlusIcon />
-              Add spare parts
-            </Button>
-            <ProductPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} addedIds={partValues.map((part) => part.productId)} onAdd={addPart} />
-          </section>
+          </div>
         </Card>
+
+        {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
+        <div className="flex justify-end">
+          <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
+            <SaveIcon />
+            {pending ? "Saving…" : submitLabel === "Create" ? "Create repair" : submitLabel}
+          </Button>
+        </div>
       </form>
     </Form>
   )
@@ -494,7 +582,6 @@ function RepairTypesPicker({ value, onChange, items }: { value: string[]; onChan
               id="repair-other"
               value={other}
               maxLength={100}
-              placeholder="e.g. Cooling fan replaced"
               onChange={(event) => setOther(event.target.value)}
               onKeyDown={(event) => {
                 // Enter adds the type instead of submitting the form.

@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useRepairReceivedNote, useUpdateRepairReceivedNote } from "./api"
 import { RepairReceivedNoteForm } from "./CreateRepairReceivedNotePage"
 import { isEditable } from "./types"

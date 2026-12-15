@@ -1,14 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ClipboardListIcon, PackageIcon, PlusIcon, SaveIcon, SearchIcon, Trash2Icon, UserIcon, UserRoundCheckIcon, XIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, SaveIcon, SearchIcon, XIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { z } from "zod"
-
 import { useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
-import { FormSection, RequiredMark } from "@/components/FormSection"
+import { RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -20,12 +19,15 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
+import { fillable } from "@/pages/MoneyDocuments/lineForm"
+import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { InvoiceLookup } from "@/pages/MoneyDocuments/Invoices/InvoiceFinder"
 import type { InvoicePick } from "@/pages/MoneyDocuments/Invoices/types"
 import { ProductPickerDialog } from "@/pages/Products/ProductPicker"
 import type { ProductRow } from "@/pages/Products/types"
-
 import { useCreateRepairReceivedNote, useTechnicians } from "./api"
 import type { NewRepairReceivedNote, RepairReceivedNote } from "./types"
 
@@ -44,6 +46,8 @@ const itemSchema = z.object({
   accessoriesReceived: z.string().max(1000, "Up to 1,000 characters"),
   // Shown only: the warranty of a unit picked from its invoice.
   warrantyEndsAt: z.string().nullable(),
+  // Picked from the invoice found (Find the purchase): it goes with that invoice when either is removed.
+  fromInvoice: z.boolean(),
 })
 
 const schema = z
@@ -106,6 +110,7 @@ const blankItem: ItemValues = {
   serialNumber: "",
   accessoriesReceived: "",
   warrantyEndsAt: null,
+  fromInvoice: false,
 }
 
 export function CreateRepairReceivedNotePage() {
@@ -170,6 +175,11 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
   const oldInvoiceNumber = useWatch({ control: form.control, name: "oldInvoiceNumber" })
   const savedCustomer = useWatch({ control: form.control, name: "savedCustomer" })
   const hasRequester = useWatch({ control: form.control, name: "hasRequester" })
+  const customerId = useWatch({ control: form.control, name: "customerId" })
+  const customerName = useWatch({ control: form.control, name: "customerName" })
+  const customerPhone = useWatch({ control: form.control, name: "customerPhone" })
+  const receivedById = useWatch({ control: form.control, name: "receivedById" })
+  const itemValues = useWatch({ control: form.control, name: "items" })
   const itemsError = form.formState.errors.items?.message ?? form.formState.errors.items?.root?.message
 
   // A technician making a note takes the item in themselves, unless they choose another.
@@ -209,6 +219,7 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
       title: line.product.title,
       serialNumber: unit?.serialNumber ?? "",
       warrantyEndsAt: line.warrantyEndsAt,
+      fromInvoice: true,
     }
     const blankIndex = values.items.findIndex(isBlank)
     if (blankIndex === -1) items.append(item)
@@ -221,6 +232,14 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
     const item = form.getValues(`items.${productFor}`)
     items.update(productFor, { ...item, productId: product.id, sku: product.sku, title: product.title, model: "", category: "", warrantyEndsAt: null })
     setProductFor(null)
+  }
+
+  // A note is about one invoice: removing the invoice or any item found on it removes the invoice and all its items.
+  const clearPurchase = () => {
+    const kept = form.getValues("items").filter((item) => !item.fromInvoice)
+    items.replace(kept.length > 0 ? kept : [blankItem])
+    form.setValue("oldInvoiceId", null, { shouldDirty: true })
+    form.setValue("oldInvoiceNumber", null, { shouldDirty: true })
   }
 
   const submit = (values: NoteValues) => {
@@ -256,362 +275,369 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
     })
   }
 
+  // The required details, in the order the form asks for them; the first one missing is highlighted.
+  const customerDone = isNonGp ? customerName.trim() !== "" && customerPhone.trim() !== "" : customerId !== ""
+  const steps = [
+    { label: "Customer", done: customerDone },
+    { label: "Received by", done: receivedById !== "" },
+    { label: "Item", done: itemValues.some((item) => !isBlank(item)) },
+  ]
+  const next = steps.find((step) => !step.done)?.label
+  const saveDisabled = pending || (note !== undefined && !form.formState.isDirty)
+
+  // A GP sale is picked; an item bought elsewhere has its customer typed. Switching drops what belongs to the other.
+  const setNonGp = (value: boolean) => {
+    form.setValue("isNonGp", value, { shouldDirty: true })
+    if (value && form.getValues("oldInvoiceId") !== null) clearPurchase()
+  }
+
   return (
     <Form {...form}>
       <TopBarActions>
         <BackButton to={back.to} label={back.label} />
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
-        <TopBarButton
-          tone="main"
-          type="submit"
-          form="repair-received-note-form"
-          icon={SaveIcon}
-          label={pending ? "Saving…" : submitLabel}
-          disabled={pending || (note !== undefined && !form.formState.isDirty)}
-        />
+        <TopBarButton tone="main" type="submit" form="repair-received-note-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
 
-      <form id="repair-received-note-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <Card className="gap-0 divide-y py-0 shadow-card">
-          <FormSection
-            title="Find the purchase"
-            description="Scan or type the serial, or a number from the customer's invoice. Advanced search finds it from the customer, product, date or amount."
-            icon={SearchIcon}
-            tone="blue"
-          >
-            <div className="sm:col-span-2 lg:col-span-3">
-              <InvoiceLookup onPick={pickFromInvoice} />
-            </div>
-          </FormSection>
+      <form id="repair-received-note-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Required details">
+            {steps.map((step, index) => (
+              <li key={step.label} className="flex items-center gap-2">
+                {index > 0 && <span className="h-px w-6 bg-border" aria-hidden />}
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full text-xs font-semibold",
+                    step.done ? "bg-status-confirmed text-background" : step.label === next ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {step.done ? <CheckIcon className="size-3" /> : index + 1}
+                </span>
+                <span className={cn(step.label === next ? "font-semibold" : !step.done && "text-muted-foreground")}>
+                  {step.label}
+                  <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-          <FormSection
-            title="Customer"
-            description="A Gunda Power sale is picked; an item bought elsewhere (non-GP) has its customer typed."
-            icon={UserIcon}
-            tone="teal"
-          >
-            <FormField
-              control={form.control}
-              name="isNonGp"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={(checked) => {
-                        field.onChange(checked === true)
-                        // A non-GP item wasn't sold on a Gunda Power invoice.
-                        if (checked === true) {
-                          form.setValue("oldInvoiceId", null)
-                          form.setValue("oldInvoiceNumber", null)
-                        }
-                      }}
-                    />
-                  </FormControl>
-                  <FormLabel>Bought elsewhere (non-GP)</FormLabel>
-                </FormItem>
-              )}
-            />
-            {isNonGp ? (
-              <>
-                <FormField
-                  control={form.control}
-                  name="customerName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Name
-                        <RequiredMark />
-                      </FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. Nimal Perera" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="customerPhone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Phone
-                        <RequiredMark />
-                      </FormLabel>
-                      <FormControl>
-                        <Input inputMode="tel" placeholder="e.g. 0771234567" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="customerEmail"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input inputMode="email" placeholder="e.g. nimal@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="customerAddress"
-                  render={({ field }) => (
-                    <FormItem className="sm:col-span-2 lg:col-span-3">
-                      <FormLabel>Address</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. 12, Temple Road, Maharagama" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </>
-            ) : (
-              <>
-                <FormField
-                  control={form.control}
-                  name="customerId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Customer
-                        <RequiredMark />
-                      </FormLabel>
-                      <FormControl>
-                        <CustomerPicker
-                          value={field.value}
-                          onChange={(id) => {
-                            field.onChange(id)
-                            // The invoice found is another customer's sale now.
-                            if (id !== form.getValues("savedCustomer")?.id) {
-                              form.setValue("oldInvoiceId", null)
-                              form.setValue("oldInvoiceNumber", null)
-                            }
-                          }}
-                          saved={savedCustomer ?? undefined}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormItem>
-                  <FormLabel>Invoice</FormLabel>
-                  {oldInvoiceNumber ? (
-                    <div className="flex h-9 items-center gap-2">
-                      <span className="font-mono text-sm">{oldInvoiceNumber}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove the invoice"
-                        onClick={() => {
-                          form.setValue("oldInvoiceId", null, { shouldDirty: true })
-                          form.setValue("oldInvoiceNumber", null, { shouldDirty: true })
-                        }}
-                      >
-                        <XIcon />
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="flex h-9 items-center text-sm text-muted-foreground">Set by finding the purchase</p>
-                  )}
-                </FormItem>
-              </>
-            )}
-          </FormSection>
+        {/* The quickest start for a GP item: its sale fills the customer, the invoice and the item. */}
+        {!isNonGp && (
+          <div className="space-y-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 p-4">
+            <p className="flex items-center gap-2 font-semibold">
+              <SearchIcon className="size-4 text-primary" />
+              Find the purchase
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Scan or type the serial, or a number from the customer&apos;s invoice. Advanced search finds it from the customer, product, date or amount.
+            </p>
+            <InvoiceLookup onPick={pickFromInvoice} />
+          </div>
+        )}
 
-          {!isNonGp && (
-            <FormSection
-              title="Brought in by"
-              description="When the person bringing the item isn't the customer (e.g. the homeowner of a dealer's sale). Their details are kept with the note."
-              icon={UserRoundCheckIcon}
-              tone="rose"
-            >
-              <FormField
-                control={form.control}
-                name="hasRequester"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-                    <FormControl>
-                      <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
-                    </FormControl>
-                    <FormLabel>Someone other than the customer brought it in</FormLabel>
-                  </FormItem>
-                )}
-              />
-              {hasRequester && (
-                <>
-                  <FormField
-                    control={form.control}
-                    name="requesterName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Name
-                          <RequiredMark />
-                        </FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. Kamal Silva" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="requesterPhone"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Phone</FormLabel>
-                        <FormControl>
-                          <Input inputMode="tel" placeholder="e.g. 0771234567" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="requesterAddress"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Address</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. 45, Lake Road, Kandy" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="requesterNote"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2 lg:col-span-3">
-                        <FormLabel>Note</FormLabel>
-                        <FormControl>
-                          <Textarea rows={2} placeholder="e.g. Homeowner of the installation; NIC 901234567V shown" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </>
-              )}
-            </FormSection>
-          )}
-
-          <FormSection title="Receipt" description="When the item came in and who took it." icon={ClipboardListIcon} tone="amber">
-            <FormField
-              control={form.control}
-              name="receivedAt"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
+        <Card className="gap-0 overflow-hidden py-0 shadow-card">
+          <div className="h-1.5 bg-primary" />
+          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+            {/* Letterhead: the logo and company on the left, the note's details on the right, as on the printed note. */}
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="space-y-4">
+                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                  {company.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </address>
+              </div>
+              <div className="w-full sm:w-96">
+                <h2 className="mb-3 text-base font-semibold tracking-widest">REPAIR RECEIVED NOTE</h2>
+                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                  <dt className="text-muted-foreground">RRN No.</dt>
+                  <dd className={cn("text-right", !note && "text-muted-foreground")}>{note?.repairReceivedNoteNumber ?? "Given when saved"}</dd>
+                  <dt className="text-muted-foreground">
                     Received
                     <RequiredMark />
-                  </FormLabel>
-                  <FormControl>
-                    <Input type="datetime-local" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="receivedById"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
+                  </dt>
+                  <dd>
+                    <FormField
+                      control={form.control}
+                      name="receivedAt"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input type="datetime-local" aria-label="Received" className={fillable} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </dd>
+                  <dt className="text-muted-foreground">
                     Received by
                     <RequiredMark />
-                  </FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder={technicians.isPending ? "Loading…" : "Choose the technician"} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {/* The saved technician stays choosable even if no longer in the list. */}
-                      {note && !technicians.data?.some((technician) => technician.id === note.receivedById) && (
-                        <SelectItem value={note.receivedById}>{note.receivedBy.name}</SelectItem>
+                  </dt>
+                  <dd>
+                    <FormField
+                      control={form.control}
+                      name="receivedById"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Select value={field.value} onValueChange={field.onChange}>
+                            <FormControl>
+                              <SelectTrigger aria-label="Received by" className={cn(fillable, "w-full")}>
+                                <SelectValue placeholder={technicians.isPending ? "Loading…" : "Choose the technician"} />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {/* The saved technician stays choosable even if no longer in the list. */}
+                              {note && !technicians.data?.some((technician) => technician.id === note.receivedById) && (
+                                <SelectItem value={note.receivedById}>{note.receivedBy.name}</SelectItem>
+                              )}
+                              {technicians.data?.map((technician) => (
+                                <SelectItem key={technician.id} value={technician.id}>
+                                  {technician.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
                       )}
-                      {technicians.data?.map((technician) => (
-                        <SelectItem key={technician.id} value={technician.id}>
-                          {technician.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    />
+                  </dd>
+                  <dt className="text-muted-foreground">Invoice No.</dt>
+                  <dd className="flex items-center justify-end gap-1">
+                    {oldInvoiceNumber ? (
+                      <>
+                        <span className="font-mono">{oldInvoiceNumber}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7"
+                          aria-label="Remove the invoice and its items"
+                          onClick={clearPurchase}
+                        >
+                          <XIcon />
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">{isNonGp ? "None (non-GP)" : "Set by finding the purchase"}</span>
+                    )}
+                  </dd>
+                </dl>
+              </div>
+            </div>
+
+            {/* The customer on the left, who brought it in on the right. */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">
+                    Customer
+                    <RequiredMark />
+                  </p>
+                  <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
+                    {[
+                      { label: "Gunda Power sale", value: false },
+                      { label: "Bought elsewhere", value: true },
+                    ].map((option) => (
+                      <button
+                        key={option.label}
+                        type="button"
+                        aria-pressed={isNonGp === option.value}
+                        onClick={() => setNonGp(option.value)}
+                        className={cn("rounded px-2.5 py-1 font-medium", isNonGp === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {isNonGp ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <TextField form={form} name="customerName" label="Name" required placeholder="e.g. Nimal Perera" />
+                    <TextField form={form} name="customerPhone" label="Phone" required inputMode="tel" placeholder="e.g. 0771234567" />
+                    <TextField form={form} name="customerEmail" label="Email" inputMode="email" placeholder="e.g. nimal@example.com" />
+                    <TextField form={form} name="customerAddress" label="Address" placeholder="e.g. 12, Temple Road, Maharagama" />
+                  </div>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="customerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <CustomerPicker
+                            value={field.value}
+                            onChange={(id) => {
+                              field.onChange(id)
+                              // The invoice found is another customer's sale now.
+                              if (id !== form.getValues("savedCustomer")?.id && form.getValues("oldInvoiceId") !== null) clearPurchase()
+                            }}
+                            saved={savedCustomer ?? undefined}
+                            className={fillable}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
+                <p className="font-semibold">Brought In By</p>
+                {isNonGp ? (
+                  <p className="text-muted-foreground">The customer above.</p>
+                ) : (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="hasRequester"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2">
+                          <FormControl>
+                            <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                          </FormControl>
+                          <FormLabel className="font-normal">Someone other than the customer (e.g. a dealer&apos;s end user)</FormLabel>
+                        </FormItem>
+                      )}
+                    />
+                    {hasRequester && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <TextField form={form} name="requesterName" label="Name" required placeholder="e.g. Kamal Silva" />
+                        <TextField form={form} name="requesterPhone" label="Phone" inputMode="tel" placeholder="e.g. 0771234567" />
+                        <TextField form={form} name="requesterAddress" label="Address" placeholder="e.g. 45, Lake Road, Kandy" />
+                        <TextField form={form} name="requesterNote" label="Note" placeholder="e.g. NIC 901234567V shown" />
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* The items, as the printed note lists them. */}
+            <div>
+              <div className="overflow-x-auto">
+                <Table className="min-w-[52rem]">
+                  <TableHeader className="bg-muted/50">
+                    <TableRow>
+                      <TableHead className="w-10 text-center">#</TableHead>
+                      <TableHead>Item</TableHead>
+                      <TableHead>Serial number</TableHead>
+                      <TableHead>Accessories received</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.fields.map((item, index) => (
+                      <ItemRow
+                        key={item.id}
+                        index={index}
+                        form={form}
+                        onChooseProduct={() => setProductFor(index)}
+                        // A note keeps one item: the last one is emptied instead.
+                        onRemove={() =>
+                          form.getValues(`items.${index}.fromInvoice`)
+                            ? clearPurchase()
+                            : items.fields.length > 1
+                              ? items.remove(index)
+                              : items.update(index, blankItem)
+                        }
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              {itemsError && <p className="mt-2 text-sm text-destructive">{itemsError}</p>}
+              <button
+                type="button"
+                onClick={() => items.append(blankItem)}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-5 py-3 font-medium text-primary transition-colors hover:bg-primary/10"
+              >
+                <PlusIcon className="size-4" />
+                Add another item
+              </button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when saved, which sets the product.
+              </p>
+              <ProductPickerDialog
+                open={productFor !== null}
+                onOpenChange={(open) => !open && setProductFor(null)}
+                addedIds={[]}
+                onAdd={chooseProduct}
+                title="Choose the product"
+                actionLabel="Choose"
+              />
+            </div>
+
             <FormField
               control={form.control}
               name="initialObservations"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-3">
-                  <FormLabel>Initial observations</FormLabel>
+                <FormItem>
+                  <FormLabel className="font-semibold">Initial Observations</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} placeholder="e.g. No display, fan noisy, casing scratched (one per line)" {...field} />
+                    <Textarea rows={3} placeholder="e.g. No display, fan noisy, casing scratched (one per line)" className={fillable} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-          </FormSection>
-
-          <section className="space-y-4 p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-5/15 text-chart-5">
-                <PackageIcon className="size-4" />
-              </span>
-              <div>
-                <h2 className="font-medium">Items received</h2>
-                <p className="text-xs text-muted-foreground">
-                  A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when
-                  saved, which sets the product.
-                </p>
-              </div>
-            </div>
-            {items.fields.map((item, index) => (
-              <ItemRow
-                key={item.id}
-                index={index}
-                form={form}
-                onChooseProduct={() => setProductFor(index)}
-                onRemove={items.fields.length > 1 ? () => items.remove(index) : undefined}
-              />
-            ))}
-            {itemsError && <p className="text-sm text-destructive">{itemsError}</p>}
-            <Button type="button" variant="soft" className="w-full" onClick={() => items.append(blankItem)}>
-              <PlusIcon />
-              Add another item
-            </Button>
-            <ProductPickerDialog
-              open={productFor !== null}
-              onOpenChange={(open) => !open && setProductFor(null)}
-              addedIds={[]}
-              onAdd={chooseProduct}
-              title="Choose the product"
-              actionLabel="Choose"
-            />
-          </section>
+          </div>
         </Card>
+
+        {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
+        <div className="flex justify-end">
+          <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
+            <SaveIcon />
+            {pending ? "Saving…" : submitLabel === "Create" ? "Create repair received note" : submitLabel}
+          </Button>
+        </div>
       </form>
     </Form>
+  )
+}
+
+type TextName = "customerName" | "customerPhone" | "customerEmail" | "customerAddress" | "requesterName" | "requesterPhone" | "requesterAddress" | "requesterNote"
+
+// A labelled text box of the customer or brought-in-by details.
+function TextField({
+  form,
+  name,
+  label,
+  required,
+  placeholder,
+  inputMode,
+}: {
+  form: UseFormReturn<NoteValues>
+  name: TextName
+  label: string
+  required?: boolean
+  placeholder: string
+  inputMode?: "tel" | "email"
+}) {
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>
+            {label}
+            {required && <RequiredMark />}
+          </FormLabel>
+          <FormControl>
+            <Input inputMode={inputMode} placeholder={placeholder} className={fillable} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   )
 }
 
@@ -619,8 +645,7 @@ interface ItemRowProps {
   index: number
   form: UseFormReturn<NoteValues>
   onChooseProduct: () => void
-  // Absent on the only item: a note has at least one.
-  onRemove?: () => void
+  onRemove: () => void
 }
 
 // One item: the GP product (chosen) or its model and category (typed), its serial and what came with it.
@@ -629,96 +654,84 @@ function ItemRow({ index, form, onChooseProduct, onRemove }: ItemRowProps) {
   const item = useWatch({ control: form.control, name: `items.${index}` })
 
   return (
-    <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
-      {item.productId ? (
-        <div className="space-y-1 sm:col-span-2 lg:col-span-1">
-          <p className="text-sm font-medium">Product</p>
-          <div className="flex items-start gap-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{item.sku}</p>
-              <p className="text-sm">{item.title}</p>
-              {item.warrantyEndsAt && <p className="text-xs text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</p>}
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Type the model instead"
-              onClick={() => form.setValue(`items.${index}`, { ...item, productId: null, sku: null, title: null, warrantyEndsAt: null }, { shouldDirty: true })}
-            >
-              <XIcon />
-            </Button>
+    <TableRow className="align-top [&>td]:py-3">
+      <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
+      <TableCell className="min-w-72 whitespace-normal">
+        {item.productId ? (
+          <div className="min-w-0">
+            <p className="font-medium">{item.title}</p>
+            <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
+            {item.warrantyEndsAt && <p className="text-xs text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</p>}
+            {item.fromInvoice && <p className="text-xs text-muted-foreground">From the invoice found</p>}
           </div>
-        </div>
-      ) : (
-        <>
-          <FormField
-            control={form.control}
-            name={`items.${index}.model`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Model</FormLabel>
-                <div className="flex gap-2">
+        ) : (
+          <div className="space-y-2">
+            <FormField
+              control={form.control}
+              name={`items.${index}.model`}
+              render={({ field }) => (
+                <FormItem>
+                  <div className="flex gap-2">
+                    <FormControl>
+                      <Input aria-label="Model" placeholder="Model, e.g. Huawei SUN2000-5KTL" className={fillable} {...field} />
+                    </FormControl>
+                    <Button type="button" variant="soft" onClick={onChooseProduct}>
+                      GP product
+                    </Button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name={`items.${index}.category`}
+              render={({ field }) => (
+                <FormItem>
                   <FormControl>
-                    <Input placeholder="e.g. Huawei SUN2000-5KTL" {...field} />
+                    <Input aria-label="Category" placeholder="Category, e.g. Inverter" className={fillable} {...field} />
                   </FormControl>
-                  <Button type="button" variant="soft" onClick={onChooseProduct}>
-                    GP product
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`items.${index}.category`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Category</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g. Inverter" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </>
-      )}
-      <FormField
-        control={form.control}
-        name={`items.${index}.serialNumber`}
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Serial number</FormLabel>
-            <FormControl>
-              <Input className="font-mono" placeholder="e.g. 2630107340749715" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
         )}
-      />
-      <FormField
-        control={form.control}
-        name={`items.${index}.accessoriesReceived`}
-        render={({ field }) => (
-          <FormItem className={item.productId ? "lg:col-span-1" : "sm:col-span-2 lg:col-span-1"}>
-            <FormLabel>Accessories received</FormLabel>
-            <FormControl>
-              <Input placeholder="e.g. WiFi dongle, power cable" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <div className="flex items-end justify-end">
-        {onRemove && (
-          <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label={`Remove item ${index + 1}`} onClick={onRemove}>
-            <Trash2Icon />
-          </Button>
-        )}
-      </div>
-    </div>
+      </TableCell>
+      <TableCell>
+        <FormField
+          control={form.control}
+          name={`items.${index}.serialNumber`}
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <Input aria-label="Serial number" className={cn(fillable, "font-mono")} placeholder="e.g. 2630107340749715" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TableCell>
+      <TableCell>
+        <FormField
+          control={form.control}
+          name={`items.${index}.accessoriesReceived`}
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <Input aria-label="Accessories received" placeholder="e.g. WiFi dongle, power cable" className={fillable} {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </TableCell>
+      <TableCell className="pt-3.5">
+        <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove item ${index + 1}`} onClick={onRemove}>
+          <XIcon />
+        </Button>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -781,6 +794,7 @@ function valuesOf(note: RepairReceivedNote): NoteValues {
       serialNumber: item.serialNumber ?? "",
       accessoriesReceived: item.accessoriesReceived ?? "",
       warrantyEndsAt: item.serialItem?.warrantyEndsAt ?? null,
+      fromInvoice: note.oldInvoiceId !== null && item.productId !== null,
     })),
   }
 }
