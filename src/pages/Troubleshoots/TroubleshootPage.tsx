@@ -1,32 +1,23 @@
 import {
-  ActivityIcon,
   BadgeCheckIcon,
   BanIcon,
-  BatteryChargingIcon,
-  CalendarIcon,
   CheckIcon,
   CopyIcon,
-  CpuIcon,
-  FingerprintIcon,
-  HashIcon,
   HistoryIcon,
   MailIcon,
-  MapPinIcon,
   MessageCircleIcon,
-  MessageSquareTextIcon,
   PencilIcon,
   ReceiptIcon,
   ShieldCheckIcon,
   Trash2Icon,
-  UserIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useCan, useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
-import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
+import { DetailCard, DetailSkeleton } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleBar } from "@/components/LifecycleBar"
 import { QueryError } from "@/components/StatusView"
@@ -39,6 +30,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
 import { invoiceNumberOf, statusLabels as invoiceStatusLabels } from "@/pages/MoneyDocuments/Invoices/types"
@@ -48,7 +40,6 @@ import { useCancelTroubleshoot, useConfirmReplacement, useDeleteTroubleshoot, us
 import {
   allows,
   claimLifecycle,
-  customerNameOf,
   eventLabels,
   gridPhaseLabels,
   gridSystemLabels,
@@ -95,12 +86,13 @@ export function TroubleshootPage() {
   }
 
   const { status, troubleshootNumber: number } = troubleshoot
-  const customerName = customerNameOf(troubleshoot)
   // While it has a warranty invoice that isn't cancelled, editing, the fee and the cancel go through that invoice (the
   // server refuses them here too).
   const liveInvoice = liveInvoiceOf(troubleshoot)
   // Sent once; again only by someone who may resend it (plan D28).
   const emailed = troubleshoot.emailSentAt !== null
+  // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
+  const when = (at: string, by: { name: string } | null) => `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}`
   const canEmail = allows("sendEmail", status) && can("TROUBLESHOOTS.SEND_EMAIL") && (!emailed || can("TROUBLESHOOTS.RESEND_EMAIL"))
 
   return (
@@ -158,215 +150,248 @@ export function TroubleshootPage() {
         )}
       </TopBarActions>
 
-      {/* Profile: the number and customer, then the figures checked first. */}
-      <Card className="gap-0 py-0 shadow-card">
-        <div className="bg-linear-to-br from-primary/15 via-chart-2/8 to-chart-5/10 p-5 sm:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 max-w-56 min-w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-chart-4/15 px-4 text-chart-4">
-              <span className="text-[0.65rem] font-medium tracking-widest uppercase opacity-80">TS</span>
-              <span className="max-w-full truncate font-mono text-lg font-semibold">{number}</span>
-            </div>
-            <div className="min-w-0 space-y-2">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{customerName}</h1>
-              <div className="flex flex-wrap gap-2">
-                <StatusPill tone={statusTones[status]} dot>
-                  {statusLabels[status]}
-                </StatusPill>
-                {troubleshoot.isNonGp && <StatusPill>Bought elsewhere (non-GP)</StatusPill>}
-              </div>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Troubleshoot {number}</h1>
+        <div className="flex flex-wrap gap-2">
+          {troubleshoot.isNonGp && <StatusPill>Bought elsewhere (non-GP)</StatusPill>}
+          <StatusPill tone={statusTones[status]} dot>
+            {statusLabels[status]}
+          </StatusPill>
         </div>
-        <div className="grid grid-cols-2 divide-x border-t sm:grid-cols-4">
-          <StatTile icon={CalendarIcon} tone="amber" label="Reported" value={format.date(troubleshoot.reportedAt)} />
-          <StatTile icon={MapPinIcon} tone="blue" label="Installed" value={format.date(troubleshoot.installationDate)} />
-          <StatTile icon={HashIcon} tone="violet" label="Manufacturer ref." value={troubleshoot.manufacturerReference ?? "—"} />
-          {/* Once invoiced, the invoice's figure (its fee may differ from the claim's, plan §5.2). */}
-          {liveInvoice ? (
-            <StatTile icon={ReceiptIcon} tone="teal" label="Warranty invoice total" value={format.money(liveInvoice.grandTotal)} />
-          ) : (
-            <StatTile icon={ReceiptIcon} tone="teal" label="Fee (without VAT)" value={troubleshoot.fee === null ? "No fee" : format.money(troubleshoot.fee)} />
-          )}
-        </div>
-      </Card>
+      </div>
 
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={claimLifecycle(troubleshoot)} label={statusLabels[status]} />
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <DetailCard title="Faulty unit" icon={CpuIcon} tone="violet">
-            <Field label="Model">
-              {troubleshoot.product && <span className="block font-medium">{troubleshoot.product.sku}</span>}
-              {troubleshoot.model}
-            </Field>
-            <Field label="Serial number">
-              {troubleshoot.serialItemId ? (
-                <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${troubleshoot.serialItemId}`}>
-                  {troubleshoot.serialNumber}
-                </DocumentLink>
-              ) : (
-                troubleshoot.serialNumber && <span className="font-mono">{troubleshoot.serialNumber}</span>
-              )}
-            </Field>
-            <Field label="Software version">{troubleshoot.softwareVersion}</Field>
-            <Field label="DC insulation (ISO) check">{yesNo(troubleshoot.dcInsulationOk, "Passed", "Failed")}</Field>
-          </DetailCard>
+      {/* Laid out like the printed TS form: its numbered boxes, the failure table, then the remarks and technical details. */}
+      <Card className="gap-0 overflow-hidden py-0 shadow-card">
+        {/* A thin band across the top of the sheet, in the status's colour. */}
+        <div className={cn("h-1.5", status === "cancelled" ? "bg-destructive" : status === "inProgress" ? "bg-status-open" : "bg-status-confirmed")} />
+        <div className="flex flex-col gap-6 p-5 text-xs sm:p-8">
+          <div className="overflow-x-auto">
+            <div className="min-w-[44rem] border border-foreground/60">
+              <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
+                <h2 className="text-sm font-semibold tracking-wide">
+                  TROUBLESHOOTING PROCEDURES <span className="font-normal text-muted-foreground">/ {number}</span>
+                </h2>
+                <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+              </div>
+              <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
+                <Box label="1.0 Report Date">{format.date(troubleshoot.reportedAt)}</Box>
+                <Box label="1.1 Installation Date">{format.date(troubleshoot.installationDate)}</Box>
+                <Box label="1.2 Installer Company Name">{troubleshoot.installerName}</Box>
+                <Box label="1.3 Distributor Company Name">{troubleshoot.distributorName}</Box>
+                <Box label="2.0 Model Type">
+                  {troubleshoot.product && <span className="block font-medium">{troubleshoot.product.sku}</span>}
+                  {troubleshoot.model}
+                </Box>
+                <Box label="2.1 Serial Number">
+                  {troubleshoot.serialItemId ? (
+                    <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${troubleshoot.serialItemId}`}>
+                      {troubleshoot.serialNumber}
+                    </DocumentLink>
+                  ) : (
+                    troubleshoot.serialNumber && <span className="font-mono">{troubleshoot.serialNumber}</span>
+                  )}
+                </Box>
+                <Box label="2.2 Invoice Number">
+                  {troubleshoot.oldInvoiceNumber ? (
+                    troubleshoot.oldInvoiceId ? (
+                      <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${troubleshoot.oldInvoiceId}`}>
+                        {troubleshoot.oldInvoiceNumber}
+                      </DocumentLink>
+                    ) : (
+                      troubleshoot.oldInvoiceNumber
+                    )
+                  ) : (
+                    troubleshoot.isNonGp && "Non-GP"
+                  )}
+                </Box>
+                <Box label="2.3 Error shown on the display">{troubleshoot.errorDisplay}</Box>
+                <Box label="3.0 Country">{troubleshoot.country}</Box>
+                <Box label="3.1 City">{troubleshoot.city}</Box>
+                <Box label="3.2 Software version">{troubleshoot.softwareVersion}</Box>
+                <Box label="3.3 Grid standard selected now">{troubleshoot.gridStandard}</Box>
+              </div>
 
-          <DetailCard title="Failure" icon={ActivityIcon} tone="rose">
-            <Field label="Error code">{troubleshoot.errorCode}</Field>
-            <Field label="Error message">{troubleshoot.errorMessage}</Field>
-            <Field label="Error shown on the display" wide>
-              {troubleshoot.errorDisplay}
-            </Field>
-            <Field label="LED lights on">{ledsOn(troubleshoot)}</Field>
-            <Field label="Display">{yesNo(troubleshoot.displayOn, "On", "Off")}</Field>
-            <Field label="Grid connection">{troubleshoot.gridPhase && gridPhaseLabels[troubleshoot.gridPhase]}</Field>
-            <Field label="Grid system">{troubleshoot.gridSystem && gridSystemLabels[troubleshoot.gridSystem]}</Field>
-            <Field label="AC voltage">
-              {readings([
-                ["L1", troubleshoot.acVoltageL1],
-                ["L2", troubleshoot.acVoltageL2],
-                ["L3", troubleshoot.acVoltageL3],
-                ["N-PE", troubleshoot.acVoltageNPe],
-              ])}
-            </Field>
-            <Field label="PV voltage">
-              {readings([
-                ["DC1", troubleshoot.pvVoltageDc1],
-                ["DC2", troubleshoot.pvVoltageDc2],
-                ["DC3", troubleshoot.pvVoltageDc3],
-                ["DC4", troubleshoot.pvVoltageDc4],
-              ])}
-            </Field>
-          </DetailCard>
+              <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
+              <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
+                <colgroup>
+                  <col className="w-1/4" />
+                  <col className="w-1/4" />
+                  <col className="w-1/4" />
+                  <col className="w-1/4" />
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <td className="border-r font-medium">Error Code</td>
+                    <td className="border-r">{troubleshoot.errorCode}</td>
+                    <td className="border-r font-medium">Error Message</td>
+                    <td>{troubleshoot.errorMessage}</td>
+                  </tr>
+                  <tr>
+                    <td className="border-r font-medium">LED Light Status</td>
+                    <td className="border-r">
+                      <Ticked on={troubleshoot.ledPower}>Power</Ticked>
+                      <Ticked on={troubleshoot.ledOperation}>Operation</Ticked>
+                      <Ticked on={troubleshoot.ledAlarm}>Alarm</Ticked>
+                    </td>
+                    <td className="border-r font-medium">Display Status</td>
+                    <td>
+                      <span className="flex gap-4">
+                        <Ticked on={troubleshoot.displayOn === true}>On</Ticked>
+                        <Ticked on={troubleshoot.displayOn === false}>Off</Ticked>
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r font-medium">Ac Voltage</td>
+                    <td className="border-r">
+                      <Reading label="L1">{troubleshoot.acVoltageL1}</Reading>
+                      <Reading label="L2">{troubleshoot.acVoltageL2}</Reading>
+                      <Reading label="L3">{troubleshoot.acVoltageL3}</Reading>
+                      <Reading label="NPE">{troubleshoot.acVoltageNPe}</Reading>
+                    </td>
+                    <td className="border-r font-medium">Grid Connection Type</td>
+                    <td>
+                      <span className="grid grid-cols-2 gap-x-3">
+                        <Ticked on={troubleshoot.gridPhase === "single"}>{gridPhaseLabels.single}</Ticked>
+                        <Ticked on={troubleshoot.gridPhase === "three"}>{gridPhaseLabels.three}</Ticked>
+                        <Ticked on={troubleshoot.gridSystem === "TT"}>{gridSystemLabels.TT}</Ticked>
+                        <Ticked on={troubleshoot.gridSystem === "TN"}>{gridSystemLabels.TN}</Ticked>
+                        <Ticked on={troubleshoot.gridSystem === "IT"}>{gridSystemLabels.IT}</Ticked>
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r font-medium">Pv Voltage</td>
+                    <td className="border-r">
+                      <Reading label="DC1">{troubleshoot.pvVoltageDc1}</Reading>
+                      <Reading label="DC2">{troubleshoot.pvVoltageDc2}</Reading>
+                      <Reading label="DC3">{troubleshoot.pvVoltageDc3}</Reading>
+                      <Reading label="DC4">{troubleshoot.pvVoltageDc4}</Reading>
+                    </td>
+                    {/* Not on the paper form: checked on the claim form here. */}
+                    <td className="border-r font-medium">DC insulation (ISO) check</td>
+                    <td>{yesNo(troubleshoot.dcInsulationOk, "Passed", "Failed") ?? "-"}</td>
+                  </tr>
+                  {(troubleshoot.batteryVoltage || troubleshoot.batteryCellVoltages.length > 0) && (
+                    <tr>
+                      <td className="border-r font-medium">Battery Voltage</td>
+                      <td className="border-r">{troubleshoot.batteryVoltage ?? "-"}</td>
+                      <td className="border-r font-medium">Faulty Cell Voltages</td>
+                      <td>
+                        {troubleshoot.batteryCellVoltages.length > 0
+                          ? troubleshoot.batteryCellVoltages.map(({ cell, voltage }) => (
+                              <Reading key={cell} label={`Cell ${cell}`}>
+                                {voltage}
+                              </Reading>
+                            ))
+                          : "-"}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
 
-          {(troubleshoot.batteryVoltage || troubleshoot.batteryCellVoltages.length > 0) && (
-            <DetailCard title="Battery" icon={BatteryChargingIcon} tone="teal">
-              <Field label="Battery voltage">{troubleshoot.batteryVoltage}</Field>
-              <Field label="Faulty cells">{readings(troubleshoot.batteryCellVoltages.map(({ cell, voltage }) => [`Cell ${cell}`, voltage]))}</Field>
-            </DetailCard>
-          )}
-
-          <DetailCard title="Installation" icon={MapPinIcon} tone="amber">
-            <Field label="Installer company">{troubleshoot.installerName}</Field>
-            <Field label="Distributor company">{troubleshoot.distributorName}</Field>
-            <Field label="Location">{[troubleshoot.city, troubleshoot.country].join(", ")}</Field>
-            <Field label="Grid standard selected now">{troubleshoot.gridStandard}</Field>
-            <Field label="Checked on site by">{contact(troubleshoot.technicianName, troubleshoot.technicianPhone, troubleshoot.technicianEmail)}</Field>
-            <Field label="End user">{contact(troubleshoot.endUserName, troubleshoot.endUserPhone, troubleshoot.endUserEmail)}</Field>
-          </DetailCard>
-
-          <DetailCard title="Installer comments" icon={MessageSquareTextIcon} tone="blue" single>
-            <Field label="Comments">
-              {troubleshoot.installerComments.length > 0 && (
-                <ol className="list-decimal space-y-1 pl-5">
-                  {troubleshoot.installerComments.map((comment, index) => (
-                    <li key={index} className="whitespace-pre-line">
-                      {comment}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </Field>
-            {status === "cancelled" && <Field label="Reason it was cancelled">{troubleshoot.cancelReason}</Field>}
-          </DetailCard>
+              <div className="border-b border-foreground/60 px-3 py-3">
+                <p className="mb-2 font-semibold">Fault Descriptions / Remarks</p>
+                {troubleshoot.installerComments.length > 0 ? (
+                  <ol className="space-y-1.5">
+                    {troubleshoot.installerComments.map((comment, index) => (
+                      <li key={index} className="whitespace-pre-line">
+                        {index + 1}. {comment}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-muted-foreground">None recorded.</p>
+                )}
+              </div>
+              <div className="px-3 py-3">
+                <p className="mb-2 text-center font-semibold underline">Technical Details</p>
+                <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5">
+                  <dt className="font-medium">Technician Name :</dt>
+                  <dd>{troubleshoot.technicianName || "-"}</dd>
+                  <dt className="font-medium">Contact Number :</dt>
+                  <dd>{phoneLinks(troubleshoot.technicianPhone ? [troubleshoot.technicianPhone] : []) ?? "-"}</dd>
+                  <dt className="font-medium">Email :</dt>
+                  <dd>{emailLink(troubleshoot.technicianEmail) || "-"}</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
         </div>
+      </Card>
 
-        <div className="space-y-5">
-          <DetailCard title="Customer" icon={UserIcon} tone="teal" single>
+      {/* What the printed form leaves out: for staff. */}
+      <Card className="gap-0 p-5 text-sm shadow-card">
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Info label="Status">{statusLabels[status]}</Info>
+          <Info label="Customer">
             {troubleshoot.customer ? (
               <>
-                <Field label="Customer">
-                  <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${troubleshoot.customer.id}`}>
-                    {troubleshoot.customer.code}
-                  </DocumentLink>{" "}
-                  {troubleshoot.customer.name}
-                </Field>
-                <Field label="Phone">{phoneLinks(troubleshoot.customer.phones)}</Field>
-                <Field label="Email">{emailLink(troubleshoot.customer.email)}</Field>
+                <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${troubleshoot.customer.id}`}>
+                  {troubleshoot.customer.code}
+                </DocumentLink>{" "}
+                {troubleshoot.customer.name}
+                <span className="block">{phoneLinks(troubleshoot.customer.phones)}</span>
+                <span className="block">{emailLink(troubleshoot.customer.email)}</span>
               </>
             ) : (
               <>
-                <Field label="Name">{troubleshoot.customerName}</Field>
-                <Field label="Phone">{phoneLinks(troubleshoot.customerPhone ? [troubleshoot.customerPhone] : [])}</Field>
-                <Field label="Email">{emailLink(troubleshoot.customerEmail)}</Field>
+                {troubleshoot.customerName}
+                <span className="block">{phoneLinks(troubleshoot.customerPhone ? [troubleshoot.customerPhone] : [])}</span>
+                <span className="block">{emailLink(troubleshoot.customerEmail)}</span>
               </>
             )}
-            <Field label="Sold on">
-              {troubleshoot.oldInvoiceNumber &&
-                (troubleshoot.oldInvoiceId ? (
-                  <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${troubleshoot.oldInvoiceId}`}>
-                    {troubleshoot.oldInvoiceNumber}
-                  </DocumentLink>
-                ) : (
-                  <span className="font-mono">{troubleshoot.oldInvoiceNumber}</span>
-                ))}
-            </Field>
-          </DetailCard>
-
+          </Info>
+          <Info label="End user">{contact(troubleshoot.endUserName, troubleshoot.endUserPhone, troubleshoot.endUserEmail)}</Info>
+          <Info label="Manufacturer ref.">{troubleshoot.manufacturerReference}</Info>
+          {/* Once invoiced, the invoice's figure (its fee may differ from the claim's, plan §5.2). */}
+          {liveInvoice ? (
+            <Info label="Warranty invoice total">{format.money(liveInvoice.grandTotal)}</Info>
+          ) : (
+            <Info label="Fee (without VAT)">{troubleshoot.fee === null ? "No fee" : format.money(troubleshoot.fee)}</Info>
+          )}
           {troubleshoot.invoices.length > 0 && (
-            <DetailCard title="Warranty invoice" icon={ShieldCheckIcon} tone="blue" single>
-              <Field label={troubleshoot.invoices.length === 1 ? "Invoice" : "Invoices"}>
-                <ul className="space-y-1">
-                  {troubleshoot.invoices.map((invoice) => (
-                    <li key={invoice.id}>
-                      <DocumentLink permission="WARRANTY_INVOICES.VIEW" to={`/warranty-invoices/${invoice.id}`}>
-                        {invoiceNumberOf(invoice)}
-                      </DocumentLink>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {invoiceStatusLabels[invoice.status]} · {format.money(invoice.grandTotal)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Field>
-              <Field label="Faulty unit received">{troubleshoot.faultyUnitReceived ? "Yes" : "No"}</Field>
-              <Field label="Signed letter received">{troubleshoot.letterReceived ? "Yes" : "No"}</Field>
-            </DetailCard>
+            <>
+              <Info label={troubleshoot.invoices.length === 1 ? "Warranty invoice" : "Warranty invoices"}>
+                {troubleshoot.invoices.map((invoice) => (
+                  <span key={invoice.id} className="block">
+                    <DocumentLink permission="WARRANTY_INVOICES.VIEW" to={`/warranty-invoices/${invoice.id}`}>
+                      {invoiceNumberOf(invoice)}
+                    </DocumentLink>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {invoiceStatusLabels[invoice.status]} · {format.money(invoice.grandTotal)}
+                    </span>
+                  </span>
+                ))}
+              </Info>
+              <Info label="Faulty unit received">{troubleshoot.faultyUnitReceived ? "Yes" : "No"}</Info>
+              <Info label="Signed letter received">{troubleshoot.letterReceived ? "Yes" : "No"}</Info>
+            </>
           )}
-
           {troubleshoot.emailSentAt && (
-            <DetailCard title="Replacement email" icon={MailIcon} tone="amber" single>
-              <Field label="Sent">
-                {format.dateTime(troubleshoot.emailSentAt)}
-                {troubleshoot.emailSender && ` by ${troubleshoot.emailSender.name}`}
-              </Field>
-              <Field label="To">{emailLink(troubleshoot.emailTo)}</Field>
-              <Field label="Copied to">{troubleshoot.emailCc.join(", ")}</Field>
-              <Field label="Subject">{troubleshoot.emailSubject}</Field>
-            </DetailCard>
+            <Info label="Replacement email">
+              {when(troubleshoot.emailSentAt, troubleshoot.emailSender)}
+              <span className="block">To {emailLink(troubleshoot.emailTo)}</span>
+              {troubleshoot.emailCc.length > 0 && <span className="block">Copied to {troubleshoot.emailCc.join(", ")}</span>}
+              {troubleshoot.emailSubject && <span className="block">{troubleshoot.emailSubject}</span>}
+            </Info>
           )}
+          <Info label="Branch">{branchName}</Info>
+          <Info label="Reported">{format.dateTime(troubleshoot.reportedAt)}</Info>
+          <Info label="Created">{when(troubleshoot.createdAt, troubleshoot.creator)}</Info>
+          {troubleshoot.confirmedAt && <Info label="Replacement confirmed">{when(troubleshoot.confirmedAt, troubleshoot.confirmer)}</Info>}
+          {troubleshoot.cancelledAt && <Info label="Cancelled">{when(troubleshoot.cancelledAt, troubleshoot.canceller)}</Info>}
+          {status === "cancelled" && <Info label="Reason it was cancelled">{troubleshoot.cancelReason}</Info>}
+        </dl>
+      </Card>
 
-          <DetailCard title="Record" icon={FingerprintIcon} tone="violet" single>
-            <Field label="TS number">
-              <span className="font-mono">{number}</span>
-            </Field>
-            <Field label="Branch">{branchName}</Field>
-            <Field label="Reported">{format.dateTime(troubleshoot.reportedAt)}</Field>
-            <Field label="Created">
-              {format.dateTime(troubleshoot.createdAt)}
-              {troubleshoot.creator && ` by ${troubleshoot.creator.name}`}
-            </Field>
-            {troubleshoot.confirmedAt && (
-              <Field label="Replacement confirmed">
-                {format.dateTime(troubleshoot.confirmedAt)}
-                {troubleshoot.confirmer && ` by ${troubleshoot.confirmer.name}`}
-              </Field>
-            )}
-            {troubleshoot.cancelledAt && (
-              <Field label="Cancelled">
-                {format.dateTime(troubleshoot.cancelledAt)}
-                {troubleshoot.canceller && ` by ${troubleshoot.canceller.name}`}
-              </Field>
-            )}
-          </DetailCard>
-
-          <HistoryCard events={troubleshoot.events} />
-        </div>
-      </div>
+      <HistoryCard events={troubleshoot.events} />
     </div>
   )
 }
@@ -541,24 +566,6 @@ function HistoryCard({ events }: { events: TroubleshootEvent[] }) {
 // A check that may not have been made: its answer in words, or nothing.
 const yesNo = (value: boolean | null, yes: string, no: string) => (value === null ? null : value ? yes : no)
 
-const ledsOn = (troubleshoot: Troubleshoot) =>
-  [troubleshoot.ledPower && "Power", troubleshoot.ledOperation && "Operation", troubleshoot.ledAlarm && "Alarm"].filter(Boolean).join(", ") || "None"
-
-// Readings that were taken, as "L1 230 V · L2 231 V"; nothing when none were.
-function readings(values: [string, string | null][]) {
-  const taken = values.filter(([, value]) => value)
-  if (taken.length === 0) return null
-  return (
-    <span className="flex flex-wrap gap-x-3 gap-y-1">
-      {taken.map(([label, value]) => (
-        <span key={label}>
-          <span className="text-muted-foreground">{label}</span> {value}
-        </span>
-      ))}
-    </span>
-  )
-}
-
 function contact(name: string | null, phone: string | null, email: string | null) {
   if (!name && !phone && !email) return null
   return (
@@ -589,5 +596,46 @@ function emailLink(email: string | null) {
         {email}
       </a>
     )
+  )
+}
+
+// One numbered box of the form: its label over the value.
+function Box({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="border-b border-foreground/30 px-3 py-1.5 text-center font-semibold">{label}</p>
+      <p className="min-h-8 px-3 py-1.5 text-center break-words">{children || "-"}</p>
+    </div>
+  )
+}
+
+// A line of the form with its checkbox, ticked or not.
+function Ticked({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn("flex size-3.5 items-center justify-center rounded-sm border border-foreground/60", on && "border-primary bg-primary text-primary-foreground")}>
+        {on && <CheckIcon className="size-3" />}
+      </span>
+      {children}
+    </span>
+  )
+}
+
+// A reading's line of the form: its label and the value taken, or a dash.
+function Reading({ label, children }: { label: string; children: string | null }) {
+  return (
+    <span className="flex gap-3">
+      <span className="w-10 font-medium">{label}</span>
+      {children || <span className="text-muted-foreground">-</span>}
+    </span>
+  )
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
+    </div>
   )
 }

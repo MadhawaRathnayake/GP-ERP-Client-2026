@@ -82,3 +82,17 @@ export function toItemInput(line: FormLine) {
     discountValue,
   }
 }
+
+// A typed amount shown with thousands commas, keeping what is typed after the point ("1250." stays "1,250.").
+export function withCommas(value: string) {
+  const [whole, decimals] = value.split(".")
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`
+}
+
+// The box's text back to the plain amount the form keeps: digits and one point, at most 2 decimals, no leading zeros.
+export function plainAmount(text: string) {
+  const [whole, ...rest] = text.replace(/[^\d.]/g, "").split(".")
+  const digits = whole.replace(/^0+(?=\d)/, "")
+  return rest.length === 0 ? digits : `${digits || "0"}.${rest.join("").slice(0, 2)}`
+}

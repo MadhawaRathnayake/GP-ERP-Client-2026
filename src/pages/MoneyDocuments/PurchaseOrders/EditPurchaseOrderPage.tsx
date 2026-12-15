@@ -51,9 +51,7 @@ function EditForm({ order }: { order: PurchaseOrder }) {
       pending={updateOrder.isPending}
       order={order}
       requisition={canViewRequisition ? requisition.data : undefined}
-      onSubmit={(fields) =>
-        updateOrder.mutate({ id: order.id, ...fields }, { onSuccess: () => navigate(`/purchase-orders/${order.id}`) })
-      }
+      onSubmit={(fields) => updateOrder.mutateAsync({ id: order.id, ...fields }).then(() => navigate(`/purchase-orders/${order.id}`))}
     />
   )
 }

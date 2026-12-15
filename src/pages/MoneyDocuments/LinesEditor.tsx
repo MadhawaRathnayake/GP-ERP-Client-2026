@@ -14,7 +14,7 @@ import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductP
 import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
 
 import { LineBreakdown } from "./LineBreakdown"
-import { fillable, newLine, type FormLine } from "./lineForm"
+import { fillable, newLine, plainAmount, withCommas, type FormLine } from "./lineForm"
 import { fromCents, type Preview } from "./preview"
 import { TotalsSummary } from "./TotalsSummary"
 
@@ -128,6 +128,7 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
                                   // Selected on focus, so typing replaces the 1 a new line starts with.
                                   onFocus={(event) => event.currentTarget.select()}
                                   {...field}
+                                  onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
                                 />
                               </FormControl>
                               {available !== undefined && (
@@ -290,18 +291,4 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
       <ProductPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} addedIds={lineValues.map((line) => line.productId)} onAdd={addProduct} />
     </div>
   )
-}
-
-// A typed amount shown with thousands commas, keeping what is typed after the point ("1250." stays "1,250.").
-function withCommas(value: string) {
-  const [whole, decimals] = value.split(".")
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-  return decimals === undefined ? grouped : `${grouped}.${decimals}`
-}
-
-// The box's text back to the plain amount the form keeps: digits and one point, at most 2 decimals, no leading zeros.
-function plainAmount(text: string) {
-  const [whole, ...rest] = text.replace(/[^\d.]/g, "").split(".")
-  const digits = whole.replace(/^0+(?=\d)/, "")
-  return rest.length === 0 ? digits : `${digits || "0"}.${rest.join("").slice(0, 2)}`
 }

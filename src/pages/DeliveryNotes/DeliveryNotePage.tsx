@@ -77,11 +77,14 @@ export function DeliveryNotePage() {
     .format(new Date(invoice.finalizedAt ?? note.createdAt))
     .replaceAll("/", "-")
   const info: [string, string][] = [
-    ["Delivery Note No", note.deliveryNoteNumber],
-    ["Date", format.date(note.issuedAt ?? note.createdAt)],
+    ["Order Date", invoice.finalizedAt ? format.date(invoice.finalizedAt) : "-"],
+    ["Delivery Note No.", note.deliveryNoteNumber],
     ["Customer Code", customer.code],
     ...(invoice.type !== "sales" ? ([["Type", typeLabels[invoice.type]]] satisfies [string, string][]) : []),
   ]
+  const serialLines = invoice.items
+    .map((item) => ({ item, picks: invoice.serialPicks.filter((pick) => pick.productId === item.productId) }))
+    .filter((line) => line.picks.length > 0)
   const band = note.status === "cancelled"
     ? "bg-destructive"
     : note.status === "issued"
@@ -174,32 +177,15 @@ export function DeliveryNotePage() {
           {/* Letterhead: the logo, the company on the left, the note's details on the right. */}
           <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
           <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="space-y-5">
-              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                {sender.address}
-                <br />
-                {sender.city}
-                <br />
-                {sender.tel}
-                <br />
-                {sender.web}
-              </address>
-              <div>
-                <p className="mb-1.5 text-xs text-muted-foreground">Deliver To:</p>
-                <div className="max-w-sm rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                  <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
-                    {customer.name}
-                  </Link>
-                  {invoice.deliveryLocation ? (
-                    <p className="whitespace-pre-line">{invoice.deliveryLocation}</p>
-                  ) : (
-                    address && <p>{address}</p>
-                  )}
-                  {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
-                  {customer.email && <p>{customer.email}</p>}
-                </div>
-              </div>
-            </div>
+            <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+              {sender.address}
+              <br />
+              {sender.city}
+              <br />
+              {sender.tel}
+              <br />
+              {sender.web}
+            </address>
             <div className="sm:w-64">
               <h2 className="mb-2 text-base font-semibold tracking-wide">DELIVERY NOTE</h2>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
@@ -209,13 +195,38 @@ export function DeliveryNotePage() {
                     <dd className="text-right">{value}</dd>
                   </div>
                 ))}
-                <dt className="text-muted-foreground">Invoice No</dt>
+                <dt className="text-muted-foreground">Invoice No.</dt>
                 <dd className="text-right">
                   <Link to={`/${invoice.warrantyClaimId ? "warranty-invoices" : "invoices"}/${invoice.id}`} className="text-primary hover:underline">
                     {invoice.invoiceNumber ?? "Open"}
                   </Link>
                 </dd>
               </dl>
+            </div>
+          </div>
+
+          {/* Bill To on the left, Deliver To on the right, as on the printed note. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">Bill To:</p>
+              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
+                  {customer.name}
+                </Link>
+                {(address || addressCountry(customer.country)) && <p>{[address, addressCountry(customer.country)].filter(Boolean).join(", ")}</p>}
+                {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
+                {customer.email && <p>{customer.email}</p>}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">Deliver To:</p>
+              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                {invoice.deliveryLocation ? (
+                  <p className="whitespace-pre-line">{invoice.deliveryLocation}</p>
+                ) : (
+                  <p className="text-muted-foreground">No delivery location on the invoice: the customer&apos;s address above.</p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -227,12 +238,11 @@ export function DeliveryNotePage() {
                   <th className="w-10">#</th>
                   <th>Item Description</th>
                   <th>Image</th>
-                  <th className="text-right!">Qty.</th>
+                  <th className="text-right!">Ordered</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {invoice.items.map((item) => {
-                  const picks = invoice.serialPicks.filter((pick) => pick.productId === item.productId)
                   return (
                     <tr key={item.lineNo} className="[&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
                       <td>{item.lineNo}</td>
@@ -241,15 +251,6 @@ export function DeliveryNotePage() {
                         <span className="block text-muted-foreground">{item.product.sku}</span>
                         {item.warrantyEndsAt && (
                           <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
-                        )}
-                        {picks.length > 0 && (
-                          <span className="mt-1 block font-mono">
-                            {picks
-                              .map(({ serialItem }) =>
-                                [serialItem.serialNumber, ...serialItem.accessories.map((accessory) => `${accessory.accessory.name} ${accessory.serialNumber}`)].join(" · "),
-                              )
-                              .join(", ")}
-                          </span>
                         )}
                       </td>
                       <td>
@@ -265,22 +266,69 @@ export function DeliveryNotePage() {
             </table>
           </div>
 
-          {/* Who checked the items and who handed them out, like the signature lines at the foot of the note. */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Signatory
-              icon={UserCheckIcon}
-              role="Item verifier"
-              hint="Checks the items against the invoice"
-              name={note.itemVerifier?.name ?? note.oldItemVerifierName}
-            />
-            <Signatory
-              icon={UserPlusIcon}
-              role="Item issuer"
-              hint="Issues the items; this issues the note"
-              name={note.itemIssuer?.name ?? note.oldItemIssuerName}
-              at={note.issuedAt && format.dateTime(note.issuedAt)}
-            />
+          {/* The verifier and issuer, as the signature grid at the foot of the printed note. */}
+          <div className="overflow-x-auto">
+            <table className="w-full max-w-lg min-w-[24rem] border text-xs [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2">
+              <thead className="bg-muted/50 font-semibold">
+                <tr>
+                  <th className="w-24" />
+                  <th>Verifier</th>
+                  <th>Issuer</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="font-medium">Name</td>
+                  <td>{note.itemVerifier?.name ?? note.oldItemVerifierName ?? <span className="text-muted-foreground">Not added yet</span>}</td>
+                  <td>{note.itemIssuer?.name ?? note.oldItemIssuerName ?? <span className="text-muted-foreground">Not added yet</span>}</td>
+                </tr>
+                <tr>
+                  <td className="font-medium">Warehouse</td>
+                  <td colSpan={2}>{note.warehouseId !== null ? warehouseName : "-"}</td>
+                </tr>
+                <tr>
+                  <td className="font-medium">Issued</td>
+                  <td colSpan={2}>{note.issuedAt ? format.dateTime(note.issuedAt) : "-"}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
+
+          {serialLines.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">Serial Numbers ({note.deliveryNoteNumber})</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[36rem] border-y text-xs">
+                  <thead className="border-b font-semibold">
+                    <tr className="[&>th]:px-2 [&>th]:py-2 [&>th]:text-left">
+                      <th className="w-1/3">Item</th>
+                      <th>Serial Numbers</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {serialLines.map(({ item, picks }) => (
+                      <tr key={item.lineNo} className="[&>td]:px-2 [&>td]:py-2 [&>td]:align-top">
+                        <td className="leading-relaxed">
+                          {item.description}
+                          <span className="block text-muted-foreground">{item.product.sku}</span>
+                        </td>
+                        <td>
+                          <span className="flex flex-wrap gap-1.5">
+                            {picks.map(({ serialItem }) => (
+                              <span key={serialItem.id} className="rounded bg-muted px-1.5 py-0.5 font-mono">
+                                {serialItem.serialNumber}
+                                {serialItem.accessories.map((accessory) => ` (${accessory.accessory.name} Serial: ${accessory.serialNumber})`).join(" |")}
+                              </span>
+                            ))}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -294,7 +342,19 @@ export function DeliveryNotePage() {
           <Info label="Branch">{branchName}</Info>
           <Info label="Warehouse">{note.warehouseId !== null ? warehouseName : isDraft && note.itemVerifierId && "Not picked yet: change the verifier to pick it"}</Info>
           <Info label="Created">{`${format.dateTime(note.createdAt)}${note.creator ? ` by ${note.creator.name}` : ""}`}</Info>
-          <Info label="Issued">{note.issuedAt && format.dateTime(note.issuedAt)}</Info>
+          <Info label="Invoice">
+            <Link to={`/${invoice.warrantyClaimId ? "warranty-invoices" : "invoices"}/${invoice.id}`} className="text-primary hover:underline">
+              {invoice.invoiceNumber ?? "Open"}
+            </Link>
+            {invoice.finalizedAt && ` · finalized ${format.dateTime(invoice.finalizedAt)}`}
+          </Info>
+          {note.isImported && (note.oldItemVerifierName || note.oldItemIssuerName) && (
+            <Info label="Names in the old system">
+              {[note.oldItemVerifierName && `Verifier: ${note.oldItemVerifierName}`, note.oldItemIssuerName && `Issuer: ${note.oldItemIssuerName}`].filter(Boolean).join("\n")}
+            </Info>
+          )}
+          <Info label="Issued">{note.issuedAt && `${format.dateTime(note.issuedAt)}${note.itemIssuer ? ` by ${note.itemIssuer.name}` : ""}`}</Info>
+          <Info label="Modified">{note.modifiedAt && format.dateTime(note.modifiedAt)}</Info>
         </dl>
       </Card>
     </div>
@@ -307,39 +367,6 @@ const sender = {
   city: "Rajagiriya, Sri Lanka",
   tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
   web: "info@gundapower.com / www.gundapower.com",
-}
-
-// One of the two people on the note: their name, or "Not added yet" in the role's place.
-function Signatory({
-  icon: Icon,
-  role,
-  hint,
-  name,
-  at,
-}: {
-  icon: LucideIcon
-  role: string
-  hint: string
-  name: string | null | undefined
-  at?: string | null
-}) {
-  return (
-    <div className={cn("flex items-start gap-3 rounded-lg border p-4", name ? "border-status-confirmed/40 bg-status-confirmed/5" : "border-dashed")}>
-      <span
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-lg",
-          name ? "bg-status-confirmed/15 text-status-confirmed" : "bg-muted text-muted-foreground",
-        )}
-      >
-        <Icon className="size-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{role}</p>
-        <p className={cn("text-base font-semibold", !name && "font-normal text-muted-foreground")}>{name ?? "Not added yet"}</p>
-        <p className="text-xs text-muted-foreground">{at ?? hint}</p>
-      </div>
-    </div>
-  )
 }
 
 function Info({ label, children }: { label: string; children: ReactNode }) {

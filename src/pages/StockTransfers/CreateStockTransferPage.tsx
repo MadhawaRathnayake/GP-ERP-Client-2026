@@ -294,7 +294,7 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input className="w-24" inputMode="numeric" {...field} />
+                                <Input className="w-24" inputMode="numeric" {...field} onFocus={(event) => event.currentTarget.select()} onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

@@ -119,7 +119,11 @@ function ProductAccessoriesDialog({ productId, saved }: { productId: string; sav
                 inputMode="numeric"
                 className="w-20"
                 value={row.quantity}
-                onChange={(event) => setRows(rows.map((other, i) => (i === index ? { ...other, quantity: event.target.value } : other)))}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => {
+                  const quantity = event.target.value.replace(/\D/g, "")
+                  setRows(rows.map((other, i) => (i === index ? { ...other, quantity } : other)))
+                }}
               />
               <Button
                 type="button"

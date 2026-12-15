@@ -283,7 +283,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                           render={({ field: input }) => (
                             <FormItem>
                               <FormControl>
-                                <Input className="w-20" inputMode="numeric" disabled={line.outstandingQuantity === 0} {...input} />
+                                <Input className="w-20" inputMode="numeric" disabled={line.outstandingQuantity === 0} {...input} onFocus={(event) => event.currentTarget.select()} onChange={(event) => input.onChange(event.target.value.replace(/\D/g, ""))} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

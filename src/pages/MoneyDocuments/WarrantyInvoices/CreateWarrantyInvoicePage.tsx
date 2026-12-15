@@ -422,7 +422,7 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
                             <FormItem>
                               <FormLabel>Quantity</FormLabel>
                               <FormControl>
-                                <Input className="w-24" inputMode="numeric" {...field} />
+                                <Input className="w-24" inputMode="numeric" {...field} onFocus={(event) => event.currentTarget.select()} onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

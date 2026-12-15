@@ -420,7 +420,7 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input className="w-24" inputMode="numeric" {...field} />
+                                <Input className="w-24" inputMode="numeric" {...field} onFocus={(event) => event.currentTarget.select()} onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>

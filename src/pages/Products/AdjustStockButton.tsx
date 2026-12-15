@@ -143,7 +143,7 @@ export function AdjustStockButton({ product }: { product: Product }) {
           {!serial && (
             <div className="space-y-2">
               <Label htmlFor="quantity">Quantity</Label>
-              <Input id="quantity" inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+              <Input id="quantity" inputMode="numeric" value={quantity} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ""))} />
               {tooMany && (
                 <p className="text-sm text-destructive">
                   At most {removable} can be taken out of {warehouseName}: {onHere} on hand there, {product.stockAvailable}{" "}

@@ -3,7 +3,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/
 import { invoiceNumberOf, paymentMethodLabels, type InvoiceCustomer } from "@/pages/MoneyDocuments/Invoices/types"
 import { warrantyLabel } from "@/pages/Products/types"
 
-import type { RepairInvoice } from "./types"
+import { amountInWords, ssclNote, supplier, type RepairInvoice } from "./types"
 
 // The printed repair invoice: the tax invoice's layout (pages/Invoices/InvoiceDocument.tsx, the old system's
 // createTaxInvoicePDF), so customers get the same document. A draft prints as DRAFT INVOICE: it is the customer's price
@@ -16,19 +16,7 @@ Font.register({
   fonts: [{ src: "/fonts/times-new-roman.ttf" }, { src: "/fonts/times-new-roman-bold.ttf", fontWeight: "bold" }],
 })
 
-// Company details and terms, as hard-coded in the old system.
-const supplier = {
-  tin: "101171507",
-  name: "Gunda Power (Pvt) Ltd",
-  address: "No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  email: "info@gundapower.com",
-  placeOfSupply: "Buthgamuwa Road, Mahaniyara Junction",
-}
-
-const ssclNote =
-  "* Social Security Contribution Levy (SSCL) imposed with effective from October 01, 2022, at the rate of 2.5% is included in the price."
-
+// The printed terms, as hard-coded in the old system.
 const paymentTerms = [
   "* Cheques should be made payable to - Gunda Power (Pvt) Ltd",
   "* Forward scanned copy of direct bank deposit slip to : info@gundapower.com",
@@ -58,40 +46,6 @@ const formatDay = (day: string) => {
 function documentAddress(customer: InvoiceCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
   return [address, countryName].filter(Boolean).join(", ")
-}
-
-const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
-const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
-const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
-
-// The old numberToWords (international format).
-function numberToWords(num: number): string {
-  if (num === 0) return "Zero"
-  if (num < 10) return ones[num]
-  if (num < 20) return teens[num - 10]
-  if (num < 100) return tens[Math.floor(num / 10)] + (num % 10 !== 0 ? " " + ones[num % 10] : "")
-  if (num < 1000) return ones[Math.floor(num / 100)] + " Hundred" + (num % 100 !== 0 ? " " + numberToWords(num % 100) : "")
-  if (num < 1000000) {
-    return numberToWords(Math.floor(num / 1000)) + " Thousand" + (num % 1000 !== 0 ? " " + numberToWords(num % 1000) : "")
-  }
-  if (num < 1000000000) {
-    return numberToWords(Math.floor(num / 1000000)) + " Million" + (num % 1000000 !== 0 ? " " + numberToWords(num % 1000000) : "")
-  }
-  return (
-    numberToWords(Math.floor(num / 1000000000)) +
-    " Billion" +
-    (num % 1000000000 !== 0 ? " " + numberToWords(num % 1000000000) : "")
-  )
-}
-
-function amountInWords(amount: number) {
-  let rupees = Math.floor(amount)
-  let cents = Math.round((amount - rupees) * 100)
-  if (cents >= 100) {
-    rupees += 1
-    cents = 0
-  }
-  return cents > 0 ? `${numberToWords(rupees)} Rupees and ${numberToWords(cents)} Cents Only` : `${numberToWords(rupees)} Rupees Only`
 }
 
 interface RepairInvoiceDocumentProps {

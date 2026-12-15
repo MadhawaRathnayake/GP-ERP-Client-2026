@@ -1,26 +1,19 @@
 import {
   BanIcon,
-  BanknoteIcon,
-  CalendarIcon,
   CheckCircle2Icon,
   CheckIcon,
-  ClipboardListIcon,
-  FingerprintIcon,
-  ListChecksIcon,
-  PackageIcon,
   PencilIcon,
   ReceiptIcon,
   RotateCcwIcon,
   Trash2Icon,
-  UserIcon,
   XCircleIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useParams } from "react-router-dom"
 
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
-import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleBar } from "@/components/LifecycleBar"
 import { QueryError } from "@/components/StatusView"
@@ -29,10 +22,10 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoicesPage"
 import { invoiceNumberOf, isCancelled } from "@/pages/MoneyDocuments/Invoices/types"
 import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
@@ -152,37 +145,15 @@ export function RepairPage() {
         />
       </TopBarActions>
 
-      {/* Profile: the number and customer, then the figures checked first. */}
-      <Card className="gap-0 py-0 shadow-card">
-        <div className="bg-linear-to-br from-primary/15 via-chart-2/8 to-chart-5/10 p-5 sm:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 max-w-56 min-w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-chart-1/15 px-4 text-chart-1">
-              <span className="text-[0.65rem] font-medium tracking-widest uppercase opacity-80">Repair</span>
-              <span className="max-w-full truncate font-mono text-lg font-semibold">{number}</span>
-            </div>
-            <div className="min-w-0 space-y-2">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{customerName}</h1>
-              <div className="flex flex-wrap gap-2">
-                <StatusPill tone={statusTones[status]} dot>
-                  {statusLabels[status]}
-                </StatusPill>
-                {note.isNonGp && <StatusPill>Bought elsewhere (non-GP)</StatusPill>}
-              </div>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Repair {number}</h1>
+        <div className="flex flex-wrap gap-2">
+          {note.isNonGp && <StatusPill>Bought elsewhere (non-GP)</StatusPill>}
+          <StatusPill tone={statusTones[status]} dot>
+            {statusLabels[status]}
+          </StatusPill>
         </div>
-        <div className="grid grid-cols-2 divide-x border-t sm:grid-cols-4">
-          <StatTile icon={CalendarIcon} tone="amber" label="Report date" value={format.date(repair.reportDate)} />
-          <StatTile icon={UserIcon} tone="violet" label="Technician" value={repair.technician.name} />
-          <StatTile icon={PackageIcon} tone="blue" label="Spare parts" value={repair.parts.length} />
-          <StatTile
-            icon={BanknoteIcon}
-            tone="teal"
-            label="Service charge"
-            value={repair.serviceCharge === null ? <span className="text-muted-foreground">Not entered</span> : format.money(repair.serviceCharge)}
-          />
-        </div>
-      </Card>
+      </div>
 
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={jobLifecycle({ ...note, events: repair.events })} label={jobStatusLabels[note.status]} />
@@ -190,119 +161,192 @@ export function RepairPage() {
 
       {isEditable(status) && completeBlocker && <p className="text-sm text-muted-foreground">{completeBlocker}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <PartsCard repair={repair} canScan={isEditable(status) && can("REPAIRS.EDIT")} unscanned={unscanned} />
-          <DetailCard title="Diagnosis and action" icon={ListChecksIcon} tone="amber" single>
-            <Field label="Error description">{repair.errorDescription && <span className="whitespace-pre-line">{repair.errorDescription}</span>}</Field>
-            <Field label="Types of repair">
-              {repair.repairTypes.length > 0 && (
-                <ul className="flex flex-wrap gap-2">
-                  {repair.repairTypes.map((type) => (
-                    <li key={type} className="rounded-md bg-chart-3/15 px-2.5 py-1 text-sm">
-                      {type}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Field>
-            {note.status === "cancelled" && <Field label="Reason the job was cancelled">{note.cancelReason}</Field>}
-          </DetailCard>
-        </div>
-
-        <div className="space-y-5">
-          <DetailCard title="Item received" icon={ClipboardListIcon} tone="teal" single>
-            <Field label="Repair received note">
-              <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
-                {note.repairReceivedNoteNumber}
-              </DocumentLink>
-            </Field>
-            <Field label="Customer">
-              {note.customer ? (
-                <>
-                  <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
-                    {note.customer.code}
-                  </DocumentLink>{" "}
-                  {note.customer.name}
-                </>
-              ) : (
-                <>
-                  {note.customerName}
-                  {note.customerPhone && (
-                    <a href={`tel:${note.customerPhone}`} className="block text-primary hover:underline">
-                      {note.customerPhone}
-                    </a>
+      <Card className="gap-0 overflow-hidden py-0 shadow-card">
+        {/* A thin band across the top of the sheet, in the status's colour. */}
+        <div className={cn("h-1.5", statusBand(status))} />
+        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+          {/* Letterhead, as on the printed repair report: the logo and the company on the left; the repair's details and
+              the customer on the right. */}
+          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+            <div className="space-y-4">
+              <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                {company.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+              </address>
+            </div>
+            <div className="space-y-4 sm:w-80">
+              <div>
+                <h2 className="mb-2 text-base font-semibold tracking-wide">REPAIR REPORT</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">Repair Number</dt>
+                  <dd className="text-right">{number}</dd>
+                  <dt className="text-muted-foreground">Report Date</dt>
+                  <dd className="text-right">{format.date(repair.reportDate)}</dd>
+                  <dt className="text-muted-foreground">RRN No.</dt>
+                  <dd className="text-right">
+                    <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
+                      {note.repairReceivedNoteNumber}
+                    </DocumentLink>
+                  </dd>
+                  <dt className="text-muted-foreground">Technician Name</dt>
+                  <dd className="text-right">{repair.technician.name}</dd>
+                </dl>
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Customer Details</p>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  {note.customer ? (
+                    <p className="font-medium">
+                      <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
+                        {note.customer.code}
+                      </DocumentLink>{" "}
+                      {note.customer.name}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="font-medium">{note.customerName}</p>
+                      {note.customerPhone && (
+                        <a href={`tel:${note.customerPhone}`} className="block text-primary hover:underline">
+                          {note.customerPhone}
+                        </a>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </Field>
-            {note.requesterName && <Field label="Brought in by">{note.requesterName}</Field>}
-            <Field label="Items">
-              <ul className="space-y-0.5">
+                  {note.requesterName && <p className="mt-1.5">Brought in by: {note.requesterName}</p>}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold">Product Details</h3>
+            <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-3 [&>*]:py-2 [&>dt]:border-r [&>dt]:font-medium">
+              <dt>Item of Repair</dt>
+              <dd>
                 {note.items.map((item, index) => (
-                  <li key={index}>
+                  <span key={index} className="block">
                     {item.model}
-                    {item.serialNumber && <span className="ml-2 font-mono text-xs text-muted-foreground">{item.serialNumber}</span>}
-                  </li>
+                    {item.serialNumber && <span className="ml-2 font-mono text-muted-foreground">{item.serialNumber}</span>}
+                  </span>
                 ))}
-              </ul>
-            </Field>
-            <Field label="Received">{format.dateTime(note.receivedAt)}</Field>
-            <Field label="Sold on">
-              {note.oldInvoiceNumber &&
-                (note.oldInvoiceId ? (
-                  <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
-                    {note.oldInvoiceNumber}
-                  </DocumentLink>
+              </dd>
+              <dt>Old Invoice Number</dt>
+              <dd>
+                {note.oldInvoiceNumber ? (
+                  note.oldInvoiceId ? (
+                    <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
+                      {note.oldInvoiceNumber}
+                    </DocumentLink>
+                  ) : (
+                    note.oldInvoiceNumber
+                  )
                 ) : (
-                  <span className="font-mono">{note.oldInvoiceNumber}</span>
-                ))}
-            </Field>
-            <Field label="Initial observations">
-              {note.initialObservations && <span className="whitespace-pre-line">{note.initialObservations}</span>}
-            </Field>
-          </DetailCard>
-          {repair.invoices.length > 0 && (
-            <DetailCard title="Invoice" icon={ReceiptIcon} tone="blue" single>
-              {repair.invoices.map((invoice) => (
-                <Field key={invoice.id} label={isCancelled(invoice.status) ? "Cancelled invoice" : "Invoice"}>
+                  "N/A"
+                )}
+              </dd>
+              <dt>Received</dt>
+              <dd>{format.dateTime(note.receivedAt)}</dd>
+              <dt className="border-b-0!">Initial Observations</dt>
+              <dd className="border-b-0! whitespace-pre-line">{note.initialObservations || "N/A"}</dd>
+            </dl>
+          </section>
+
+          <section className="space-y-2 rounded-md border p-4 text-xs">
+            <h3 className="font-semibold">Diagnosis & Action</h3>
+            <div className="grid gap-1 sm:grid-cols-[10rem_1fr]">
+              <p className="font-medium">Error Description:</p>
+              <p className="whitespace-pre-line">{repair.errorDescription || "N/A"}</p>
+              <p className="font-medium">{repair.repairTypes.length > 1 ? "Types of Repair:" : "Type of Repair:"}</p>
+              {repair.repairTypes.length === 0 ? (
+                <p>N/A</p>
+              ) : (
+                <ol className={cn(repair.repairTypes.length > 1 && "list-decimal pl-4")}>
+                  {repair.repairTypes.map((type) => (
+                    <li key={type}>{type}</li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </section>
+
+          <SpareParts repair={repair} canScan={isEditable(status) && can("REPAIRS.EDIT")} unscanned={unscanned} />
+
+          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 text-xs">
+            <dt className="text-right font-semibold uppercase">Service charge (without VAT)</dt>
+            <dd className="text-right tabular-nums">
+              {repair.serviceCharge === null ? <span className="text-muted-foreground">Not entered</span> : format.money(repair.serviceCharge)}
+            </dd>
+          </dl>
+
+          {note.status === "cancelled" && (
+            <div className="rounded-md border border-destructive bg-destructive/5 p-4 text-xs text-destructive">
+              <p className="font-semibold">Status: CANCELLED</p>
+              {note.cancelReason && <p className="whitespace-pre-line">Reason: {note.cancelReason}</p>}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* What the printed report leaves out: for staff. */}
+      <Card className="gap-0 p-5 text-sm shadow-card">
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Info label="Repair status">{statusLabels[status]}</Info>
+          <Info label="Job status">{jobStatusLabels[note.status]}</Info>
+          <Info label="Invoices">
+            {repair.invoices.length > 0 &&
+              repair.invoices.map((invoice) => (
+                <span key={invoice.id} className="block">
                   <DocumentLink permission="REPAIR_INVOICES.VIEW" to={`/repair-invoices/${invoice.id}`}>
                     {invoiceNumberOf(invoice)}
                   </DocumentLink>
-                  <span className="ml-2 tabular-nums">{format.money(invoice.grandTotal)}</span>
-                  <span className="block text-sm">
-                    <InvoiceStatusLabel invoice={invoice} />
-                  </span>
-                </Field>
+                  <span className="ml-2 tabular-nums">{format.money(invoice.grandTotal)}</span>{" "}
+                  <InvoiceStatusLabel invoice={invoice} />
+                </span>
               ))}
-            </DetailCard>
+          </Info>
+          <Info label="Branch">{branchName}</Info>
+          <Info label="Created">
+            {format.dateTime(repair.createdAt)}
+            {repair.creator && ` by ${repair.creator.name}`}
+          </Info>
+          <Info label="Modified">{repair.modifiedAt && format.dateTime(repair.modifiedAt)}</Info>
+          {repair.completedAt && (
+            <Info label="Completed">
+              {format.dateTime(repair.completedAt)}
+              {repair.completer && ` by ${repair.completer.name}`}
+            </Info>
           )}
-          <DetailCard title="Record" icon={FingerprintIcon} tone="violet" single>
-            <Field label="Repair number">
-              <span className="font-mono">{number}</span>
-            </Field>
-            <Field label="Branch">{branchName}</Field>
-            <Field label="Created">
-              {format.dateTime(repair.createdAt)}
-              {repair.creator && ` by ${repair.creator.name}`}
-            </Field>
-            {repair.completedAt && (
-              <Field label="Completed">
-                {format.dateTime(repair.completedAt)}
-                {repair.completer && ` by ${repair.completer.name}`}
-              </Field>
-            )}
-          </DetailCard>
-          <JobHistoryCard events={repair.events} />
-        </div>
-      </div>
+        </dl>
+      </Card>
+
+      <JobHistoryCard events={repair.events} />
     </div>
   )
 }
 
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
+    </div>
+  )
+}
+
+// Same colours as the status pill.
+function statusBand(status: Repair["status"]) {
+  if (status === "cancelled") return "bg-destructive"
+  if (status === "inProgress") return "bg-status-open"
+  return "bg-status-confirmed"
+}
+
 // The spare parts, each from its warehouse. A serial-tracked part needs a unit scanned for each one before the repair
 // is completed; while it is in progress, units are scanned here (a scanner types like a keyboard) and saved at once.
-function PartsCard({ repair, canScan, unscanned }: { repair: Repair; canScan: boolean; unscanned: number }) {
+function SpareParts({ repair, canScan, unscanned }: { repair: Repair; canScan: boolean; unscanned: number }) {
   const scan = useScanRepairSerial()
   const release = useReleaseRepairSerial()
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
@@ -324,15 +368,10 @@ function PartsCard({ repair, canScan, unscanned }: { repair: Repair; canScan: bo
     )
 
   return (
-    <Card className="gap-0 py-0 shadow-card">
-      <div className="flex items-center gap-3 border-b bg-linear-to-r from-chart-1/10 to-transparent px-5 py-3">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-chart-1/15 text-chart-1">
-          <PackageIcon className="size-4" />
-        </span>
-        <h2 className="font-medium">Spare parts</h2>
-      </div>
+    <section className="space-y-2">
+      <h3 className="text-xs font-semibold">Spare Parts Used</h3>
       {canScan && hasSerialParts && (
-        <div className="space-y-2 border-b px-5 py-4">
+        <div className="space-y-2 rounded-md border p-4">
           <ScanInput
             onScan={onScan}
             disabled={scan.isPending || unscanned === 0}
@@ -350,73 +389,76 @@ function PartsCard({ repair, canScan, unscanned }: { repair: Repair; canScan: bo
         </div>
       )}
       {repair.parts.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No spare parts used.</p>
+        <p className="text-xs text-muted-foreground">No spare parts used.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10 pl-5">#</TableHead>
-              <TableHead>Product</TableHead>
-              <TableHead>From warehouse</TableHead>
-              <TableHead className="text-right">Quantity</TableHead>
-              <TableHead className="pr-5">Serial numbers</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {repair.parts.map((part) => (
-              <TableRow key={part.id}>
-                <TableCell className="pl-5 align-top">{part.lineNo}</TableCell>
-                <TableCell className="max-w-64 align-top whitespace-normal">
-                  <DocumentLink permission="PRODUCTS.VIEW" to={`/products/${part.productId}`}>
-                    {part.product.sku}
-                  </DocumentLink>
-                  <span className="block text-sm">{part.product.title}</span>
-                </TableCell>
-                <TableCell className="align-top">{part.warehouse.name}</TableCell>
-                <TableCell className="text-right align-top tabular-nums">{part.quantity}</TableCell>
-                <TableCell className="pr-5 align-top">
-                  {part.product.trackingType === "quantity" ? (
-                    <span className="text-muted-foreground">Not serial-numbered</span>
-                  ) : (
-                    <div className="space-y-1">
-                      <span className={cn("text-xs font-medium", part.units.length < part.quantity ? "text-destructive" : "text-primary")}>
-                        {part.units.length} / {part.quantity} scanned
-                      </span>
-                      <ul className="space-y-0.5">
-                        {part.units.map((unit) => (
-                          <li key={unit.serialItemId} className="flex items-center gap-1">
-                            <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${unit.serialItemId}`}>
-                              {unit.serialNumber}
-                            </DocumentLink>
-                            {canScan && (
-                              <Button
-                                type="button"
-                                size="icon-xs"
-                                variant="ghost"
-                                className="text-destructive"
-                                aria-label={`Take ${unit.serialNumber} off`}
-                                disabled={release.isPending}
-                                onClick={() =>
-                                  release.mutate(
-                                    { id: repair.id, serialItemId: unit.serialItemId },
-                                    { onSuccess: () => setLast({ ok: true, text: `${unit.serialNumber} taken off` }) },
-                                  )
-                                }
-                              >
-                                <Trash2Icon />
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-y text-xs">
+            <thead className="border-b font-semibold">
+              <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-left">
+                <th className="w-10 text-center!">#</th>
+                <th>SKU</th>
+                <th>Product Name</th>
+                <th>From Warehouse</th>
+                <th>Serial No.</th>
+                <th className="text-right!">Quantity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {repair.parts.map((part) => (
+                <tr key={part.id} className="border-b align-top last:border-b-0 [&>td]:px-2 [&>td]:py-3">
+                  <td className="text-center">{part.lineNo}</td>
+                  <td>
+                    <DocumentLink permission="PRODUCTS.VIEW" to={`/products/${part.productId}`}>
+                      {part.product.sku}
+                    </DocumentLink>
+                  </td>
+                  <td className="whitespace-normal">{part.product.title}</td>
+                  <td>{part.warehouse.name}</td>
+                  <td>
+                    {part.product.trackingType === "quantity" ? (
+                      <span className="text-muted-foreground">Not serial-numbered</span>
+                    ) : (
+                      <div className="space-y-1">
+                        <span className={cn("text-xs font-medium", part.units.length < part.quantity ? "text-destructive" : "text-primary")}>
+                          {part.units.length} / {part.quantity} scanned
+                        </span>
+                        <ul className="space-y-0.5">
+                          {part.units.map((unit) => (
+                            <li key={unit.serialItemId} className="flex items-center gap-1">
+                              <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${unit.serialItemId}`}>
+                                {unit.serialNumber}
+                              </DocumentLink>
+                              {canScan && (
+                                <Button
+                                  type="button"
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  className="text-destructive"
+                                  aria-label={`Take ${unit.serialNumber} off`}
+                                  disabled={release.isPending}
+                                  onClick={() =>
+                                    release.mutate(
+                                      { id: repair.id, serialItemId: unit.serialItemId },
+                                      { onSuccess: () => setLast({ ok: true, text: `${unit.serialNumber} taken off` }) },
+                                    )
+                                  }
+                                >
+                                  <Trash2Icon />
+                                </Button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </td>
+                  <td className="text-right tabular-nums">{part.quantity}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </Card>
+    </section>
   )
 }

@@ -8,15 +8,18 @@ import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
+import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
+import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 
 import { useGoodsReceivedNote, useOrderReceipt } from "./api"
 import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
 import { CreateGoodsReceivedNoteButton } from "./OrderReceiptSection"
+import type { GoodsReceivedNoteStatus } from "./types"
 
 // One order's GRN: every order line with what has arrived over its deliveries, the serials still to add, and each
 // delivery. Recording another delivery and adding serials are the actions; there is no approval.
@@ -42,10 +45,10 @@ export function GoodsReceivedNotePage() {
     )
   }
 
-  const { status, grnNumber: number, internalRequisition: requisition } = note
+  const { status, grnNumber: number, internalRequisition: requisition, supplier } = note
   const link = (permitted: boolean, to: string, label: string) =>
     permitted ? (
-      <Link to={to} className="hover:underline">
+      <Link to={to} className="text-primary hover:underline">
         {label}
       </Link>
     ) : (
@@ -53,141 +56,235 @@ export function GoodsReceivedNotePage() {
     )
   const serialsMissing = note.items.reduce((total, item) => total + item.serialsMissing, 0)
   const canAddSerials = can("GOODS_RECEIVED_NOTES.ADD_SERIALS") && serialsMissing > 0
+  const warehouseName = (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
+  // As the PDF: a line's remarks from every delivery.
+  const remarks = (productId: string) =>
+    note.deliveries
+      .flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks))
+      .join("; ")
+  const lastDelivery = note.deliveries.at(-1)
+  const invoices = note.deliveries.flatMap((delivery) => (delivery.supplierInvoiceNumber ? [delivery.supplierInvoiceNumber] : []))
 
-  const details: [string, ReactNode][] = [
-    ["GRN number", number],
-    ["Status", <GoodsReceivedNoteStatusLabel status={status} />],
+  // As the printed GRN, which leaves out the rows it has no value for.
+  const info: [string, ReactNode][] = [
+    ["Date", lastDelivery ? format.date(lastDelivery.receivedDate) : null],
+    ["GRN No.", number],
     [
-      "Purchase order",
-      requisition.purchaseOrder
-        ? link(can("PURCHASE_ORDERS.VIEW"), `/purchase-orders/${requisition.purchaseOrder.id}`, requisition.purchaseOrder.purchaseOrderNumber)
-        : "None (international IR)",
+      "PO No.",
+      requisition.purchaseOrder &&
+        link(can("PURCHASE_ORDERS.VIEW"), `/purchase-orders/${requisition.purchaseOrder.id}`, requisition.purchaseOrder.purchaseOrderNumber),
     ],
-    [
-      "Internal requisition",
-      link(can("INTERNAL_REQUISITIONS.VIEW"), `/internal-requisitions/${requisition.id}`, requisition.internalRequisitionNumber),
-    ],
-    ["Supplier", link(can("SUPPLIERS.VIEW"), `/suppliers/${note.supplierId}`, `${note.supplier.code} - ${note.supplier.name}`)],
-    ["Supplier VAT number", note.supplier.vatNumber ?? "—"],
-    ["Branch", branchName ?? "—"],
-    ["Prepared by", note.creator?.name ?? "—"],
-    ["Created", format.dateTime(note.createdAt)],
+    ["IR No.", link(can("INTERNAL_REQUISITIONS.VIEW"), `/internal-requisitions/${requisition.id}`, requisition.internalRequisitionNumber)],
+    ["Supplier Code", supplier.code],
+    ["Supplier Invoice", invoices.join(", ") || null],
+    ["Supplier VAT No.", supplier.vatNumber],
   ]
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">GRN {number}</h1>
-      <div className="space-y-6">
-        <TopBarActions>
-          <BackButton to="/goods-received-notes" label="Goods received notes" />
-          <CreateGoodsReceivedNoteButton receipt={receipt.data} />
-          {canAddSerials && (
-            <TopBarButton tone="main" to={`/goods-received-notes/${note.id}/serials`} icon={ScanBarcodeIcon} label="Add serial numbers" />
-          )}
-          <PdfButtons
-            fileName={`${note.grnNumber}.pdf`}
-            document={() =>
-              import("./GoodsReceivedNoteDocument").then((module) =>
-                <module.GoodsReceivedNoteDocument goodsReceivedNote={note} countryName={addressCountry(note.supplier.country)} />,
-              )
-            }
-          />
-        </TopBarActions>
-        <dl className="max-w-3xl border-t">
-          {details.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[minmax(8rem,14rem)_1fr] gap-4 border-b px-2 py-3">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 break-words whitespace-pre-line">{value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        {serialsMissing > 0 && (
-          <p className="text-sm text-destructive">
-            {serialsMissing} unit(s) arrived without serial numbers yet; they go into stock as their serials are added.
-          </p>
+    <div className="mx-auto max-w-6xl space-y-4">
+      <TopBarActions>
+        <BackButton to="/goods-received-notes" label="Goods received notes" />
+        <CreateGoodsReceivedNoteButton receipt={receipt.data} />
+        {canAddSerials && (
+          <TopBarButton tone="main" to={`/goods-received-notes/${note.id}/serials`} icon={ScanBarcodeIcon} label="Add serial numbers" />
         )}
+        <PdfButtons
+          fileName={`${note.grnNumber}.pdf`}
+          document={() =>
+            import("./GoodsReceivedNoteDocument").then((module) =>
+              <module.GoodsReceivedNoteDocument goodsReceivedNote={note} countryName={addressCountry(note.supplier.country)} />,
+            )
+          }
+        />
+      </TopBarActions>
 
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Products</h2>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">#</TableHead>
-                <TableHead>SKU</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead>Image</TableHead>
-                <TableHead className="text-right">Ordered</TableHead>
-                <TableHead className="text-right">Received</TableHead>
-                <TableHead className="text-right">Outstanding</TableHead>
-                <TableHead>Serial numbers</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {note.items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>{item.lineNo}</TableCell>
-                  <TableCell>{item.product.sku}</TableCell>
-                  <TableCell className="whitespace-normal">{item.product.title}</TableCell>
-                  <TableCell>
-                    <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
-                  </TableCell>
-                  <TableCell className="text-right">{item.orderedQuantity}</TableCell>
-                  <TableCell className="text-right font-medium">{item.receivedQuantity}</TableCell>
-                  <TableCell className="text-right">{item.outstandingQuantity}</TableCell>
-                  <TableCell className={cn(item.serialsMissing > 0 && "text-destructive")}>
-                    {item.product.trackingType === "serial" ? (
-                      <>
-                        {item.serialsEntered} / {item.receivedQuantity}
-                        {item.serialsEntered > 0 && can("SERIAL_ITEMS.VIEW") && (
-                          <Link
-                            to={`/serial-items?productId=${item.productId}`}
-                            className="ml-2 text-xs text-muted-foreground underline underline-offset-4"
-                          >
-                            units
-                          </Link>
-                        )}
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </section>
-
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Deliveries</h2>
-          <ol className="max-w-3xl space-y-3">
-            {note.deliveries.map((delivery) => (
-              <li key={delivery.id} className="rounded-md border p-3 text-sm">
-                <p className="font-medium">
-                  Delivery {delivery.deliveryNo} · {format.date(delivery.receivedDate)}
-                  {!delivery.isImported && ` · into ${warehouses?.find((warehouse) => warehouse.id === delivery.warehouseId)?.name ?? "…"}`}
-                  {delivery.supplierInvoiceNumber && ` · supplier invoice ${delivery.supplierInvoiceNumber}`}
-                  {delivery.isImported && <span className="font-normal text-muted-foreground"> · imported from the old system</span>}
-                </p>
-                {delivery.remarks && <p className="text-muted-foreground">{delivery.remarks}</p>}
-                <ul className="mt-1 list-disc pl-5">
-                  {delivery.items.map((item) => (
-                    <li key={item.productId}>
-                      {item.quantity} × {item.product.sku} {item.product.title}
-                      {item.remarks && <span className="text-muted-foreground"> ({item.remarks})</span>}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Recorded {format.dateTime(delivery.createdAt)}
-                  {delivery.creator && ` by ${delivery.creator.name}`}
-                </p>
-              </li>
-            ))}
-          </ol>
-          {receipt.data?.blockedReason && <p className="text-sm text-muted-foreground">{receipt.data.blockedReason}.</p>}
-        </section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Goods received note {number}</h1>
+        <GoodsReceivedNoteStatusLabel status={status} />
       </div>
+
+      <Card className="gap-0 overflow-hidden py-0 shadow-card">
+        {/* A thin band across the top of the sheet, in the status's colour. */}
+        <div className={cn("h-1.5", statusBand(status))} />
+        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+          {/* Letterhead, as on the printed GRN: the logo and the company on the left, the GRN's details on the right. */}
+          <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+            <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+              {company.map((line) => (
+                <span key={line} className="block">
+                  {line}
+                </span>
+              ))}
+            </address>
+            <div className="sm:w-64">
+              <h2 className="mb-2 text-base font-semibold tracking-wide">GOODS RECEIVED NOTE</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                {info.map(
+                  ([label, value]) =>
+                    value && (
+                      <div key={label} className="contents">
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="text-right">{value}</dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            </div>
+          </div>
+
+          {/* As on the printed GRN: the supplier on the left, the receiver on the right. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">Supplier:</p>
+              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                {can("SUPPLIERS.VIEW") ? (
+                  <Link to={`/suppliers/${note.supplierId}`} className="font-medium text-primary hover:underline">
+                    {supplier.name}
+                  </Link>
+                ) : (
+                  <p className="font-medium">{supplier.name}</p>
+                )}
+                {supplierAddress(supplier, addressCountry(supplier.country)) && <p>{supplierAddress(supplier, addressCountry(supplier.country))}</p>}
+                {supplier.email && <p>{supplier.email}</p>}
+                {supplier.phones.length > 0 && <p>{supplierTelephone(supplier)}</p>}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">Received By:</p>
+              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                {deliverTo.map((line, index) => (
+                  <p key={line} className={cn(index === 0 && "font-medium")}>
+                    {line}
+                  </p>
+                ))}
+                {note.creator && <p className="mt-1.5">Prepared By: {note.creator.name}</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* The printed GRN's lines, with what the team needs besides: outstanding and serial numbers. Only this table
+              scrolls sideways on a phone. */}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[48rem] border-y text-xs">
+              <thead className="border-b font-semibold">
+                <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
+                  <th className="w-10">#</th>
+                  <th>Item Description</th>
+                  <th>Image</th>
+                  <th>Ordered Qty</th>
+                  <th>Delivered Qty</th>
+                  <th>Outstanding</th>
+                  <th>Serial Numbers</th>
+                  <th className="text-left!">Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {note.items.map((item) => (
+                  <tr key={item.id} className="border-b last:border-b-0 [&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
+                    <td>{item.lineNo}</td>
+                    <td className="text-left! leading-relaxed">
+                      {item.product.title}
+                      <span className="block text-muted-foreground">{item.product.sku}</span>
+                    </td>
+                    <td>
+                      <span className="inline-flex justify-center">
+                        <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
+                      </span>
+                    </td>
+                    <td className="tabular-nums">{item.orderedQuantity}</td>
+                    <td className="font-medium tabular-nums">{item.receivedQuantity}</td>
+                    <td className="tabular-nums">{item.outstandingQuantity}</td>
+                    <td className={cn("tabular-nums", item.serialsMissing > 0 && "font-medium text-destructive")}>
+                      {item.product.trackingType === "serial" ? (
+                        <>
+                          {item.serialsEntered} / {item.receivedQuantity}
+                          {item.serialsEntered > 0 && can("SERIAL_ITEMS.VIEW") && (
+                            <Link
+                              to={`/serial-items?productId=${item.productId}`}
+                              className="ml-2 text-muted-foreground underline underline-offset-4"
+                            >
+                              units
+                            </Link>
+                          )}
+                        </>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="text-left! whitespace-pre-line">{remarks(item.productId) || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {serialsMissing > 0 && (
+            <p className="text-sm text-destructive">
+              {serialsMissing} unit(s) arrived without serial numbers yet; they go into stock as their serials are added.
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {/* What the printed GRN leaves out: for staff. */}
+      <Card className="gap-0 p-5 text-sm shadow-card">
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Info label="Status">
+            <GoodsReceivedNoteStatusLabel status={status} />
+          </Info>
+          <Info label="Branch">{branchName}</Info>
+          <Info label="Created">
+            {format.dateTime(note.createdAt)}
+            {note.creator && ` by ${note.creator.name}`}
+          </Info>
+        </dl>
+      </Card>
+
+      <Card className="gap-3 p-5 text-sm shadow-card">
+        <h2 className="text-base font-semibold">Deliveries</h2>
+        <ol className="divide-y">
+          {note.deliveries.map((delivery) => (
+            <li key={delivery.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
+              <p className="font-medium">
+                Delivery {delivery.deliveryNo} · {format.date(delivery.receivedDate)}
+                {!delivery.isImported && ` · into ${warehouseName(delivery.warehouseId)}`}
+                {delivery.supplierInvoiceNumber && ` · supplier invoice ${delivery.supplierInvoiceNumber}`}
+                {delivery.isImported && <span className="font-normal text-muted-foreground"> · imported from the old system</span>}
+              </p>
+              {delivery.remarks && <p className="text-muted-foreground">{delivery.remarks}</p>}
+              <ul className="list-disc pl-5">
+                {delivery.items.map((item) => (
+                  <li key={item.productId}>
+                    {item.quantity} × {item.product.sku} {item.product.title}
+                    {item.remarks && <span className="text-muted-foreground"> ({item.remarks})</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                Recorded {format.dateTime(delivery.createdAt)}
+                {delivery.creator && ` by ${delivery.creator.name}`}
+              </p>
+            </li>
+          ))}
+        </ol>
+        {receipt.data?.blockedReason && <p className="text-muted-foreground">{receipt.data.blockedReason}.</p>}
+      </Card>
     </div>
   )
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
+    </div>
+  )
+}
+
+// Same colours as the status label.
+function statusBand(status: GoodsReceivedNoteStatus) {
+  if (status === "completed") return "bg-status-done"
+  if (status === "needSerialNumbers") return "bg-destructive"
+  return "bg-status-open"
 }

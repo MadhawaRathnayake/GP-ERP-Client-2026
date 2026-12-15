@@ -9,7 +9,6 @@ export const liveQuotations = liveList<QuotationSummary>({
   event: "quotation",
   fetchByIds: fetchQuotationsByIds,
   fetchRecent: fetchRecentQuotations,
-  // Advanced search's results and how many there are.
   alsoRefresh: [
     ["quotations", "search"],
     ["quotations", "count"],

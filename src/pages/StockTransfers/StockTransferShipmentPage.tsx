@@ -263,7 +263,8 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
                         inputMode="numeric"
                         placeholder="0"
                         value={entryOf(item).count}
-                        onChange={(event) => setEntry(item, { count: event.target.value })}
+                        onFocus={(event) => event.currentTarget.select()}
+                        onChange={(event) => setEntry(item, { count: event.target.value.replace(/\D/g, "") })}
                       />
                       <Button type="button" variant="outline" className="h-12" onClick={() => setEntry(item, { count: String(left) })}>
                         All {left}
