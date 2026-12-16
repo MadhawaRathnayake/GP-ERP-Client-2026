@@ -19,8 +19,8 @@ test.describe("Sales person: creates a quotation", () => {
     await page.getByLabel("Expires").click()
     await page.locator('input[type="date"][aria-label="Valid until"]').fill("2027-12-31")
     await page.getByLabel("Pre-order products").click()
-    await page.getByLabel("Delivery location").fill("E2E test site")
-    await page.getByLabel("Terms").fill("E2E test terms")
+    await page.getByLabel("Delivery location").fill("No. 45, Temple Road, Kurunegala")
+    await page.getByLabel("Terms").fill("50% advance, balance on delivery")
 
     await page.getByLabel("Quantity").first().fill("2")
     await page.getByLabel("Discount", { exact: true }).first().fill("10")
@@ -33,8 +33,8 @@ test.describe("Sales person: creates a quotation", () => {
     await expect(page.getByText("(Pre-order)")).toBeVisible()
     await expect(page.getByText("Advance Payment")).toBeVisible()
     await expect(page.getByText("Valid Until")).toBeVisible()
-    await expect(page.getByText("E2E test site")).toBeVisible()
-    await expect(page.getByText("E2E test terms")).toBeVisible()
+    await expect(page.getByText("No. 45, Temple Road, Kurunegala")).toBeVisible()
+    await expect(page.getByText("50% advance, balance on delivery")).toBeVisible()
     await expect(page.getByText("10%")).toBeVisible()
   })
 

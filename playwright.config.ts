@@ -21,12 +21,24 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
+  // The whole app is tested as one chain on a new database (npm run db:install, db:seed): each step runs only after
+  // the one before it passed, and uses what it made. A step's specs sign in as the test user whose job it is
+  // (e2e/accounts.ts); add the next document's step at the end, depending on the step it needs.
   projects: [
-    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "1 super admin sign-in", testMatch: /auth\.setup\.ts/ },
     {
-      name: "chrome",
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/user.json" },
-      dependencies: ["setup"],
+      name: "2 super admin",
+      testMatch: /super-admin\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["1 super admin sign-in"],
+    },
+    { name: "3 test accounts", testMatch: /accounts\.setup\.ts/, dependencies: ["2 super admin"] },
+    { name: "4 master data", testMatch: /master-data\.setup\.ts/, dependencies: ["3 test accounts"] },
+    {
+      name: "5 quotations",
+      testMatch: /quotations\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesAdmin.json" },
+      dependencies: ["4 master data"],
     },
   ],
 })

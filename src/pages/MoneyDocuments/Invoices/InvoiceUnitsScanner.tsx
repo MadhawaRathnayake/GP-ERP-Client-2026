@@ -1,13 +1,11 @@
 import { Trash2Icon } from "lucide-react"
 import { useState } from "react"
-
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
 import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scan"
 import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/SerialScanner"
-
 import { serialProgress, serialsStillNeeded, type Invoice, type InvoiceScanRequest, type InvoiceScanResult } from "./types"
 
 interface InvoiceUnitsScannerProps {

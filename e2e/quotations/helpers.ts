@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
-// Every quotation a test saves carries this note, so test records are easy to tell apart from real ones.
-export const TEST_NOTE = "E2E test, not a real quotation"
+// The note every quotation a test saves carries.
+export const TEST_NOTE = "Customer asked for installation within two weeks of payment"
 
 // Fills the smallest valid quotation: the first customer, sales manager and product in the pickers.
 export async function fillMinimalQuotation(page: Page) {

@@ -10,10 +10,10 @@ test.describe("Sales person: edits an active quotation", () => {
     await page.getByRole("link", { name: "Edit" }).click()
     await expect(page).toHaveURL(/\/edit$/)
     await page.getByLabel("Quantity").first().fill("3")
-    await page.getByLabel("Delivery location").fill("E2E edited site")
+    await page.getByLabel("Delivery location").fill("No. 12/3, Kandy Road, Kadawatha")
     await page.getByRole("button", { name: "Save", exact: true }).first().click()
 
     await expect(page.getByText(`Saved quotation ${number}`)).toBeVisible()
-    await expect(page.getByText("E2E edited site")).toBeVisible()
+    await expect(page.getByText("No. 12/3, Kandy Road, Kadawatha")).toBeVisible()
   })
 })
