@@ -62,6 +62,7 @@ interface TextFieldSpec {
   keyboard?: "numeric" | "decimal" | "url"
   // Spans the whole row.
   wide?: boolean
+  readOnly?: boolean
 }
 
 const trackingTypes = [
@@ -143,7 +144,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
     })
   }
 
-  const textField = ({ name, label, placeholder, required, keyboard, wide }: TextFieldSpec) => (
+  const textField = ({ name, label, placeholder, required, keyboard, wide, readOnly }: TextFieldSpec) => (
     <FormField
       key={name}
       control={form.control}
@@ -155,7 +156,7 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
             {required && <RequiredMark />}
           </FormLabel>
           <FormControl>
-            <Input placeholder={placeholder} inputMode={keyboard} {...field} />
+            <Input placeholder={placeholder} inputMode={keyboard} readOnly={readOnly} {...field} />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -182,7 +183,8 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <Card className="gap-0 divide-y py-0 shadow-card">
           <FormSection title="Product" description="What it is and where it is listed." icon={PackageIcon} tone="blue">
-            {textField({ name: "sku", label: "SKU", placeholder: "GP-1001", required: true })}
+            {/* A product's SKU never changes once made: the server ignores it on an edit. */}
+            {textField({ name: "sku", label: "SKU", placeholder: "GP-1001", required: true, readOnly: product !== undefined })}
             {textField({ name: "title", label: "Title", placeholder: "Product title", required: true })}
             <FormField
               control={form.control}

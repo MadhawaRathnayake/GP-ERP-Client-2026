@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/StatusPill"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { ProductSyncCard } from "@/pages/ProductSync/ProductSyncPage"
 
 import { useBranches, useRoles, useUsers, useWarehouses } from "./api"
 import { ApprovalsCard } from "./ApprovalsCard"
@@ -156,6 +157,7 @@ export function AdminPage() {
     can("SETTINGS.VIEW") && { id: "settings", label: "Company settings" },
     can("DROPDOWNS.VIEW") && { id: "dropdowns", label: "Dropdowns" },
     can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals" },
+    can("PRODUCT_SYNC.VIEW") && { id: "product-sync", label: "Product sync" },
   ].filter((section) => section !== false)
   const chosen = sections.find((section) => section.id === searchParams.get("section")) ?? sections[0]
   // While searching, stay on the chosen tab if it has matches; otherwise show the first tab that has some.
@@ -166,14 +168,15 @@ export function AdminPage() {
     setSearchParams((params) => {
       const next = new URLSearchParams({ section: id })
       const q = params.get("q")
-      if (q) next.set("q", q)
+      // Product sync searches by SKU on its own (`?sku=`); a leftover `q` would send it straight back to a tab with matches.
+      if (q && id !== "product-sync") next.set("q", q)
       return next
     })
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {(canViewUsers || canViewRoles || canViewBranches || canViewWarehouses) && (
+        {active?.id !== "product-sync" && (canViewUsers || canViewRoles || canViewBranches || canViewWarehouses) && (
           <SearchInput placeholder="Search users, roles, branches and warehouses…" />
         )}
       </TopBarActions>
@@ -293,6 +296,7 @@ export function AdminPage() {
           {active?.id === "settings" && <SettingsCard />}
           {active?.id === "dropdowns" && <DropdownsCard />}
           {active?.id === "approvals" && <ApprovalsCard />}
+          {active?.id === "product-sync" && <ProductSyncCard />}
         </div>
       </div>
     </div>

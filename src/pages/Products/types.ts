@@ -183,4 +183,4 @@ export type StockAdjustment = { id: string; warehouseId: number; reason: string 
   | { register: UnitInput[] }
 )
 
-export type ProductUpdate =Partial<NewProduct & { isDeleted: boolean }> & { id: string }
+export type ProductUpdate = Partial<NewProduct & { isDeleted: boolean }> & { id: string }

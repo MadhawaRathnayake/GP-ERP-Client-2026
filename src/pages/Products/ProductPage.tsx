@@ -185,6 +185,14 @@ export function ProductPage() {
 
           <p className="text-xs leading-relaxed text-muted-foreground">
             Product ID <span className="font-mono">{product.id}</span>
+            {can("PRODUCT_SYNC.VIEW") && (
+              <>
+                {" · "}
+                <Link to={`/admin?section=product-sync&tab=history&sku=${encodeURIComponent(product.sku)}`} className="text-primary hover:underline">
+                  History from Contentful
+                </Link>
+              </>
+            )}
             <br />
             Created {format.dateTime(product.createdAt)}
             <br />
@@ -194,7 +202,7 @@ export function ProductPage() {
 
         <div className="space-y-6">
           {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.title} className="w-full rounded-xl border bg-white object-contain p-2" />
+            <img src={product.imageUrl} alt={product.title} className="aspect-square w-full rounded-xl border bg-white object-contain p-2" />
           ) : (
             <div className="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed text-muted-foreground">
               <ImageIcon className="size-10" />

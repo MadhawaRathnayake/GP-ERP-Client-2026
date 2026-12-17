@@ -18,9 +18,9 @@ const columnHelper = createColumnHelper<GridFeatures, ProductRow>()
 // The product image, or a placeholder when it has none.
 export function ProductThumbnail({ src, alt }: { src: string | null; alt: string }) {
   return src ? (
-    <img src={src} alt={alt} loading="lazy" className="size-16 object-contain" />
+    <img src={src} alt={alt} loading="lazy" className="size-16 shrink-0 object-contain" />
   ) : (
-    <div className="flex size-16 items-center justify-center rounded-md bg-muted text-muted-foreground">
+    <div className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
       <ImageIcon className="size-6" />
     </div>
   )
