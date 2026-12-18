@@ -15,9 +15,9 @@ test.describe("Sales manager: cancels a quotation and reopens it", () => {
     await expect(page.getByRole("link", { name: "Edit" })).toBeVisible()
   })
 
-  test("a payment-confirmed quotation", async ({ page }) => {
+  test("a credit-confirmed quotation", async ({ page }) => {
     await createQuotation(page)
-    await confirmAction(page, "Confirm payment")
+    await confirmAction(page, "Confirm credit")
     await confirmAction(page, "Cancel quotation")
 
     await confirmAction(page, "Reopen")

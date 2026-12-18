@@ -11,7 +11,7 @@ const apiUrl = process.env.VITE_API_URL ?? "http://localhost:3001/api/v1"
 // Products and customers like the company's own (SKUs in its format, prices near its December 2026 invoices), so the
 // data left after a run reads as real. The SKUs and customer codes are ones the old system never used.
 export const TEST_CATEGORY = "Solar Inverters"
-// In stock in Main and Kandy Warehouse; serial-tracked with units in both; none in stock.
+// In stock in Main and Polonnaruwa; serial-tracked with units in both; none in stock.
 export const TEST_PRODUCTS = {
   stocked: {
     sku: "INVSOLDY05K1PXX",
@@ -89,36 +89,36 @@ async function call<T>(api: APIRequestContext, method: "get" | "post", path: str
 }
 
 setup("make the test category, products, stock and customers", async () => {
-  const procurement = await request.newContext({ storageState: stateOf("procurementAdmin") })
-  const warehouse = await request.newContext({ storageState: stateOf("warehouseAdmin") })
+  const admin = await request.newContext({ storageState: stateOf("systemAdmin") })
+  const warehouse = await request.newContext({ storageState: stateOf("warehouseManager") })
   const sales = await request.newContext({ storageState: stateOf("salesMember") })
 
-  // Category and products: the Procurement admin (PRODUCTS.CREATE, CATEGORY.CREATE).
-  const categories = await call<Named[]>(procurement, "get", "/categories")
+  // Category and products: the System Admin (product information isn't the Procurement team's yet).
+  const categories = await call<Named[]>(admin, "get", "/categories")
   const category =
     categories.find((one) => one.name === TEST_CATEGORY) ??
-    (await call<Named>(procurement, "post", "/categories", { name: TEST_CATEGORY }))
+    (await call<Named>(admin, "post", "/categories", { name: TEST_CATEGORY }))
 
   const products: Record<keyof typeof TEST_PRODUCTS, Product> = {} as never
   for (const [key, product] of Object.entries(TEST_PRODUCTS) as [keyof typeof TEST_PRODUCTS, (typeof TEST_PRODUCTS)[keyof typeof TEST_PRODUCTS]][]) {
-    const found = (await call<{ data: Product[] }>(procurement, "get", `/products?sku=${product.sku}`)).data.find(
+    const found = (await call<{ data: Product[] }>(admin, "get", `/products?sku=${product.sku}`)).data.find(
       (one) => one.sku === product.sku,
     )
     const made =
       found ??
-      (await call<Product>(procurement, "post", "/products", {
+      (await call<Product>(admin, "post", "/products", {
         ...product,
         categoryId: category.id,
         countryOfOrigin: "China",
         warrantyMonths: 60,
       }))
-    products[key] = await call<Product>(procurement, "get", `/products/${made.id}`)
+    products[key] = await call<Product>(admin, "get", `/products/${made.id}`)
   }
 
-  // Stock: the Warehouse admin (PRODUCTS.ADJUST_STOCK), only where a product has none yet.
+  // Stock: the Warehouse Manager (PRODUCTS.ADJUST_STOCK), only where a product has none yet.
   const warehouses = await call<Named[]>(warehouse, "get", "/warehouses")
   const main = warehouses.find((one) => one.name === "Main")!
-  const north = warehouses.find((one) => one.name === "Kandy Warehouse")!
+  const north = warehouses.find((one) => one.name === "Polonnaruwa")!
   const reason = "Opening stock count"
   if (products.stocked.stockOnHand.length === 0) {
     await call(warehouse, "post", `/products/${products.stocked.id}/stock-adjustments`, { warehouseId: main.id, reason, quantity: 50 })
@@ -133,7 +133,7 @@ setup("make the test category, products, stock and customers", async () => {
     await call(warehouse, "post", `/products/${products.serial.id}/stock-adjustments`, { warehouseId: north.id, reason, add: units(5, 3) })
   }
 
-  // Customers: the Sales member (CUSTOMERS.CREATE).
+  // Customers: the Sales Team (CUSTOMERS.CREATE).
   for (const customer of TEST_CUSTOMERS) {
     const found = (await call<{ data: { code: string }[] }>(sales, "get", `/customers?q=${customer.code}`)).data.some(
       (one) => one.code === customer.code,
@@ -141,5 +141,5 @@ setup("make the test category, products, stock and customers", async () => {
     if (!found) await call(sales, "post", "/customers", { ...customer, country: "LKA" })
   }
 
-  await Promise.all([procurement.dispose(), warehouse.dispose(), sales.dispose()])
+  await Promise.all([admin.dispose(), warehouse.dispose(), sales.dispose()])
 })

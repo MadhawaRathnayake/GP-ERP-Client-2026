@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 
-import { BRANCH_A, api, createRole, createUser, ensureBranch, expectToast, openAdmin, superAdminState, newPerson, type User } from "./helpers.ts"
+import { BRANCH_A, api, createUser, expectToast, openAdmin, superAdminState } from "./helpers.ts"
 
 test.use({ storageState: superAdminState })
 
@@ -28,18 +28,8 @@ async function putBack(page: Page, dropdown: Dropdown) {
 // technicians). A test that changes a dropdown for its own sake puts it back as it was.
 test.describe("Super Admin: dropdowns", () => {
   test("adds a person to every dropdown", async ({ page }) => {
-    const role = await createRole(page)
-    const branch = await ensureBranch(page, BRANCH_A)
-    const { name, email } = await newPerson(page)
-    const res = await api(page).post("/users", {
-      name,
-      email,
-      password: "Welcome@2026",
-      roleId: role.id,
-      branchId: branch.id,
-    })
-    expect(res.ok()).toBe(true)
-    const user = (await res.json()) as User
+    const user = await createUser(page, BRANCH_A)
+    const name = user.name
 
     const dropdowns = await api(page).get<Dropdown[]>("/dropdowns")
     expect(dropdowns.length).toBeGreaterThan(0)
@@ -67,16 +57,20 @@ test.describe("Super Admin: dropdowns", () => {
     await openAdmin(page, "dropdowns")
     const card = dropdownCard(page, before.label)
 
-    await card.getByRole("radio", { name: "Pick roles" }).click()
-    await card.getByRole("button", { name: new RegExp(`^${roleName}`) }).click()
-    await card.getByRole("button", { name: "Save", exact: true }).click()
-    await expectToast(page, `Saved the "${before.label}" dropdown`)
-    const byRole = (await api(page).get<Dropdown[]>("/dropdowns")).find((one) => one.code === before.code)!
-    expect(byRole.source).toBe("roles")
-    expect(byRole.roleIds).toContain(user.roleId)
-    await expect(card.getByText(new RegExp(user.name))).toBeVisible()
-
-    await putBack(page, before)
+    try {
+      await card.getByRole("radio", { name: "Pick roles" }).click()
+      // The roles of the people already picked start ticked.
+      const chip = card.getByRole("button", { name: new RegExp(`^${roleName}`) })
+      if ((await chip.getAttribute("aria-pressed")) !== "true") await chip.click()
+      await card.getByRole("button", { name: "Save", exact: true }).click()
+      await expectToast(page, `Saved the "${before.label}" dropdown`)
+      const byRole = (await api(page).get<Dropdown[]>("/dropdowns")).find((one) => one.code === before.code)!
+      expect(byRole.source).toBe("roles")
+      expect(byRole.roleIds).toContain(user.roleId)
+      await expect(card.getByText(new RegExp(user.name))).toBeVisible()
+    } finally {
+      await putBack(page, before)
+    }
   })
 
   test("takes a person off a dropdown; Discard puts back unsaved picks", async ({ page }) => {

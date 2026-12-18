@@ -7,45 +7,51 @@ import {
   api,
   canSignIn,
   choose,
-  createRole,
   createUser,
   ensureBranch,
   expectToast,
   openAdmin,
   superAdminState,
   newPerson,
-  newRoleName,
+  roleNamed,
   type Role,
   type User,
 } from "./helpers.ts"
+import { accountOf, accounts } from "../accounts.ts"
 
 test.use({ storageState: superAdminState })
 
 // SA-11 … SA-14, SA-23 … SA-29: the top of the role tree, and the first users.
 test.describe("Super Admin: roles and users", () => {
-  test("creates a role under the Super Admin", async ({ page }) => {
-    const name = await newRoleName(page)
-    const role = await createRole(page, name)
-    const superAdmin = (await api(page).get<Role[]>("/roles")).find((one) => one.isSystem)
-    expect(role.parentRoleId).toBe(superAdmin?.id)
-    expect(role.permissions).toEqual([])
+  test("the company's roles sit in their tree", async ({ page }) => {
+    const roles = await api(page).get<Role[]>("/roles")
+    const superAdmin = roles.find((one) => one.isSystem)!
+    for (const account of accounts) {
+      const role = roles.find((one) => one.name === account.role)
+      const parentKey = account.parent
+      const parent = parentKey === "superAdmin" ? superAdmin : roles.find((one) => one.name === accountOf(parentKey).role)
+      expect(role?.parentRoleId, account.role).toBe(parent?.id)
+    }
   })
 
-  test("gives a role permissions, Super-Admin-only ones included", async ({ page }) => {
-    const role = await createRole(page)
-    await page.goto(`/admin/roles/${role.id}/edit`)
-    await page.getByLabel("See users (admin screen)").check()
+  test("gives the Director a Super-Admin-only permission, then takes it back", async ({ page }) => {
+    const director = await roleNamed(page, "Director")
+    expect(director.permissions).not.toContain("SETTINGS.EDIT")
+    await page.goto(`/admin/roles/${director.id}/edit`)
     await page.getByLabel(/Change company settings/).check()
     await page.getByRole("button", { name: "Save permissions" }).click()
-    await expectToast(page, `Saved changes for role "${role.name}"`)
+    await expectToast(page, `Saved changes for role "Director"`)
+    expect((await roleNamed(page, "Director")).permissions.sort()).toEqual([...director.permissions, "SETTINGS.EDIT"].sort())
 
-    const saved = (await api(page).get<Role[]>("/roles")).find((one) => one.id === role.id)
-    expect(saved?.permissions).toEqual(expect.arrayContaining(["USERS.VIEW", "SETTINGS.EDIT"]))
-    expect(saved?.permissions).toHaveLength(2)
+    await page.reload()
+    await page.getByLabel(/Change company settings/).uncheck()
+    await page.getByRole("button", { name: "Save permissions" }).click()
+    await expectToast(page, `Saved changes for role "Director"`)
+    expect((await roleNamed(page, "Director")).permissions.sort()).toEqual([...director.permissions].sort())
   })
 
   test("creates a user with a role and a branch", async ({ page }) => {
-    const role = await createRole(page)
+    const role = await roleNamed(page, "Sales Team")
     await ensureBranch(page, BRANCH_A)
     const { name, email } = await newPerson(page)
 
@@ -65,7 +71,7 @@ test.describe("Super Admin: roles and users", () => {
   })
 
   test("moves a user to another branch", async ({ page }) => {
-    const role = await createRole(page)
+    const role = await roleNamed(page, "Sales Team")
     const a = await ensureBranch(page, BRANCH_A)
     const b = await ensureBranch(page, BRANCH_B)
     const { name, email } = await newPerson(page)
@@ -99,50 +105,42 @@ test.describe("Super Admin: roles and users", () => {
     await expect(page.getByRole("option", { name: "Super Admin", exact: true })).toHaveCount(0)
   })
 
-  test("renames a role and changes its description", async ({ page }) => {
-    const role = await createRole(page)
-    const renamed = await newRoleName(page)
+  test("renames a role, then puts its name back", async ({ page }) => {
+    const role = await roleNamed(page, "Finance Team")
+    const renamed = "Finance and Accounts Team"
     await page.goto(`/admin/roles/${role.id}/edit`)
     await page.getByLabel("Role name").fill(renamed)
-    await page.getByLabel("Description").fill(`${renamed}: looks after dealer accounts in the Central Province`)
     await page.getByRole("button", { name: "Save role" }).click()
     await expectToast(page, `Saved changes for role "${renamed}"`)
+    expect((await api(page).get<Role[]>("/roles")).find((one) => one.id === role.id)?.name).toBe(renamed)
 
-    const saved = (await api(page).get<Role[]>("/roles")).find((one) => one.id === role.id)
-    expect(saved?.name).toBe(renamed)
+    const back = await api(page).patch(`/roles/${role.id}`, { name: role.name })
+    expect(back.ok(), await back.text()).toBe(true)
   })
 
-  test("moves a role under another managing role", async ({ page }) => {
-    const manager = await createRole(page)
-    const role = await createRole(page)
+  test("moves a role under another managing role, then back", async ({ page }) => {
+    const role = await roleNamed(page, "Technical Team")
+    const director = await roleNamed(page, "Director")
     await page.goto(`/admin/roles/${role.id}/edit`)
-    await choose(page, "Managed by", manager.name)
+    await choose(page, "Managed by", "Director")
     await page.getByRole("button", { name: "Save role" }).click()
     await expectToast(page, `Saved changes for role "${role.name}"`)
-    expect((await api(page).get<Role[]>("/roles")).find((one) => one.id === role.id)?.parentRoleId).toBe(manager.id)
+    expect((await roleNamed(page, role.name)).parentRoleId).toBe(director.id)
 
-    // The manager can't now go under the role it manages.
-    const res = await api(page).patch(`/roles/${manager.id}`, { parentRoleId: role.id })
+    // The Director can't now go under the role it manages, nor a role under itself.
+    const res = await api(page).patch(`/roles/${director.id}`, { parentRoleId: role.id })
     expect(res.status()).toBe(403)
     expect(await res.text()).toContain("PARENT_CHANGE")
     const self = await api(page).patch(`/roles/${role.id}`, { parentRoleId: role.id })
     expect(self.status()).toBe(403)
     expect(await self.text()).toContain("PARENT_CHANGE")
-  })
 
-  test("unticks a role's permissions", async ({ page }) => {
-    const role = await createRole(page)
-    const given = await api(page).patch(`/roles/${role.id}`, { permissions: ["USERS.VIEW", "SETTINGS.EDIT"] })
-    expect(given.ok()).toBe(true)
-    await page.goto(`/admin/roles/${role.id}/edit`)
-    await page.getByLabel(/Change company settings/).uncheck()
-    await page.getByRole("button", { name: "Save permissions" }).click()
-    await expectToast(page, `Saved changes for role "${role.name}"`)
-    expect((await api(page).get<Role[]>("/roles")).find((one) => one.id === role.id)?.permissions).toEqual(["USERS.VIEW"])
+    const back = await api(page).patch(`/roles/${role.id}`, { parentRoleId: role.parentRoleId })
+    expect(back.ok(), await back.text()).toBe(true)
   })
 
   test("a role name that's taken is refused", async ({ page }) => {
-    const role = await createRole(page)
+    const role = await roleNamed(page, "Sales Team")
     const res = await api(page).post("/roles", { name: role.name, description: "Duplicate", parentRoleId: role.parentRoleId, permissions: [] })
     expect(res.status()).toBe(409)
     expect((await api(page).get<Role[]>("/roles")).filter((one) => one.name === role.name)).toHaveLength(1)

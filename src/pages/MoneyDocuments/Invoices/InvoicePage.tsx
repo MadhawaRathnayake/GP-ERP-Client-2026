@@ -153,7 +153,7 @@ export function InvoicePage() {
             onConfirm={(close) => finalizeInvoice.mutate(invoice.id, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && !invoice.isImported && can("INVOICES.CANCEL") && (
+        {!isCancelled(status) && !invoice.isImported && can("INVOICES.CANCEL") && (isDraft || can("INVOICES.CANCEL_FINALIZED")) && (
           <ConfirmButton
             icon={BanIcon}
             label="Cancel invoice"

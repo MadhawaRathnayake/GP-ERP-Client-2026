@@ -26,18 +26,44 @@ export default defineConfig({
   // (e2e/accounts.ts); add the next document's step at the end, depending on the step it needs.
   projects: [
     { name: "1 super admin sign-in", testMatch: /auth\.setup\.ts/ },
+    // The company's real roles and people first, so the Super Admin tests work on them and never make roles of their own.
+    { name: "2 test accounts", testMatch: /accounts\.setup\.ts/, dependencies: ["1 super admin sign-in"] },
     {
-      name: "2 super admin",
+      name: "3 super admin",
       testMatch: /super-admin\/.*\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
-      dependencies: ["1 super admin sign-in"],
+      dependencies: ["2 test accounts"],
     },
-    { name: "3 test accounts", testMatch: /accounts\.setup\.ts/, dependencies: ["2 super admin"] },
-    { name: "4 master data", testMatch: /master-data\.setup\.ts/, dependencies: ["3 test accounts"] },
+    { name: "4 master data", testMatch: /master-data\.setup\.ts/, dependencies: ["3 super admin"] },
+    // Each folder signs in as the team whose work it is (e2e/accounts.ts).
     {
-      name: "5 quotations",
-      testMatch: /quotations\/.*\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesAdmin.json" },
+      name: "5 quotations: sales",
+      testMatch: /quotations\/sales-person\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesMember.json" },
+      dependencies: ["4 master data"],
+    },
+    {
+      name: "5 quotations: sales manager",
+      testMatch: /quotations\/sales-manager\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesManager.json" },
+      dependencies: ["4 master data"],
+    },
+    {
+      name: "5 quotations: finance",
+      testMatch: /quotations\/finance\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/financeMember.json" },
+      dependencies: ["4 master data"],
+    },
+    {
+      name: "6 system admin",
+      testMatch: /system-admin\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/systemAdmin.json" },
+      dependencies: ["3 super admin"],
+    },
+    {
+      name: "7 invoices",
+      testMatch: /invoices\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesMember.json" },
       dependencies: ["4 master data"],
     },
   ],

@@ -36,8 +36,12 @@ test.describe("Super Admin: company settings", () => {
     await page.getByLabel("Time zone").fill("Asia/Colombo")
     await page.getByLabel("VAT rate").fill("18")
     await page.getByLabel("Copy to").fill("aftersales@gunda-power.test\nservice.manager@gunda-power.test")
-    await page.getByRole("button", { name: "Save changes" }).click()
-    await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden()
+    // Save shows only when something changed: on a later run the settings may already hold these values.
+    const save = page.getByRole("button", { name: "Save changes" })
+    if (await save.isVisible()) {
+      await save.click()
+      await expect(save).toBeHidden()
+    }
 
     const saved = await api(page).get<Settings>("/settings")
     expect(saved.currency).toBe("LKR")

@@ -1,18 +1,19 @@
 import { test as setup, expect, request, type APIRequestContext } from "@playwright/test"
 
-import { accounts, adminScreens, stateOf, type Account, type AccountKey } from "./accounts.ts"
+import { accounts, directorApprovals, stateOf, type Account, type AccountKey } from "./accounts.ts"
 
-// Step 2 of the chain (after the Super Admin tests): as the Super Admin, makes the shared test set-up of
-// docs/use-cases.md ("Shared test set-up"), then signs every test user in and saves their session for the steps after.
-// Safe to run again: whatever already exists is kept; a role only gains the permissions it's missing, never loses one.
+// Step 2 of the chain (before the Super Admin tests): as the Super Admin, makes the company's branches, warehouses,
+// roles and people of docs/use-cases.md ("The users"), then signs every role in and saves their session for the steps
+// after. Safe to run again: whatever already exists is kept; a role only gains the permissions it's missing, never
+// loses one.
 
 const apiUrl = process.env.VITE_API_URL ?? "http://localhost:3001/api/v1"
-const BRANCH_A = "Kandy Branch"
-const BRANCH_B = "Kurunegala Branch"
-const WAREHOUSES = [
-  { name: "Kandy Warehouse", separateVerifierAndIssuer: true },
-  { name: "Kurunegala Store", separateVerifierAndIssuer: false },
-]
+// Main Branch comes from the server; everyone works there. The twins work at Polonnaruwa.
+const MAIN_BRANCH = "Main Branch"
+const TWIN_BRANCH = "Polonnaruwa Branch"
+const SECONDARY_BRANCHES = [TWIN_BRANCH, "Kandy Branch", "Kurunegala Branch"]
+// Main and Replacement come from the server.
+const WAREHOUSES = [{ name: "Polonnaruwa", separateVerifierAndIssuer: false }]
 
 interface Named {
   id: string | number
@@ -57,23 +58,20 @@ async function ensure<T extends Named>(api: APIRequestContext, path: string, nam
 }
 
 function permissionsOf(account: Account, all: Permission[]) {
-  if (account.permissions === "admin") {
-    // Super-Admin-only screens: only their VIEW, so the Admin sees them but can't change them.
-    return all.filter((p) => !p.superAdminOnly || p.permissionCode === "VIEW").map((p) => p.key)
-  }
-  if (account.permissions === "management") {
-    return all
-      .filter((p) => (p.permissionCode === "VIEW" && !adminScreens.includes(p.screenCode)) || p.key === "REPORTS.VIEW")
-      .map((p) => p.key)
+  if (account.permissions === "all") return all.map((p) => p.key)
+  if (account.permissions === "director") {
+    return all.filter((p) => p.permissionCode === "VIEW").map((p) => p.key).concat(directorApprovals)
   }
   return account.permissions
 }
 
-setup("make the test branches, warehouses, roles and users", async () => {
+setup("make the branches, warehouses, roles and people", async () => {
   const superAdmin = await request.newContext({ storageState: stateOf("superAdmin") })
 
-  const branchA = await ensure<Named>(superAdmin, "/branches", BRANCH_A, { name: BRANCH_A })
-  const branchB = await ensure<Named>(superAdmin, "/branches", BRANCH_B, { name: BRANCH_B })
+  for (const name of SECONDARY_BRANCHES) await ensure<Named>(superAdmin, "/branches", name, { name })
+  const branches = await call<Named[]>(superAdmin, "get", "/branches")
+  const mainBranch = branches.find((one) => one.name === MAIN_BRANCH)!
+  const twinBranch = branches.find((one) => one.name === TWIN_BRANCH)!
   for (const warehouse of WAREHOUSES) await ensure<Named>(superAdmin, "/warehouses", warehouse.name, warehouse)
 
   // Roles, parents first.
@@ -85,7 +83,11 @@ setup("make the test branches, warehouses, roles and users", async () => {
     const wanted = permissionsOf(account, all)
     const unknown = wanted.filter((key) => !known.has(key))
     expect(unknown, `${account.role}: keys the server doesn't have`).toEqual([])
-    const existing = roles.find((r) => r.name === account.role)
+    let existing = roles.find((r) => r.name === account.role)
+    const former = account.formerly && roles.find((r) => r.name === account.formerly)
+    if (!existing && former) {
+      existing = await call<Role>(superAdmin, "patch", `/roles/${former.id}`, { name: account.role, description: `${account.role}, Gunda Power` })
+    }
     if (!existing) {
       const created = await call<Role>(superAdmin, "post", "/roles", {
         name: account.role,
@@ -103,14 +105,12 @@ setup("make the test branches, warehouses, roles and users", async () => {
     }
   }
 
-  // Users: one in Kandy and a twin in Kurunegala for every role.
+  // Users: everyone at Main Branch, and each role's twin at Polonnaruwa.
   const users = await call<User[]>(superAdmin, "get", "/users")
   const userIds = new Map<string, string>()
   for (const account of accounts) {
-    for (const [branch, email, name] of [
-      [branchA, account.email, account.name],
-      [branchB, account.twin.email, account.twin.name],
-    ] as const) {
+    const placed = [...account.people.map((one) => [mainBranch, one] as const), [twinBranch, account.twin] as const]
+    for (const [branch, { email, name }] of placed) {
       const existing = users.find((u) => u.email === email)
       const user =
         existing ??
@@ -129,7 +129,7 @@ setup("make the test branches, warehouses, roles and users", async () => {
   for (const dropdown of await call<Dropdown[]>(superAdmin, "get", "/dropdowns")) {
     const ours = accounts
       .filter((a) => a.dropdowns?.includes(dropdown.code as never))
-      .flatMap((a) => [userIds.get(a.email)!, userIds.get(a.twin.email)!])
+      .flatMap((a) => [...a.people, a.twin].map((one) => userIds.get(one.email)!))
     const picked = dropdown.source === "users" ? dropdown.userIds : []
     const next = [...new Set([...picked, ...ours])]
     if (dropdown.source !== "users" || next.length !== picked.length) {
@@ -144,10 +144,10 @@ setup("make the test branches, warehouses, roles and users", async () => {
 
   await superAdmin.dispose()
 
-  // Sign every test user in and save their session.
+  // Sign each role's first person and its twin in, and save their sessions.
   for (const account of accounts) {
     for (const branch of ["A", "B"] as const) {
-      const email = branch === "A" ? account.email : account.twin.email
+      const email = branch === "A" ? account.people[0].email : account.twin.email
       const session = await request.newContext()
       await call(session, "post", "/auth/login", { email, password: account.password })
       await session.storageState({ path: stateOf(account.key, branch) })

@@ -1,7 +1,14 @@
 import { test, expect } from "@playwright/test"
 
-// Read only: opens an existing quotation's PDF.
+import { createQuotationAsSales } from "../helpers.ts"
+
+// Saves one quotation, then reads: opens an existing quotation's PDF.
 test.describe("Sales person: sends the quotation PDF to the customer", () => {
+  // The list opens on the user's own branch: make sure it holds one.
+  test.beforeAll(async ({ browser }) => {
+    await createQuotationAsSales(browser)
+  })
+
   test("previews the PDF", async ({ page }) => {
     await page.goto("/quotations")
     await page.getByRole("row").nth(1).click()
