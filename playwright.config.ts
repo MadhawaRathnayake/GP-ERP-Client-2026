@@ -80,5 +80,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/procurementMember.json" },
       dependencies: ["4 master data"],
     },
+    // The Warehouse Team receives what Procurement ordered.
+    {
+      name: "10 goods in",
+      testMatch: /goods-in\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/warehouseMember.json" },
+      dependencies: ["4 master data"],
+    },
   ],
 })
