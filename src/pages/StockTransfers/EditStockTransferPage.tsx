@@ -42,7 +42,7 @@ export function EditStockTransferPage() {
       back={back}
       pending={updateTransfer.isPending}
       transfer={transfer.data}
-      onSubmit={(fields) => updateTransfer.mutate({ id: transfer.data.id, ...fields }, { onSuccess: () => navigate(back.to) })}
+      onSubmit={(fields) => updateTransfer.mutate({ id: transfer.data.id, ...fields }, { onSuccess: () => navigate(back.to, { replace: true }) })}
     />
   )
 }

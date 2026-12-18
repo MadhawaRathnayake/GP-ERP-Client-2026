@@ -143,7 +143,7 @@ export function CreateRepairReceivedNotePage() {
       submitLabel="Create"
       back={back}
       pending={createNote.isPending}
-      onSubmit={(note) => createNote.mutate(note, { onSuccess: (created) => navigate(`/repair-received-notes/${created.id}`) })}
+      onSubmit={(note) => createNote.mutate(note, { onSuccess: (created) => navigate(`/repair-received-notes/${created.id}`, { replace: true }) })}
     />
   )
 }

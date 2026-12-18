@@ -104,7 +104,7 @@ export function CreateSupplierPage() {
       back={{ to: "/suppliers", label: "Suppliers" }}
       pending={createSupplier.isPending}
       onSubmit={(supplier) =>
-        createSupplier.mutate(supplier, { onSuccess: (created) => navigate(`/suppliers/${created.id}`) })
+        createSupplier.mutate(supplier, { onSuccess: (created) => navigate(`/suppliers/${created.id}`, { replace: true }) })
       }
     />
   )

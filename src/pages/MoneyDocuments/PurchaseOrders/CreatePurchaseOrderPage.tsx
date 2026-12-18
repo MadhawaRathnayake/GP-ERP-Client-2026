@@ -135,7 +135,7 @@ function CreateFromRequisition({ requisitionId }: { requisitionId: string }) {
       pending={createOrder.isPending}
       requisition={requisition.data}
       onSubmit={(fields) =>
-        createOrder.mutateAsync({ internalRequisitionId: requisition.data.id, ...fields }).then((created) => navigate(`/purchase-orders/${created.id}`))
+        createOrder.mutateAsync({ internalRequisitionId: requisition.data.id, ...fields }).then((created) => navigate(`/purchase-orders/${created.id}`, { replace: true }))
       }
     />
   )

@@ -43,7 +43,7 @@ export function EditRepairPage() {
       pending={updateRepair.isPending}
       note={{ ...saved.repairReceivedNote, customerName: repairCustomerName(saved) }}
       repair={saved}
-      onSubmit={(fields) => updateRepair.mutate({ id: saved.id, ...fields }, { onSuccess: () => navigate(back.to) })}
+      onSubmit={(fields) => updateRepair.mutate({ id: saved.id, ...fields }, { onSuccess: () => navigate(back.to, { replace: true }) })}
     />
   )
 }

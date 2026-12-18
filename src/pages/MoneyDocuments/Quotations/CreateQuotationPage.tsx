@@ -97,7 +97,7 @@ export function CreateQuotationPage() {
           pending={createQuotation.isPending}
           salesManagers={salesManagers.data}
           onSubmit={(quotation) =>
-            createQuotation.mutateAsync(quotation).then((created) => navigate(`/quotations/${created.id}`))
+            createQuotation.mutateAsync(quotation).then((created) => navigate(`/quotations/${created.id}`, { replace: true }))
           }
         />
       )}

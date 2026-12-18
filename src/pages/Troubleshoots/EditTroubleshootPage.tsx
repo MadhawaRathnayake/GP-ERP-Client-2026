@@ -44,7 +44,7 @@ export function EditTroubleshootPage() {
       back={back}
       pending={updateTroubleshoot.isPending}
       troubleshoot={troubleshoot.data}
-      onSubmit={(fields) => updateTroubleshoot.mutate({ id: troubleshoot.data.id, ...fields }, { onSuccess: () => navigate(back.to) })}
+      onSubmit={(fields) => updateTroubleshoot.mutate({ id: troubleshoot.data.id, ...fields }, { onSuccess: () => navigate(back.to, { replace: true }) })}
     />
   )
 }

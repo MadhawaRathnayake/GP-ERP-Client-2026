@@ -103,16 +103,20 @@ export function TroubleshootsPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Troubleshoots</h1>
         <SearchInput placeholder="Search TS no., customer, installer, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         {can("TROUBLESHOOTS.CREATE") && <TopBarButton tone="main" to="/troubleshoots/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={troubleshoots.data?.length} total={count.data} label="troubleshoots" />
       </TopBarActions>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Troubleshoots</h1>
+        <p className="text-sm text-muted-foreground">Warranty claims for faulty inverters, from the report to the replacement.</p>
+      </div>
+
       <DataGrid
         columns={columns}
         query={troubleshoots}

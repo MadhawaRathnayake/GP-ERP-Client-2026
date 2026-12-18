@@ -1,7 +1,7 @@
 import type { DocumentProps } from "@react-pdf/renderer"
-import { useState, type ComponentProps, type ReactElement } from "react"
+import { useState, type ComponentProps, type MouseEvent, type ReactElement } from "react"
 import { ArrowLeftIcon, CircleAlertIcon, DatabaseIcon, DownloadIcon, EyeIcon, PencilIcon, type LucideIcon } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -47,13 +47,24 @@ export function TopBarButton({ icon: Icon, label, tone = "soft", to, ...props }:
   )
 }
 
-// The first thing in the top bar on every page below a list: `label` is where it goes ("Quotations", "QT-0012").
+// The first thing in the top bar on every page below a list. Returns to the page the user came from; opened from a
+// link or a reload, it goes to `to`, named by `label` ("Quotations", "QT-0012").
 export function BackButton({ to, label }: { to: string; label: string }) {
+  const navigate = useNavigate()
+  const cameFromAnotherPage = useLocation().key !== "default"
+  const shownLabel = cameFromAnotherPage ? "Back" : label
+
+  const goBack = (event: MouseEvent) => {
+    if (!cameFromAnotherPage || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    navigate(-1)
+  }
+
   return (
-    <Button variant="ghost" aria-label={`Back to ${label}`} asChild>
-      <Link to={to}>
+    <Button variant="ghost" aria-label={cameFromAnotherPage ? "Back" : `Back to ${label}`} asChild>
+      <Link to={to} onClick={goBack}>
         <ArrowLeftIcon />
-        <span className="hidden sm:inline">{label}</span>
+        <span className="hidden sm:inline">{shownLabel}</span>
       </Link>
     </Button>
   )

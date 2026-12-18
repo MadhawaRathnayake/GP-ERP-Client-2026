@@ -134,7 +134,7 @@ export function CreateRepairInvoicePage() {
         })),
       }}
       onSubmit={(fields) =>
-        createInvoice.mutate({ ...fields, repairId: saved.id }, { onSuccess: (created) => navigate(`/repair-invoices/${created.id}`) })
+        createInvoice.mutate({ ...fields, repairId: saved.id }, { onSuccess: (created) => navigate(`/repair-invoices/${created.id}`, { replace: true }) })
       }
     />
   )

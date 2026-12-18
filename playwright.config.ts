@@ -66,5 +66,19 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/salesMember.json" },
       dependencies: ["4 master data"],
     },
+    // The warehouse picks up the Sales Team's draft invoices: scans, finalizes, issues; and moves stock between warehouses.
+    {
+      name: "8 warehouse",
+      testMatch: /warehouse\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/warehouseMember.json" },
+      dependencies: ["7 invoices"],
+    },
+    // The Procurement Team raises requisitions and orders; the Director approves or rejects them.
+    {
+      name: "9 procurement",
+      testMatch: /procurement\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/procurementMember.json" },
+      dependencies: ["4 master data"],
+    },
   ],
 })

@@ -35,7 +35,7 @@ export function EditInternalRequisitionPage() {
           pending={updateRequisition.isPending}
           requisition={requisition.data}
           onSubmit={(fields) =>
-            updateRequisition.mutateAsync({ id: requisition.data.id, ...fields }).then(() => navigate(`/internal-requisitions/${id}`))
+            updateRequisition.mutateAsync({ id: requisition.data.id, ...fields }).then(() => navigate(`/internal-requisitions/${id}`, { replace: true }))
           }
         />
       )}

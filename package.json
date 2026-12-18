@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "start": "vite preview --port 5173 --host",
     "lint": "eslint .",
     "check:amounts": "node --test scripts/check-amounts.test.ts",
     "preview": "vite preview",

@@ -43,7 +43,7 @@ export function EditInvoicePage() {
             lines={invoice.data.items}
             invoice={invoice.data}
             onSubmit={(fields) =>
-              updateInvoice.mutateAsync({ id: invoice.data.id, ...fields }).then(() => navigate(`/invoices/${id}`))
+              updateInvoice.mutateAsync({ id: invoice.data.id, ...fields }).then(() => navigate(`/invoices/${id}`, { replace: true }))
             }
           />
         </>

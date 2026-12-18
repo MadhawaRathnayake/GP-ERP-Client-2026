@@ -83,7 +83,7 @@ export function EditWarrantyInvoicePage() {
       onSubmit={({ lines, fee, addVat, ...fields }, changed) =>
         updateInvoice.mutate(
           { id: saved.id, ...fields, ...(changed.lines && { lines }), ...(changed.fee && { fee, addVat }) },
-          { onSuccess: () => navigate(back.to) },
+          { onSuccess: () => navigate(back.to, { replace: true }) },
         )
       }
     />

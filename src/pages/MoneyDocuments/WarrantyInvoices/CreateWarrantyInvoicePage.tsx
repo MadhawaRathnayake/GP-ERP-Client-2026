@@ -196,7 +196,7 @@ export function CreateWarrantyInvoicePage() {
         letterReceived: saved.letterReceived,
       }}
       onSubmit={(fields) =>
-        createInvoice.mutate({ ...fields, troubleshootId: saved.id }, { onSuccess: (created) => navigate(`/warranty-invoices/${created.id}`) })
+        createInvoice.mutate({ ...fields, troubleshootId: saved.id }, { onSuccess: (created) => navigate(`/warranty-invoices/${created.id}`, { replace: true }) })
       }
     />
   )

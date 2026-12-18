@@ -95,7 +95,7 @@ function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: st
   if (receipt.data.blockedReason) return <p className="text-sm text-muted-foreground">{receipt.data.blockedReason}.</p>
 
   const existing = receipt.data.goodsReceivedNote
-  const open = (id: number) => navigate(`/goods-received-notes/${id}`)
+  const open = (id: number) => navigate(`/goods-received-notes/${id}`, { replace: true })
   const hasSerialLines = receipt.data.lines.some((line) => line.product.trackingType === "serial")
   return (
     <DeliveryForm

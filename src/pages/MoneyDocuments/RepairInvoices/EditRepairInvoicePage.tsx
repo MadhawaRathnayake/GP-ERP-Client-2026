@@ -65,7 +65,7 @@ export function EditRepairInvoicePage() {
           unitPrice: item.unitPrice.toFixed(2),
         })),
       }}
-      onSubmit={(fields) => updateInvoice.mutate({ id: saved.id, ...fields }, { onSuccess: () => navigate(back.to) })}
+      onSubmit={(fields) => updateInvoice.mutate({ id: saved.id, ...fields }, { onSuccess: () => navigate(back.to, { replace: true }) })}
     />
   )
 }

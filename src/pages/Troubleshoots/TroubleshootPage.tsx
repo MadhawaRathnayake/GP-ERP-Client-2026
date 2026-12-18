@@ -112,7 +112,7 @@ export function TroubleshootPage() {
               remove.mutate(troubleshoot.id, {
                 onSuccess: () => {
                   close()
-                  navigate("/troubleshoots")
+                  navigate("/troubleshoots", { replace: true })
                 },
               })
             }

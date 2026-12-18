@@ -34,7 +34,7 @@ export function EditSupplierPage() {
           pending={updateSupplier.isPending}
           supplier={supplier.data}
           onSubmit={(changes) =>
-            updateSupplier.mutate({ id, ...changes }, { onSuccess: () => navigate(`/suppliers/${id}`) })
+            updateSupplier.mutate({ id, ...changes }, { onSuccess: () => navigate(`/suppliers/${id}`, { replace: true }) })
           }
         />
       )}

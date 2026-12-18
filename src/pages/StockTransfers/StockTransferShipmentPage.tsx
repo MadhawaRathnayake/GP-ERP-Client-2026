@@ -35,7 +35,7 @@ export function StockTransferShipmentPage() {
         send.mutate(batch, {
           onSuccess: () => {
             saved()
-            navigate(`/stock-transfers/${id}`)
+            navigate(`/stock-transfers/${id}`, { replace: true })
           },
         })
       }

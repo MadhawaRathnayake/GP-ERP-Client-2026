@@ -64,7 +64,7 @@ export function CreateStockTransferPage() {
   const invoiceId = searchParams.get("invoiceId")
   const createTransfer = useCreateStockTransfer()
   const save = (transfer: NewStockTransfer) =>
-    createTransfer.mutate(transfer, { onSuccess: (created) => navigate(`/stock-transfers/${created.id}`) })
+    createTransfer.mutate(transfer, { onSuccess: (created) => navigate(`/stock-transfers/${created.id}`, { replace: true }) })
 
   if (invoiceId) return <CreateForInvoice invoiceId={invoiceId} pending={createTransfer.isPending} onSubmit={save} />
   return (

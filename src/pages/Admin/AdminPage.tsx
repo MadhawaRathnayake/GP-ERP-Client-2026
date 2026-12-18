@@ -1,6 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { PencilIcon, PlusIcon } from "lucide-react"
-import { useMemo, type ComponentProps } from "react"
+import { useCallback, useMemo, type ComponentProps } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 
 import { useCan, useMe } from "@/app/auth"
@@ -10,6 +10,7 @@ import { SearchInput } from "@/components/SearchInput"
 import { StatusPill } from "@/components/StatusPill"
 import { TopBarActions } from "@/components/TopBarActions"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { ProductSyncCard } from "@/pages/ProductSync/ProductSyncPage"
 
@@ -25,6 +26,8 @@ import type { Role, User } from "./types"
 
 const userColumnHelper = createColumnHelper<GridFeatures, User>()
 const roleColumnHelper = createColumnHelper<GridFeatures, Role>()
+
+const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
 // "PRODUCTS" → "Products"
 const screenLabel = (screenCode: string) => screenCode.charAt(0) + screenCode.slice(1).toLowerCase()
@@ -121,13 +124,38 @@ export function AdminPage() {
   // renders, so the page draws one grid or form at a time.
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get("q")?.trim().toLowerCase() ?? ""
+  // Filters kept in the URL; they narrow the loaded rows in the browser and the tab counts with them.
+  const userBranch = searchParams.get("userBranch")
+  const userRole = searchParams.get("userRole")
+  const managedBy = searchParams.get("managedBy")
+  const setFilters = (values: Record<string, string | null>) =>
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params)
+        for (const [name, value] of Object.entries(values)) {
+          if (value) next.set(name, value)
+          else next.delete(name)
+        }
+        next.delete("users.page")
+        next.delete("roles.page")
+        return next
+      },
+      { replace: true },
+    )
+  const userFilter = useCallback(
+    (user: User) => (!userBranch || String(user.branchId) === userBranch) && (!userRole || user.roleId === userRole),
+    [userBranch, userRole],
+  )
+  const roleFilter = useCallback((role: Role) => !managedBy || role.parentRoleId === managedBy, [managedBy])
   const roleName = (id: string | null) => roles.data?.find((role) => role.id === id)?.name ?? ""
   // Counted on the same values as the grids' columns, so a tab's count matches the rows its grid shows.
   const matches = (values: (string | number)[]) => !search || values.join("\n").toLowerCase().includes(search)
   const userMatches = users.data?.filter((user) =>
+    userFilter(user) &&
     matches([user.name, user.email, user.roleName, user.branchName, user.isDeleted ? "Inactive" : "Active", user.createdAt]),
   ).length
   const roleMatches = roles.data?.filter((role) =>
+    roleFilter(role) &&
     matches([
       role.name,
       roleName(role.parentRoleId) || "—",
@@ -170,6 +198,10 @@ export function AdminPage() {
       const q = params.get("q")
       // Product sync searches by SKU on its own (`?sku=`); a leftover `q` would send it straight back to a tab with matches.
       if (q && id !== "product-sync") next.set("q", q)
+      for (const name of ["userBranch", "userRole", "managedBy"]) {
+        const value = params.get(name)
+        if (value) next.set(name, value)
+      }
       return next
     })
 
@@ -246,7 +278,40 @@ export function AdminPage() {
 
         <div className="min-w-0">
           {active?.id === "users" && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <Select value={userBranch ?? "all"} onValueChange={(value) => setFilters({ userBranch: value === "all" ? null : value })}>
+                <SelectTrigger className={cn(glass, "h-10")} aria-label="Branch">
+                  <span className="text-muted-foreground">Branch:</span>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any</SelectItem>
+                  {branches.data?.map((branch) => (
+                    <SelectItem key={branch.id} value={String(branch.id)}>
+                      {branch.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={userRole ?? "all"} onValueChange={(value) => setFilters({ userRole: value === "all" ? null : value })}>
+                <SelectTrigger className={cn(glass, "h-10")} aria-label="Role">
+                  <span className="text-muted-foreground">Role:</span>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any</SelectItem>
+                  {roles.data?.map((role) => (
+                    <SelectItem key={role.id} value={role.id}>
+                      {role.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {active?.id === "users" && (
             <DataGrid
+              rowFilter={userFilter}
               columns={userColumns}
               query={users}
               label="users"
@@ -269,7 +334,28 @@ export function AdminPage() {
           )}
 
           {active?.id === "roles" && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <Select value={managedBy ?? "all"} onValueChange={(value) => setFilters({ managedBy: value === "all" ? null : value })}>
+                <SelectTrigger className={cn(glass, "h-10")} aria-label="Managed by">
+                  <span className="text-muted-foreground">Managed by:</span>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any</SelectItem>
+                  {roles.data
+                    ?.filter((role) => roles.data.some((child) => child.parentRoleId === role.id))
+                    .map((role) => (
+                      <SelectItem key={role.id} value={role.id}>
+                        {role.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {active?.id === "roles" && (
             <DataGrid
+              rowFilter={roleFilter}
               columns={roleColumns}
               query={roles}
               label="roles"

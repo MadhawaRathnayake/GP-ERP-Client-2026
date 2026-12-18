@@ -131,7 +131,7 @@ export function CreateCustomerPage() {
       back={{ to: "/customers", label: "Customers" }}
       pending={createCustomer.isPending}
       onSubmit={(customer) =>
-        createCustomer.mutate(customer, { onSuccess: (created) => navigate(`/customers/${created.id}`) })
+        createCustomer.mutate(customer, { onSuccess: (created) => navigate(`/customers/${created.id}`, { replace: true }) })
       }
     />
   )

@@ -34,7 +34,7 @@ export function EditCustomerPage() {
           pending={updateCustomer.isPending}
           customer={customer.data}
           onSubmit={(changes) =>
-            updateCustomer.mutate({ id, ...changes }, { onSuccess: () => navigate(`/customers/${id}`) })
+            updateCustomer.mutate({ id, ...changes }, { onSuccess: () => navigate(`/customers/${id}`, { replace: true }) })
           }
         />
       )}

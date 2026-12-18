@@ -81,15 +81,19 @@ export function WarrantyInvoicesPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Warranty invoices</h1>
         <SearchInput placeholder="Search invoice no., troubleshoot no., customer, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         <ListWindowInfo loaded={invoices.data?.length} total={count.data} label="warranty invoices" />
       </TopBarActions>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Warranty invoices</h1>
+        <p className="text-sm text-muted-foreground">Replacement units issued for confirmed warranty claims, and any fee.</p>
+      </div>
+
       <DataGrid
         columns={columns}
         query={invoices}

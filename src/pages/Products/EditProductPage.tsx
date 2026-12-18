@@ -34,7 +34,7 @@ export function EditProductPage() {
           pending={updateProduct.isPending}
           product={product.data}
           onSubmit={(changes) =>
-            updateProduct.mutate({ id, ...changes }, { onSuccess: () => navigate(`/products/${id}`) })
+            updateProduct.mutate({ id, ...changes }, { onSuccess: () => navigate(`/products/${id}`, { replace: true }) })
           }
         />
       )}

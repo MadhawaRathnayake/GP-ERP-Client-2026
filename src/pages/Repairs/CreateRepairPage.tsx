@@ -128,7 +128,7 @@ export function CreateRepairPage() {
       // The technician who took the item in is the first guess; the note's observations start the error description.
       suggested={{ technicianId: saved.receivedById, errorDescription: saved.initialObservations ?? "" }}
       onSubmit={(fields) =>
-        createRepair.mutate({ ...fields, repairReceivedNoteId: saved.id }, { onSuccess: (created) => navigate(`/repairs/${created.id}`) })
+        createRepair.mutate({ ...fields, repairReceivedNoteId: saved.id }, { onSuccess: (created) => navigate(`/repairs/${created.id}`, { replace: true }) })
       }
     />
   )

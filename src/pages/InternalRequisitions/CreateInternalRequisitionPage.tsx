@@ -70,7 +70,7 @@ export function CreateInternalRequisitionPage() {
         submitLabel="Create"
         pending={createRequisition.isPending}
         onSubmit={(requisition) =>
-          createRequisition.mutateAsync(requisition).then((created) => navigate(`/internal-requisitions/${created.id}`))
+          createRequisition.mutateAsync(requisition).then((created) => navigate(`/internal-requisitions/${created.id}`, { replace: true }))
         }
       />
     </div>

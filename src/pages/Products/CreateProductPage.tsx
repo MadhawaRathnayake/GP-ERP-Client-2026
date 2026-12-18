@@ -92,7 +92,7 @@ export function CreateProductPage() {
       back={{ to: "/products", label: "Products" }}
       pending={createProduct.isPending}
       onSubmit={(product) =>
-        createProduct.mutate(product, { onSuccess: (created) => navigate(`/products/${created.id}`) })
+        createProduct.mutate(product, { onSuccess: (created) => navigate(`/products/${created.id}`, { replace: true }) })
       }
     />
   )

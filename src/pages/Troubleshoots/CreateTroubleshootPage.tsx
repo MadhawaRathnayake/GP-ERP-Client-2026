@@ -128,7 +128,7 @@ export function CreateTroubleshootPage() {
       submitLabel="Create"
       back={{ to: "/troubleshoots", label: "Troubleshoots" }}
       pending={createTroubleshoot.isPending}
-      onSubmit={(troubleshoot) => createTroubleshoot.mutate(troubleshoot, { onSuccess: (created) => navigate(`/troubleshoots/${created.id}`) })}
+      onSubmit={(troubleshoot) => createTroubleshoot.mutate(troubleshoot, { onSuccess: (created) => navigate(`/troubleshoots/${created.id}`, { replace: true }) })}
     />
   )
 }

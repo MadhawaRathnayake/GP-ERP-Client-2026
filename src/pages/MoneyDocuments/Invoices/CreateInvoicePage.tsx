@@ -144,7 +144,7 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
       onSubmit={(fields) =>
         createInvoice
           .mutateAsync({ quotationId: quotation.data.id, ...fields })
-          .then((created) => navigate(`/invoices/${created.id}`))
+          .then((created) => navigate(`/invoices/${created.id}`, { replace: true }))
       }
     />
   )
@@ -170,7 +170,7 @@ function CreateDirect() {
       quoted={null}
       lines={[]}
       onSubmit={(fields, header) =>
-        createInvoice.mutateAsync({ ...header, ...fields }).then((created) => navigate(`/invoices/${created.id}`))
+        createInvoice.mutateAsync({ ...header, ...fields }).then((created) => navigate(`/invoices/${created.id}`, { replace: true }))
       }
     />
   )

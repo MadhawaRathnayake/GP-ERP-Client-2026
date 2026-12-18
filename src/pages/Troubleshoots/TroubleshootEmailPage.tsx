@@ -94,7 +94,7 @@ function EmailForm({ troubleshoot, draft, back }: EmailFormProps) {
   const submit = (values: EmailValues) =>
     send.mutate(
       { id: troubleshoot.id, to: values.to.toLowerCase(), cc: splitEmails(values.cc), subject: values.subject, body: values.body },
-      { onSuccess: () => navigate(back.to) },
+      { onSuccess: () => navigate(back.to, { replace: true }) },
     )
 
   return (

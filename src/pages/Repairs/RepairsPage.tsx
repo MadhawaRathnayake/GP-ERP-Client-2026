@@ -106,15 +106,19 @@ export function RepairsPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Repairs</h1>
         <SearchInput placeholder="Search repair no., RRN no., customer, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         <ListWindowInfo loaded={repairs.data?.length} total={count.data} label="repairs" />
       </TopBarActions>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Repairs</h1>
+        <p className="text-sm text-muted-foreground">The work done on items brought in: parts, service charge, then the repair invoice.</p>
+      </div>
+
       <DataGrid
         columns={columns}
         query={repairs}

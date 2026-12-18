@@ -99,16 +99,20 @@ export function RepairReceivedNotesPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-5">
       <TopBarActions>
-        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Repair received notes</h1>
         <SearchInput placeholder="Search RRN no., customer, who brought it, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
         {can("REPAIR_RECEIVED_NOTES.CREATE") && <TopBarButton tone="main" to="/repair-received-notes/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={notes.data?.length} total={count.data} label="repair received notes" />
       </TopBarActions>
+
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Repair received notes</h1>
+        <p className="text-sm text-muted-foreground">Items customers bring in for repair. Confirm one, then create its repair.</p>
+      </div>
+
       <DataGrid
         columns={columns}
         query={notes}
