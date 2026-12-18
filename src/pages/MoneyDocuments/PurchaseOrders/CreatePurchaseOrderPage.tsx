@@ -31,6 +31,16 @@ import { SupplierPicker } from "@/pages/Suppliers/SupplierPicker"
 import { useCreatePurchaseOrder } from "./api"
 import { company, deliverTo, type PurchaseOrder, type PurchaseOrderFields } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // The preview sums of lines.ts, with the unit price typed on the line.
 const amountsOf = (line: Pick<LineValues, "quantity" | "unitPrice" | "discount" | "discountType">, vatRate: number) =>
   lineAmounts({ ...line, price: Number(line.unitPrice) || 0, specialPrice: "" }, vatRate)
@@ -268,190 +278,174 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
           </ol>
         </div>
 
-        <Card className="gap-0 overflow-hidden py-0 shadow-card">
-          <div className="h-1.5 bg-primary" />
-          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
-            {/* Letterhead: the logo and company on the left, the order's details on the right. */}
-            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-              <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
-                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  {company.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </address>
-              </div>
-              <div className="w-full sm:w-80">
-                <h2 className="mb-3 text-base font-semibold tracking-widest">PURCHASE ORDER</h2>
-                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">
-                    Date
-                    <RequiredMark />
-                  </dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="purchaseOrderDate"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input type="date" aria-label="Date" className={fillable} {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  <dt className="text-muted-foreground">PO No.</dt>
-                  <dd className={cn("text-right", !order && "text-muted-foreground")}>{order?.purchaseOrderNumber ?? "Given when saved"}</dd>
-                  <dt className="text-muted-foreground">IR No.</dt>
-                  <dd className="text-right">{requisition?.internalRequisitionNumber ?? order?.internalRequisition?.internalRequisitionNumber ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Supplier Code</dt>
-                  <dd className={cn("text-right", !supplier && "text-muted-foreground")}>{supplier?.code ?? "—"}</dd>
-                </dl>
-              </div>
-            </div>
+        <div className="relative pt-3">
+          <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+            <div className={backCardFadeClass} />
+          </div>
 
-            {/* Supplier on the left, Deliver To on the right, as on the printed PO. */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="supplierId"
-                render={({ field }) => (
-                  <FormItem
-                    className={cn(
-                      "gap-3 rounded-lg p-4",
-                      supplier ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
-                    )}
-                  >
-                    <FormLabel className="font-semibold">
-                      Supplier
+          <Card className={glassCardClass}>
+            <div className={glassEdgeClass} />
+            <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+              {/* Letterhead: the logo and company on the left, the order's details on the right. */}
+              <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+                <div className="space-y-4">
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                    {company.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </address>
+                </div>
+                <div className="w-full sm:w-80">
+                  <h2 className="mb-3 text-base font-semibold tracking-widest">PURCHASE ORDER</h2>
+                  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+                    <dt className="text-muted-foreground">
+                      Date
                       <RequiredMark />
-                    </FormLabel>
-                    <FormControl>
-                      <SupplierPicker
-                        ref={field.ref}
-                        value={field.value}
-                        onChange={field.onChange}
-                        saved={savedSupplier}
-                        className={cn(fillable, supplier && "h-auto py-1.5 text-base font-semibold")}
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="purchaseOrderDate"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input type="date" aria-label="Date" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
                       />
-                    </FormControl>
-                    <FormMessage />
-                    {supplier && (
-                      <div className="space-y-0.5 text-sm leading-relaxed">
-                        <p>{[supplier.city, addressCountry(supplier.country)].filter(Boolean).join(", ") || <span className="text-muted-foreground">No address</span>}</p>
-                        {supplier.email && <p>{supplier.email}</p>}
-                        <p>{supplier.phones.join(" / ") || <span className="text-muted-foreground">No phone</span>}</p>
-                      </div>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <div className="space-y-1 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
-                <p className="font-semibold">Deliver To</p>
-                {deliverTo.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
+                    </dd>
+                    <dt className="text-muted-foreground">PO No.</dt>
+                    <dd className={cn("text-right", !order && "text-muted-foreground")}>{order?.purchaseOrderNumber ?? "Given when saved"}</dd>
+                    <dt className="text-muted-foreground">IR No.</dt>
+                    <dd className="text-right">{requisition?.internalRequisitionNumber ?? order?.internalRequisition?.internalRequisitionNumber ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Supplier Code</dt>
+                    <dd className={cn("text-right", !supplier && "text-muted-foreground")}>{supplier?.code ?? "—"}</dd>
+                  </dl>
+                </div>
               </div>
-            </div>
 
-            <div>
-              <div className="overflow-x-auto">
-                <Table className="min-w-[56rem]">
-                  <TableHeader className="bg-muted/50">
-                    <TableRow>
-                      <TableHead className="w-10 text-center">#</TableHead>
-                      <TableHead>Item description</TableHead>
-                      <TableHead className="text-center">Image</TableHead>
-                      <TableHead className="text-right">Available qty</TableHead>
-                      <TableHead>Qty</TableHead>
-                      <TableHead>Unit price</TableHead>
-                      <TableHead>Discount</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {lines.fields.map((line, index) => {
-                      const product = lineProduct(line.productId)
-                      const irQuantity = requisition?.items.find((item) => item.productId === line.productId)?.quantity
-                      return (
-                        <TableRow key={line.id} className="align-top [&>td]:py-3">
-                          <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
-                          <TableCell className="max-w-64 pt-4 whitespace-normal">
-                            <p className="font-medium">{line.title}</p>
-                            <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
-                          </TableCell>
-                          <TableCell>
-                            <span className="flex justify-center">
-                              <ProductThumbnail src={product.imageUrl} alt={line.title} />
-                            </span>
-                          </TableCell>
-                          <TableCell className="pt-5 text-right tabular-nums">
-                            <p>{product.available ?? "—"}</p>
-                            {product.onHand.map((level) => (
-                              <p key={level.warehouseId} className="text-xs text-muted-foreground">
-                                {warehouseName(level.warehouseId)} {level.onHand}
-                              </p>
-                            ))}
-                          </TableCell>
-                          <TableCell>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.quantity`}
-                              render={({ field }) => (
-                                <FormItem className="w-24">
-                                  <FormControl>
-                                    <Input
-                                      className={cn(fillable, "w-full text-right")}
-                                      inputMode="numeric"
-                                      aria-label="Qty"
-                                      {...field}
-                                      onFocus={(event) => event.currentTarget.select()}
-                                      onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                  {irQuantity !== undefined && <p className="text-right text-xs text-muted-foreground">IR: {irQuantity}</p>}
-                                </FormItem>
-                              )}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.unitPrice`}
-                              render={({ field }) => (
-                                <FormItem className="w-32">
-                                  <FormControl>
-                                    <Input className={cn(fillable, "w-full text-right")} inputMode="decimal" placeholder="0.00"
-                                      aria-label="Unit price"
-                                      {...field}
-                                      // The form keeps the plain amount; the box shows it with commas.
-                                      value={withCommas(field.value)}
-                                      onChange={(event) => field.onChange(plainAmount(event.target.value))}
-                                      onFocus={(event) => event.currentTarget.select()}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1">
+              {/* Supplier on the left, Deliver To on the right, as on the printed PO. */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="supplierId"
+                  render={({ field }) => (
+                    <FormItem
+                      className={cn(
+                        "gap-3 rounded-lg p-4",
+                        supplier ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
+                      )}
+                    >
+                      <FormLabel className="font-semibold">
+                        Supplier
+                        <RequiredMark />
+                      </FormLabel>
+                      <FormControl>
+                        <SupplierPicker
+                          ref={field.ref}
+                          value={field.value}
+                          onChange={field.onChange}
+                          saved={savedSupplier}
+                          className={cn(fillable, supplier && "h-auto py-1.5 text-base font-semibold")}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                      {supplier && (
+                        <div className="space-y-0.5 text-sm leading-relaxed">
+                          <p>{[supplier.city, addressCountry(supplier.country)].filter(Boolean).join(", ") || <span className="text-muted-foreground">No address</span>}</p>
+                          {supplier.email && <p>{supplier.email}</p>}
+                          <p>{supplier.phones.join(" / ") || <span className="text-muted-foreground">No phone</span>}</p>
+                        </div>
+                      )}
+                    </FormItem>
+                  )}
+                />
+                <div className="space-y-1 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
+                  <p className="font-semibold">Deliver To</p>
+                  {deliverTo.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[56rem]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead>Item description</TableHead>
+                        <TableHead className="text-center">Image</TableHead>
+                        <TableHead className="text-right">Available qty</TableHead>
+                        <TableHead>Qty</TableHead>
+                        <TableHead>Unit price</TableHead>
+                        <TableHead>Discount</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {lines.fields.map((line, index) => {
+                        const product = lineProduct(line.productId)
+                        const irQuantity = requisition?.items.find((item) => item.productId === line.productId)?.quantity
+                        return (
+                          <TableRow key={line.id} className="align-top [&>td]:py-3">
+                            <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
+                            <TableCell className="max-w-64 pt-4 whitespace-normal">
+                              <p className="font-medium">{line.title}</p>
+                              <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
+                            </TableCell>
+                            <TableCell>
+                              <span className="flex justify-center">
+                                <ProductThumbnail src={product.imageUrl} alt={line.title} />
+                              </span>
+                            </TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums">
+                              <p>{product.available ?? "—"}</p>
+                              {product.onHand.map((level) => (
+                                <p key={level.warehouseId} className="text-xs text-muted-foreground">
+                                  {warehouseName(level.warehouseId)} {level.onHand}
+                                </p>
+                              ))}
+                            </TableCell>
+                            <TableCell>
                               <FormField
                                 control={form.control}
-                                name={`lines.${index}.discount`}
+                                name={`lines.${index}.quantity`}
                                 render={({ field }) => (
                                   <FormItem className="w-24">
                                     <FormControl>
-                                      <Input className={cn(fillable, "w-full text-right")} inputMode="decimal" placeholder="0"
-                                        aria-label="Discount"
+                                      <Input
+                                        className={cn(fillable, "w-full text-right")}
+                                        inputMode="numeric"
+                                        aria-label="Qty"
                                         {...field}
+                                        onFocus={(event) => event.currentTarget.select()}
+                                        onChange={(event) => field.onChange(event.target.value.replace(/\D/g, ""))}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                    {irQuantity !== undefined && <p className="text-right text-xs text-muted-foreground">IR: {irQuantity}</p>}
+                                  </FormItem>
+                                )}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <FormField
+                                control={form.control}
+                                name={`lines.${index}.unitPrice`}
+                                render={({ field }) => (
+                                  <FormItem className="w-32">
+                                    <FormControl>
+                                      <Input className={cn(fillable, "w-full text-right")} inputMode="decimal" placeholder="0.00"
+                                        aria-label="Unit price"
+                                        {...field}
+                                        // The form keeps the plain amount; the box shows it with commas.
                                         value={withCommas(field.value)}
                                         onChange={(event) => field.onChange(plainAmount(event.target.value))}
                                         onFocus={(event) => event.currentTarget.select()}
@@ -461,100 +455,122 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                                   </FormItem>
                                 )}
                               />
-                              <FormField
-                                control={form.control}
-                                name={`lines.${index}.discountType`}
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <Select
-                                      value={field.value}
-                                      onValueChange={(value) => {
-                                        field.onChange(value)
-                                        void form.trigger(`lines.${index}.discount`)
-                                      }}
-                                    >
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <FormField
+                                  control={form.control}
+                                  name={`lines.${index}.discount`}
+                                  render={({ field }) => (
+                                    <FormItem className="w-24">
                                       <FormControl>
-                                        <SelectTrigger aria-label="Discount type">
-                                          <SelectValue />
-                                        </SelectTrigger>
+                                        <Input className={cn(fillable, "w-full text-right")} inputMode="decimal" placeholder="0"
+                                          aria-label="Discount"
+                                          {...field}
+                                          value={withCommas(field.value)}
+                                          onChange={(event) => field.onChange(plainAmount(event.target.value))}
+                                          onFocus={(event) => event.currentTarget.select()}
+                                        />
                                       </FormControl>
-                                      <SelectContent>
-                                        <SelectItem value="percentage">%</SelectItem>
-                                        <SelectItem value="fixed">Rs.</SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  </FormItem>
-                                )}
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell className="pt-5 text-right tabular-nums">{amounts[index] && format.money(amounts[index].total)}</TableCell>
-                          <TableCell className="pt-3.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:text-destructive"
-                              aria-label={`Remove ${line.sku}`}
-                              onClick={() => lines.remove(index)}
-                            >
-                              <XIcon />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {linesError && (
-                <p role="alert" className="mt-2 text-sm text-destructive">
-                  {linesError}
-                </p>
-              )}
-              {/* Only the IR's own products can come back; a PO adds nothing else. */}
-              {removed.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-4 py-3">
-                  <span className="text-muted-foreground">Removed from the IR&apos;s products:</span>
-                  {removed.map((item) => (
-                    <Button key={item.productId} type="button" variant="outline" size="sm" onClick={() => lines.append(requisitionLine(item))}>
-                      <PlusIcon />
-                      {item.product.sku}
-                    </Button>
-                  ))}
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                                <FormField
+                                  control={form.control}
+                                  name={`lines.${index}.discountType`}
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <Select
+                                        value={field.value}
+                                        onValueChange={(value) => {
+                                          field.onChange(value)
+                                          void form.trigger(`lines.${index}.discount`)
+                                        }}
+                                      >
+                                        <FormControl>
+                                          <SelectTrigger aria-label="Discount type">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          <SelectItem value="percentage">%</SelectItem>
+                                          <SelectItem value="fixed">Rs.</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                            </TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums">{amounts[index] && format.money(amounts[index].total)}</TableCell>
+                            <TableCell className="pt-3.5">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:text-destructive"
+                                aria-label={`Remove ${line.sku}`}
+                                onClick={() => lines.remove(index)}
+                              >
+                                <XIcon />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
                 </div>
-              )}
-            </div>
-
-            {/* Comments (printed) on the left, the preview totals on the right, as on the printed PO. */}
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-              <FormField
-                control={form.control}
-                name="comments"
-                render={({ field }) => (
-                  <FormItem className="w-full max-w-md">
-                    <FormLabel className="font-semibold">Comments or special instructions</FormLabel>
-                    <FormControl>
-                      <Textarea rows={3} maxLength={2000} placeholder="e.g. Deliver before 10 a.m." className={fillable} {...field} />
-                    </FormControl>
-                    <p className="text-xs text-muted-foreground">Printed on the purchase order.</p>
-                    <FormMessage />
-                  </FormItem>
+                {linesError && (
+                  <p role="alert" className="mt-2 text-sm text-destructive">
+                    {linesError}
+                  </p>
                 )}
-              />
-              <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-right">
-                {totals.map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="tabular-nums">{format.money(value)}</dd>
+                {/* Only the IR's own products can come back; a PO adds nothing else. */}
+                {removed.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-4 py-3">
+                    <span className="text-muted-foreground">Removed from the IR&apos;s products:</span>
+                    {removed.map((item) => (
+                      <Button key={item.productId} type="button" variant="outline" size="sm" onClick={() => lines.append(requisitionLine(item))}>
+                        <PlusIcon />
+                        {item.product.sku}
+                      </Button>
+                    ))}
                   </div>
-                ))}
-                <dt className="border-t pt-2 text-base font-semibold">Total</dt>
-                <dd className="border-t pt-2 text-base font-semibold tabular-nums">{format.money(sum((line) => line.total))}</dd>
-              </dl>
+                )}
+              </div>
+
+              {/* Comments (printed) on the left, the preview totals on the right, as on the printed PO. */}
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+                <FormField
+                  control={form.control}
+                  name="comments"
+                  render={({ field }) => (
+                    <FormItem className="w-full max-w-md">
+                      <FormLabel className="font-semibold">Comments or special instructions</FormLabel>
+                      <FormControl>
+                        <Textarea rows={3} maxLength={2000} placeholder="e.g. Deliver before 10 a.m." className={fillable} {...field} />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">Printed on the purchase order.</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-right">
+                  {totals.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="tabular-nums">{format.money(value)}</dd>
+                    </div>
+                  ))}
+                  <dt className="border-t pt-2 text-base font-semibold">Total</dt>
+                  <dd className="border-t pt-2 text-base font-semibold tabular-nums">{format.money(sum((line) => line.total))}</dd>
+                </dl>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         {/* Not printed: for staff, like the detail page's card under the sheet. */}
         <Card className="gap-0 p-5 shadow-card">

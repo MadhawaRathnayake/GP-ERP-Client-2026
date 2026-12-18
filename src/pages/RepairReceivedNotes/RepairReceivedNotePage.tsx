@@ -33,6 +33,16 @@ import {
   type RepairReceivedNote,
 } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const statusTones: Record<RepairReceivedNote["status"], PillTone> = {
   received: "info",
   repairConfirmed: "good",
@@ -145,152 +155,157 @@ export function RepairReceivedNotePage() {
         <LifecycleBar steps={jobLifecycle({ ...note, receivedBy: note.receivedBy.name })} label={statusLabels[status]} />
       </Card>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand(status))} />
-        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          {/* Letterhead, as on the printed note: the logo and the company on the left; the note's details, the customer
-              and who brought it in on the right. */}
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="space-y-4">
-              <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
-              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                {company.map((line) => (
-                  <span key={line} className="block">
-                    {line}
-                  </span>
-                ))}
-              </address>
-            </div>
-            <div className="space-y-4 sm:w-80">
-              <div>
-                <h2 className="mb-2 text-base font-semibold tracking-wide">REPAIR RECEIVED NOTE</h2>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">Date Received</dt>
-                  <dd className="text-right">{format.dateTime(note.receivedAt)}</dd>
-                  <dt className="text-muted-foreground">RRN No #</dt>
-                  <dd className="text-right">{number}</dd>
-                  <dt className="text-muted-foreground">Received By (Technician)</dt>
-                  <dd className="text-right">{note.receivedBy.name}</dd>
-                  {note.oldInvoiceNumber && (
-                    <>
-                      <dt className="text-muted-foreground">Invoice No</dt>
-                      <dd className="text-right">
-                        {note.oldInvoiceId ? (
-                          <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
-                            {note.oldInvoiceNumber}
-                          </DocumentLink>
-                        ) : (
-                          note.oldInvoiceNumber
-                        )}
-                      </dd>
-                    </>
-                  )}
-                </dl>
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand(status))}>
+          <div className={backCardFadeClass} />
+        </div>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+            {/* Letterhead, as on the printed note: the logo and the company on the left; the note's details, the customer
+                and who brought it in on the right. */}
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="space-y-4">
+                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                  {company.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </address>
               </div>
-              <div>
-                <p className="mb-1.5 text-xs text-muted-foreground">Customer Details</p>
-                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                  {note.customer ? (
-                    <>
-                      <p className="font-medium">
-                        <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
-                          {note.customer.code}
-                        </DocumentLink>{" "}
-                        {note.customer.name}
-                      </p>
-                      {customerAddress && <p>{customerAddress}</p>}
-                      <Phones phones={note.customer.phones} />
-                      <Email email={note.customer.email} />
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-medium">{note.customerName}</p>
-                      {note.customerAddress && <p>{note.customerAddress}</p>}
-                      <Phones phones={note.customerPhone ? [note.customerPhone] : []} />
-                      <Email email={note.customerEmail} />
-                    </>
-                  )}
-                </div>
-              </div>
-              {/* Someone other than the customer brought it in: who, in case the claim is questioned. */}
-              {note.requesterName && (
+              <div className="space-y-4 sm:w-80">
                 <div>
-                  <p className="mb-1.5 text-xs text-muted-foreground">Brought In By</p>
+                  <h2 className="mb-2 text-base font-semibold tracking-wide">REPAIR RECEIVED NOTE</h2>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Date Received</dt>
+                    <dd className="text-right">{format.dateTime(note.receivedAt)}</dd>
+                    <dt className="text-muted-foreground">RRN No #</dt>
+                    <dd className="text-right">{number}</dd>
+                    <dt className="text-muted-foreground">Received By (Technician)</dt>
+                    <dd className="text-right">{note.receivedBy.name}</dd>
+                    {note.oldInvoiceNumber && (
+                      <>
+                        <dt className="text-muted-foreground">Invoice No</dt>
+                        <dd className="text-right">
+                          {note.oldInvoiceId ? (
+                            <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
+                              {note.oldInvoiceNumber}
+                            </DocumentLink>
+                          ) : (
+                            note.oldInvoiceNumber
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                </div>
+                <div>
+                  <p className="mb-1.5 text-xs text-muted-foreground">Customer Details</p>
                   <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                    <p className="font-medium">{note.requesterName}</p>
-                    {note.requesterAddress && <p>{note.requesterAddress}</p>}
-                    <Phones phones={note.requesterPhone ? [note.requesterPhone] : []} />
-                    {note.requesterNote && <p className="whitespace-pre-line">{note.requesterNote}</p>}
+                    {note.customer ? (
+                      <>
+                        <p className="font-medium">
+                          <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
+                            {note.customer.code}
+                          </DocumentLink>{" "}
+                          {note.customer.name}
+                        </p>
+                        {customerAddress && <p>{customerAddress}</p>}
+                        <Phones phones={note.customer.phones} />
+                        <Email email={note.customer.email} />
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium">{note.customerName}</p>
+                        {note.customerAddress && <p>{note.customerAddress}</p>}
+                        <Phones phones={note.customerPhone ? [note.customerPhone] : []} />
+                        <Email email={note.customerEmail} />
+                      </>
+                    )}
                   </div>
                 </div>
+                {/* Someone other than the customer brought it in: who, in case the claim is questioned. */}
+                {note.requesterName && (
+                  <div>
+                    <p className="mb-1.5 text-xs text-muted-foreground">Brought In By</p>
+                    <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                      <p className="font-medium">{note.requesterName}</p>
+                      {note.requesterAddress && <p>{note.requesterAddress}</p>}
+                      <Phones phones={note.requesterPhone ? [note.requesterPhone] : []} />
+                      {note.requesterNote && <p className="whitespace-pre-line">{note.requesterNote}</p>}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* The printed note's items, with each unit's warranty besides. Only this table scrolls sideways on a phone. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[48rem] border-y text-xs">
+                <thead className="border-b font-semibold">
+                  <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-left">
+                    <th className="w-10 text-center!">#</th>
+                    <th>SKU</th>
+                    <th>Model</th>
+                    <th>Category</th>
+                    <th>Serial No.</th>
+                    <th>Warranty</th>
+                    <th>Accessories</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {note.items.map((item) => {
+                    const warrantyEnd = item.serialItem?.warrantyEndsAt ?? null
+                    return (
+                      <tr key={item.id} className="border-b align-top last:border-b-0 [&>td]:px-2 [&>td]:py-3">
+                        <td className="text-center">{item.lineNo}</td>
+                        <td>{item.product?.sku ?? "N/A"}</td>
+                        <td className="whitespace-normal">{item.model}</td>
+                        <td>{item.category ?? "N/A"}</td>
+                        <td>
+                          {item.serialItemId ? (
+                            <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${item.serialItemId}`}>
+                              {item.serialNumber}
+                            </DocumentLink>
+                          ) : (
+                            <span className="font-mono">{item.serialNumber ?? "N/A"}</span>
+                          )}
+                        </td>
+                        <td>
+                          {warrantyEnd === null ? (
+                            <span className="text-muted-foreground">{item.serialItem ? "No warranty" : "Unknown"}</span>
+                          ) : warrantyEnd >= today ? (
+                            <StatusPill tone="good" dot>
+                              Until {format.date(warrantyEnd)}
+                            </StatusPill>
+                          ) : (
+                            <StatusPill tone="bad" dot>
+                              Ended {format.date(warrantyEnd)}
+                            </StatusPill>
+                          )}
+                        </td>
+                        <td className="whitespace-pre-line">{item.accessoriesReceived ?? "N/A"}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="space-y-1 text-xs">
+              <p className="font-semibold">Initial Observations</p>
+              {observations.length > 0 ? (
+                observations.map((line, index) => <p key={index}>* {line}</p>)
+              ) : (
+                <p className="text-muted-foreground">None recorded.</p>
               )}
             </div>
           </div>
-
-          {/* The printed note's items, with each unit's warranty besides. Only this table scrolls sideways on a phone. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] border-y text-xs">
-              <thead className="border-b font-semibold">
-                <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-left">
-                  <th className="w-10 text-center!">#</th>
-                  <th>SKU</th>
-                  <th>Model</th>
-                  <th>Category</th>
-                  <th>Serial No.</th>
-                  <th>Warranty</th>
-                  <th>Accessories</th>
-                </tr>
-              </thead>
-              <tbody>
-                {note.items.map((item) => {
-                  const warrantyEnd = item.serialItem?.warrantyEndsAt ?? null
-                  return (
-                    <tr key={item.id} className="border-b align-top last:border-b-0 [&>td]:px-2 [&>td]:py-3">
-                      <td className="text-center">{item.lineNo}</td>
-                      <td>{item.product?.sku ?? "N/A"}</td>
-                      <td className="whitespace-normal">{item.model}</td>
-                      <td>{item.category ?? "N/A"}</td>
-                      <td>
-                        {item.serialItemId ? (
-                          <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${item.serialItemId}`}>
-                            {item.serialNumber}
-                          </DocumentLink>
-                        ) : (
-                          <span className="font-mono">{item.serialNumber ?? "N/A"}</span>
-                        )}
-                      </td>
-                      <td>
-                        {warrantyEnd === null ? (
-                          <span className="text-muted-foreground">{item.serialItem ? "No warranty" : "Unknown"}</span>
-                        ) : warrantyEnd >= today ? (
-                          <StatusPill tone="good" dot>
-                            Until {format.date(warrantyEnd)}
-                          </StatusPill>
-                        ) : (
-                          <StatusPill tone="bad" dot>
-                            Ended {format.date(warrantyEnd)}
-                          </StatusPill>
-                        )}
-                      </td>
-                      <td className="whitespace-pre-line">{item.accessoriesReceived ?? "N/A"}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="space-y-1 text-xs">
-            <p className="font-semibold">Initial Observations</p>
-            {observations.length > 0 ? (
-              observations.map((line, index) => <p key={index}>* {line}</p>)
-            ) : (
-              <p className="text-muted-foreground">None recorded.</p>
-            )}
-          </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
       {/* What the printed note leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

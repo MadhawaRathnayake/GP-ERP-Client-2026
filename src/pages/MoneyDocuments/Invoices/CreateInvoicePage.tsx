@@ -40,6 +40,16 @@ import {
   type QuotationLine,
 } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const schema = z
   .object({
     customerId: z.string().min(1, "Choose a customer"),
@@ -377,159 +387,189 @@ function InvoiceSheet({
     : ""
 
   return (
-    <Card className="gap-0 overflow-hidden py-0 shadow-card">
-      <div className="h-1.5 bg-primary" />
-      <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-        <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
-        <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
+    <div className="relative pt-3">
+      <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+        <div className={backCardFadeClass} />
+      </div>
 
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <SheetRow label="Date of Invoice" boxed>
-            <span className="text-muted-foreground">Set when finalized</span>
-          </SheetRow>
-          <SheetRow label="Tax Invoice No." boxed>
-            <span className="text-muted-foreground">Given when saved</span>
-          </SheetRow>
-        </div>
+      <Card className={glassCardClass}>
+        <div className={glassEdgeClass} />
+        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+          <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+          <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
 
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <div className="space-y-0.5 leading-relaxed rounded-md border border-foreground/60 p-3">
-            <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
-            <p className="font-semibold">Gunda Power (Pvt) Ltd</p>
-            <p>No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka</p>
-            <p>0112 805 005 / 0761 399 060 / 0761 399 063</p>
-            <p>info@gundapower.com</p>
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <SheetRow label="Date of Invoice" boxed>
+              <span className="text-muted-foreground">Set when finalized</span>
+            </SheetRow>
+            <SheetRow label="Tax Invoice No." boxed>
+              <span className="text-muted-foreground">Given when saved</span>
+            </SheetRow>
           </div>
-          {header ? (
-            <div className="space-y-2 rounded-md border border-foreground/60 p-3">
-              <p className="text-xs text-muted-foreground">Customer</p>
-              <p className="font-semibold">{header.customer.name}</p>
-              <CustomerContact customer={customer} commissioned={cached?.isCommissioned} address={address} />
+
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div className="space-y-0.5 leading-relaxed rounded-md border border-foreground/60 p-3">
+              <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
+              <p className="font-semibold">Gunda Power (Pvt) Ltd</p>
+              <p>No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka</p>
+              <p>0112 805 005 / 0761 399 060 / 0761 399 063</p>
+              <p>info@gundapower.com</p>
             </div>
-          ) : (
-            <FormField
-              control={form.control}
-              name="customerId"
-              render={({ field }) => (
-                // A click anywhere on the box opens the customer picker (its button keeps keyboard use).
-                <FormItem
-                  className="cursor-pointer gap-2 rounded-md border border-foreground/60 bg-muted/40 p-3 transition-colors hover:bg-muted/70"
-                  onClick={(event) => {
-                    if (!(event.target as HTMLElement).closest("button, a")) event.currentTarget.querySelector("button")?.click()
-                  }}
-                >
-                  <FormLabel className="text-xs font-normal text-muted-foreground">
-                    Customer
-                    <RequiredMark />
-                  </FormLabel>
-                  <FormControl>
-                    <CustomerPicker
-                      ref={field.ref}
-                      value={field.value}
-                      onChange={field.onChange}
-                      className={cn(fillable, customer && "h-auto py-1.5 font-semibold")}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                  <CustomerContact customer={customer} commissioned={cached?.isCommissioned} address={address} />
-                </FormItem>
-              )}
-            />
-          )}
-        </div>
+            {header ? (
+              <div className="space-y-2 rounded-md border border-foreground/60 p-3">
+                <p className="text-xs text-muted-foreground">Customer</p>
+                <p className="font-semibold">{header.customer.name}</p>
+                <CustomerContact customer={customer} commissioned={cached?.isCommissioned} address={address} />
+              </div>
+            ) : (
+              <FormField
+                control={form.control}
+                name="customerId"
+                render={({ field }) => (
+                  // A click anywhere on the box opens the customer picker (its button keeps keyboard use).
+                  <FormItem
+                    className="cursor-pointer gap-2 rounded-md border border-foreground/60 bg-muted/40 p-3 transition-colors hover:bg-muted/70"
+                    onClick={(event) => {
+                      if (!(event.target as HTMLElement).closest("button, a")) event.currentTarget.querySelector("button")?.click()
+                    }}
+                  >
+                    <FormLabel className="text-xs font-normal text-muted-foreground">
+                      Customer
+                      <RequiredMark />
+                    </FormLabel>
+                    <FormControl>
+                      <CustomerPicker
+                        ref={field.ref}
+                        value={field.value}
+                        onChange={field.onChange}
+                        className={cn(fillable, customer && "h-auto py-1.5 font-semibold")}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                    <CustomerContact customer={customer} commissioned={cached?.isCommissioned} address={address} />
+                  </FormItem>
+                )}
+              />
+            )}
+          </div>
 
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <SheetRow label="Date of Delivery" required boxed>
-            <FormField
-              control={form.control}
-              name="dueDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormControl>
-                    <Input type="date" aria-label="Date of Delivery" className={fillable} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </SheetRow>
-          <SheetRow label="Place of Supply" boxed>Buthgamuwa Road, Mahaniyara Junction</SheetRow>
-        </div>
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <SheetRow label="Date of Delivery" required boxed>
+              <FormField
+                control={form.control}
+                name="dueDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input type="date" aria-label="Date of Delivery" className={fillable} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SheetRow>
+            <SheetRow label="Place of Supply" boxed>Buthgamuwa Road, Mahaniyara Junction</SheetRow>
+          </div>
 
-        <div className="space-y-3 rounded-md border border-foreground/60 p-3">
-          <p className="font-medium">Additional Information</p>
-          <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
-            <SheetRow label="Customer Code">
-              <span className={cn(!customer && "text-muted-foreground")}>{customer?.code ?? "—"}</span>
-            </SheetRow>
-            <SheetRow label="Sales manager" required={!header}>
-              {header ? (
-                header.salesManager.name
-              ) : (
-                <FormField
-                  control={form.control}
-                  name="salesManagerId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl>
-                          <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
-                            <SelectValue placeholder="Choose" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {salesManagers.map((manager) => (
-                            <SelectItem key={manager.id} value={manager.id}>
-                              {manager.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-            </SheetRow>
-            {/* The payment details sit right under the method they belong to. */}
-            <div className="space-y-2">
-              <SheetRow label="Mode of Payment" required>
-                <FormField
-                  control={form.control}
-                  name="paymentMethod"
-                  render={({ field }) => (
-                    <FormItem>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl>
-                          <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
-                            <SelectValue placeholder="Choose" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {Object.entries(paymentMethodLabels).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+          <div className="space-y-3 rounded-md border border-foreground/60 p-3">
+            <p className="font-medium">Additional Information</p>
+            <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+              <SheetRow label="Customer Code">
+                <span className={cn(!customer && "text-muted-foreground")}>{customer?.code ?? "—"}</span>
               </SheetRow>
-              {detailsLabel && (
-                <SheetRow label={detailsLabel}>
+              <SheetRow label="Sales manager" required={!header}>
+                {header ? (
+                  header.salesManager.name
+                ) : (
                   <FormField
                     control={form.control}
-                    name="paymentDetails"
+                    name="salesManagerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
+                              <SelectValue placeholder="Choose" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {salesManagers.map((manager) => (
+                              <SelectItem key={manager.id} value={manager.id}>
+                                {manager.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </SheetRow>
+              {/* The payment details sit right under the method they belong to. */}
+              <div className="space-y-2">
+                <SheetRow label="Mode of Payment" required>
+                  <FormField
+                    control={form.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger ref={field.ref} className={cn(fillable, "w-full")}>
+                              <SelectValue placeholder="Choose" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {Object.entries(paymentMethodLabels).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>
+                                {label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </SheetRow>
+                {detailsLabel && (
+                  <SheetRow label={detailsLabel}>
+                    <FormField
+                      control={form.control}
+                      name="paymentDetails"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input
+                              aria-label={detailsLabel}
+                              className={fillable}
+                              placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </SheetRow>
+                )}
+              </div>
+              <SheetRow label="Delivery location" top={!header}>
+                {header ? (
+                  <span className="whitespace-pre-line">{header.deliveryLocation ?? "—"}</span>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="deliveryLocation"
                     render={({ field }) => (
                       <FormItem>
                         <FormControl>
-                          <Input
-                            aria-label={detailsLabel}
+                          <Textarea
+                            aria-label="Delivery location"
+                            rows={2}
                             className={fillable}
-                            placeholder={paymentMethod === "cheque" ? "e.g. 123456 - ABC Bank" : "Optional"}
+                            placeholder="Site or address"
                             {...field}
                           />
                         </FormControl>
@@ -537,53 +577,29 @@ function InvoiceSheet({
                       </FormItem>
                     )}
                   />
-                </SheetRow>
-              )}
+                )}
+              </SheetRow>
             </div>
-            <SheetRow label="Delivery location" top={!header}>
-              {header ? (
-                <span className="whitespace-pre-line">{header.deliveryLocation ?? "—"}</span>
-              ) : (
-                <FormField
-                  control={form.control}
-                  name="deliveryLocation"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Textarea
-                          aria-label="Delivery location"
-                          rows={2}
-                          className={fillable}
-                          placeholder="Site or address"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-            </SheetRow>
           </div>
+
+          {children}
+
+          <FormField
+            control={form.control}
+            name="notes"
+            render={({ field }) => (
+              <FormItem className="border-t pt-6">
+                <FormLabel>Notes</FormLabel>
+                <FormControl>
+                  <Input className={fillable} placeholder="Only the team sees these" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
-
-        {children}
-
-        <FormField
-          control={form.control}
-          name="notes"
-          render={({ field }) => (
-            <FormItem className="border-t pt-6">
-              <FormLabel>Notes</FormLabel>
-              <FormControl>
-                <Input className={fillable} placeholder="Only the team sees these" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
-    </Card>
+      </Card>
+    </div>
   )
 }
 

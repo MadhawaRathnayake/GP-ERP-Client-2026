@@ -31,6 +31,16 @@ import type { ProductRow } from "@/pages/Products/types"
 import { useCreateRepairReceivedNote, useTechnicians } from "./api"
 import type { NewRepairReceivedNote, RepairReceivedNote } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // A clock a little ahead on this computer isn't a time in the future (the server allows the same).
 const CLOCK_SLACK_MS = 5 * 60_000
 
@@ -337,259 +347,265 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
           </div>
         )}
 
-        <Card className="gap-0 overflow-hidden py-0 shadow-card">
-          <div className="h-1.5 bg-primary" />
-          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
-            {/* Letterhead: the logo and company on the left, the note's details on the right, as on the printed note. */}
-            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-              <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
-                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  {company.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </address>
-              </div>
-              <div className="w-full sm:w-96">
-                <h2 className="mb-3 text-base font-semibold tracking-widest">REPAIR RECEIVED NOTE</h2>
-                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
-                  <dt className="text-muted-foreground">RRN No.</dt>
-                  <dd className={cn("text-right", !note && "text-muted-foreground")}>{note?.repairReceivedNoteNumber ?? "Given when saved"}</dd>
-                  <dt className="text-muted-foreground">
-                    Received
-                    <RequiredMark />
-                  </dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="receivedAt"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input type="datetime-local" aria-label="Received" className={fillable} {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  <dt className="text-muted-foreground">
-                    Received by
-                    <RequiredMark />
-                  </dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="receivedById"
-                      render={({ field }) => (
-                        <FormItem>
-                          <Select value={field.value} onValueChange={field.onChange}>
-                            <FormControl>
-                              <SelectTrigger aria-label="Received by" className={cn(fillable, "w-full")}>
-                                <SelectValue placeholder={technicians.isPending ? "Loading…" : "Choose the technician"} />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {/* The saved technician stays choosable even if no longer in the list. */}
-                              {note && !technicians.data?.some((technician) => technician.id === note.receivedById) && (
-                                <SelectItem value={note.receivedById}>{note.receivedBy.name}</SelectItem>
-                              )}
-                              {technicians.data?.map((technician) => (
-                                <SelectItem key={technician.id} value={technician.id}>
-                                  {technician.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  <dt className="text-muted-foreground">Invoice No.</dt>
-                  <dd className="flex items-center justify-end gap-1">
-                    {oldInvoiceNumber ? (
-                      <>
-                        <span className="font-mono">{oldInvoiceNumber}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-7"
-                          aria-label="Remove the invoice and its items"
-                          onClick={clearPurchase}
-                        >
-                          <XIcon />
-                        </Button>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">{isNonGp ? "None (non-GP)" : "Set by finding the purchase"}</span>
-                    )}
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div className="relative pt-3">
+          <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+            <div className={backCardFadeClass} />
+          </div>
 
-            {/* The customer on the left, who brought it in on the right. */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold">
-                    Customer
-                    <RequiredMark />
-                  </p>
-                  <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
-                    {[
-                      { label: "Gunda Power sale", value: false },
-                      { label: "Bought elsewhere", value: true },
-                    ].map((option) => (
-                      <button
-                        key={option.label}
-                        type="button"
-                        aria-pressed={isNonGp === option.value}
-                        onClick={() => setNonGp(option.value)}
-                        className={cn("rounded px-2.5 py-1 font-medium", isNonGp === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        {option.label}
-                      </button>
+          <Card className={glassCardClass}>
+            <div className={glassEdgeClass} />
+            <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+              {/* Letterhead: the logo and company on the left, the note's details on the right, as on the printed note. */}
+              <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+                <div className="space-y-4">
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                    {company.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
                     ))}
-                  </div>
+                  </address>
                 </div>
-                {isNonGp ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <TextField form={form} name="customerName" label="Name" required placeholder="e.g. Nimal Perera" />
-                    <TextField form={form} name="customerPhone" label="Phone" required inputMode="tel" placeholder="e.g. 0771234567" />
-                    <TextField form={form} name="customerEmail" label="Email" inputMode="email" placeholder="e.g. nimal@example.com" />
-                    <TextField form={form} name="customerAddress" label="Address" placeholder="e.g. 12, Temple Road, Maharagama" />
-                  </div>
-                ) : (
-                  <FormField
-                    control={form.control}
-                    name="customerId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <CustomerPicker
-                            value={field.value}
-                            onChange={(id) => {
-                              field.onChange(id)
-                              // The invoice found is another customer's sale now.
-                              if (id !== form.getValues("savedCustomer")?.id && form.getValues("oldInvoiceId") !== null) clearPurchase()
-                            }}
-                            saved={savedCustomer ?? undefined}
-                            className={fillable}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
+                <div className="w-full sm:w-96">
+                  <h2 className="mb-3 text-base font-semibold tracking-widest">REPAIR RECEIVED NOTE</h2>
+                  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                    <dt className="text-muted-foreground">RRN No.</dt>
+                    <dd className={cn("text-right", !note && "text-muted-foreground")}>{note?.repairReceivedNoteNumber ?? "Given when saved"}</dd>
+                    <dt className="text-muted-foreground">
+                      Received
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="receivedAt"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input type="datetime-local" aria-label="Received" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                    <dt className="text-muted-foreground">
+                      Received by
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="receivedById"
+                        render={({ field }) => (
+                          <FormItem>
+                            <Select value={field.value} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger aria-label="Received by" className={cn(fillable, "w-full")}>
+                                  <SelectValue placeholder={technicians.isPending ? "Loading…" : "Choose the technician"} />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {/* The saved technician stays choosable even if no longer in the list. */}
+                                {note && !technicians.data?.some((technician) => technician.id === note.receivedById) && (
+                                  <SelectItem value={note.receivedById}>{note.receivedBy.name}</SelectItem>
+                                )}
+                                {technicians.data?.map((technician) => (
+                                  <SelectItem key={technician.id} value={technician.id}>
+                                    {technician.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                    <dt className="text-muted-foreground">Invoice No.</dt>
+                    <dd className="flex items-center justify-end gap-1">
+                      {oldInvoiceNumber ? (
+                        <>
+                          <span className="font-mono">{oldInvoiceNumber}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            aria-label="Remove the invoice and its items"
+                            onClick={clearPurchase}
+                          >
+                            <XIcon />
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">{isNonGp ? "None (non-GP)" : "Set by finding the purchase"}</span>
+                      )}
+                    </dd>
+                  </dl>
+                </div>
               </div>
 
-              <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
-                <p className="font-semibold">Brought In By</p>
-                {isNonGp ? (
-                  <p className="text-muted-foreground">The customer above.</p>
-                ) : (
-                  <>
+              {/* The customer on the left, who brought it in on the right. */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">
+                      Customer
+                      <RequiredMark />
+                    </p>
+                    <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
+                      {[
+                        { label: "Gunda Power sale", value: false },
+                        { label: "Bought elsewhere", value: true },
+                      ].map((option) => (
+                        <button
+                          key={option.label}
+                          type="button"
+                          aria-pressed={isNonGp === option.value}
+                          onClick={() => setNonGp(option.value)}
+                          className={cn("rounded px-2.5 py-1 font-medium", isNonGp === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {isNonGp ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <TextField form={form} name="customerName" label="Name" required placeholder="e.g. Nimal Perera" />
+                      <TextField form={form} name="customerPhone" label="Phone" required inputMode="tel" placeholder="e.g. 0771234567" />
+                      <TextField form={form} name="customerEmail" label="Email" inputMode="email" placeholder="e.g. nimal@example.com" />
+                      <TextField form={form} name="customerAddress" label="Address" placeholder="e.g. 12, Temple Road, Maharagama" />
+                    </div>
+                  ) : (
                     <FormField
                       control={form.control}
-                      name="hasRequester"
+                      name="customerId"
                       render={({ field }) => (
-                        <FormItem className="flex items-center gap-2">
+                        <FormItem>
                           <FormControl>
-                            <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                            <CustomerPicker
+                              value={field.value}
+                              onChange={(id) => {
+                                field.onChange(id)
+                                // The invoice found is another customer's sale now.
+                                if (id !== form.getValues("savedCustomer")?.id && form.getValues("oldInvoiceId") !== null) clearPurchase()
+                              }}
+                              saved={savedCustomer ?? undefined}
+                              className={fillable}
+                            />
                           </FormControl>
-                          <FormLabel className="font-normal">Someone other than the customer (e.g. a dealer&apos;s end user)</FormLabel>
+                          <FormMessage />
                         </FormItem>
                       )}
                     />
-                    {hasRequester && (
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <TextField form={form} name="requesterName" label="Name" required placeholder="e.g. Kamal Silva" />
-                        <TextField form={form} name="requesterPhone" label="Phone" inputMode="tel" placeholder="e.g. 0771234567" />
-                        <TextField form={form} name="requesterAddress" label="Address" placeholder="e.g. 45, Lake Road, Kandy" />
-                        <TextField form={form} name="requesterNote" label="Note" placeholder="e.g. NIC 901234567V shown" />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
+                  )}
+                </div>
 
-            {/* The items, as the printed note lists them. */}
-            <div>
-              <div className="overflow-x-auto">
-                <Table className="min-w-[52rem]">
-                  <TableHeader className="bg-muted/50">
-                    <TableRow>
-                      <TableHead className="w-10 text-center">#</TableHead>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Serial number</TableHead>
-                      <TableHead>Accessories received</TableHead>
-                      <TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.fields.map((item, index) => (
-                      <ItemRow
-                        key={item.id}
-                        index={index}
-                        form={form}
-                        onChooseProduct={() => setProductFor(index)}
-                        // A note keeps one item: the last one is emptied instead.
-                        onRemove={() =>
-                          form.getValues(`items.${index}.fromInvoice`)
-                            ? clearPurchase()
-                            : items.fields.length > 1
-                              ? items.remove(index)
-                              : items.update(index, blankItem)
-                        }
+                <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
+                  <p className="font-semibold">Brought In By</p>
+                  {isNonGp ? (
+                    <p className="text-muted-foreground">The customer above.</p>
+                  ) : (
+                    <>
+                      <FormField
+                        control={form.control}
+                        name="hasRequester"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center gap-2">
+                            <FormControl>
+                              <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                            </FormControl>
+                            <FormLabel className="font-normal">Someone other than the customer (e.g. a dealer&apos;s end user)</FormLabel>
+                          </FormItem>
+                        )}
                       />
-                    ))}
-                  </TableBody>
-                </Table>
+                      {hasRequester && (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <TextField form={form} name="requesterName" label="Name" required placeholder="e.g. Kamal Silva" />
+                          <TextField form={form} name="requesterPhone" label="Phone" inputMode="tel" placeholder="e.g. 0771234567" />
+                          <TextField form={form} name="requesterAddress" label="Address" placeholder="e.g. 45, Lake Road, Kandy" />
+                          <TextField form={form} name="requesterNote" label="Note" placeholder="e.g. NIC 901234567V shown" />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              {itemsError && <p className="mt-2 text-sm text-destructive">{itemsError}</p>}
-              <button
-                type="button"
-                onClick={() => items.append(blankItem)}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-5 py-3 font-medium text-primary transition-colors hover:bg-primary/10"
-              >
-                <PlusIcon className="size-4" />
-                Add another item
-              </button>
-              <p className="mt-2 text-xs text-muted-foreground">
-                A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when saved, which sets the product.
-              </p>
-              <ProductPickerDialog
-                open={productFor !== null}
-                onOpenChange={(open) => !open && setProductFor(null)}
-                addedIds={[]}
-                onAdd={chooseProduct}
-                title="Choose the product"
-                actionLabel="Choose"
+
+              {/* The items, as the printed note lists them. */}
+              <div>
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[52rem]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead>Item</TableHead>
+                        <TableHead>Serial number</TableHead>
+                        <TableHead>Accessories received</TableHead>
+                        <TableHead />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {items.fields.map((item, index) => (
+                        <ItemRow
+                          key={item.id}
+                          index={index}
+                          form={form}
+                          onChooseProduct={() => setProductFor(index)}
+                          // A note keeps one item: the last one is emptied instead.
+                          onRemove={() =>
+                            form.getValues(`items.${index}.fromInvoice`)
+                              ? clearPurchase()
+                              : items.fields.length > 1
+                                ? items.remove(index)
+                                : items.update(index, blankItem)
+                          }
+                        />
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                {itemsError && <p className="mt-2 text-sm text-destructive">{itemsError}</p>}
+                <button
+                  type="button"
+                  onClick={() => items.append(blankItem)}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-5 py-3 font-medium text-primary transition-colors hover:bg-primary/10"
+                >
+                  <PlusIcon className="size-4" />
+                  Add another item
+                </button>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when saved, which sets the product.
+                </p>
+                <ProductPickerDialog
+                  open={productFor !== null}
+                  onOpenChange={(open) => !open && setProductFor(null)}
+                  addedIds={[]}
+                  onAdd={chooseProduct}
+                  title="Choose the product"
+                  actionLabel="Choose"
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="initialObservations"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-semibold">Initial Observations</FormLabel>
+                    <FormControl>
+                      <Textarea rows={3} placeholder="e.g. No display, fan noisy, casing scratched (one per line)" className={fillable} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
-
-            <FormField
-              control={form.control}
-              name="initialObservations"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="font-semibold">Initial Observations</FormLabel>
-                  <FormControl>
-                    <Textarea rows={3} placeholder="e.g. No display, fan noisy, casing scratched (one per line)" className={fillable} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex justify-end">

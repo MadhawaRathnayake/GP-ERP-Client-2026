@@ -21,6 +21,16 @@ import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
 import { CreateGoodsReceivedNoteButton } from "./OrderReceiptSection"
 import type { GoodsReceivedNoteStatus } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // One order's GRN: every order line with what has arrived over its deliveries, the serials still to add, and each
 // delivery. Recording another delivery and adding serials are the actions; there is no approval.
 export function GoodsReceivedNotePage() {
@@ -103,129 +113,134 @@ export function GoodsReceivedNotePage() {
         <GoodsReceivedNoteStatusLabel status={status} />
       </div>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand(status))} />
-        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          {/* Letterhead, as on the printed GRN: the logo and the company on the left, the GRN's details on the right. */}
-          <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-              {company.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
-            </address>
-            <div className="sm:w-64">
-              <h2 className="mb-2 text-base font-semibold tracking-wide">GOODS RECEIVED NOTE</h2>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                {info.map(
-                  ([label, value]) =>
-                    value && (
-                      <div key={label} className="contents">
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="text-right">{value}</dd>
-                      </div>
-                    ),
-                )}
-              </dl>
-            </div>
-          </div>
-
-          {/* As on the printed GRN: the supplier on the left, the receiver on the right. */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="mb-1.5 text-xs text-muted-foreground">Supplier:</p>
-              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                {can("SUPPLIERS.VIEW") ? (
-                  <Link to={`/suppliers/${note.supplierId}`} className="font-medium text-primary hover:underline">
-                    {supplier.name}
-                  </Link>
-                ) : (
-                  <p className="font-medium">{supplier.name}</p>
-                )}
-                {supplierAddress(supplier, addressCountry(supplier.country)) && <p>{supplierAddress(supplier, addressCountry(supplier.country))}</p>}
-                {supplier.email && <p>{supplier.email}</p>}
-                {supplier.phones.length > 0 && <p>{supplierTelephone(supplier)}</p>}
-              </div>
-            </div>
-            <div>
-              <p className="mb-1.5 text-xs text-muted-foreground">Received By:</p>
-              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                {deliverTo.map((line, index) => (
-                  <p key={line} className={cn(index === 0 && "font-medium")}>
-                    {line}
-                  </p>
-                ))}
-                {note.creator && <p className="mt-1.5">Prepared By: {note.creator.name}</p>}
-              </div>
-            </div>
-          </div>
-
-          {/* The printed GRN's lines, with what the team needs besides: outstanding and serial numbers. Only this table
-              scrolls sideways on a phone. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] border-y text-xs">
-              <thead className="border-b font-semibold">
-                <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
-                  <th className="w-10">#</th>
-                  <th>Item Description</th>
-                  <th>Image</th>
-                  <th>Ordered Qty</th>
-                  <th>Delivered Qty</th>
-                  <th>Outstanding</th>
-                  <th>Serial Numbers</th>
-                  <th className="text-left!">Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {note.items.map((item) => (
-                  <tr key={item.id} className="border-b last:border-b-0 [&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
-                    <td>{item.lineNo}</td>
-                    <td className="text-left! leading-relaxed">
-                      {item.product.title}
-                      <span className="block text-muted-foreground">{item.product.sku}</span>
-                    </td>
-                    <td>
-                      <span className="inline-flex justify-center">
-                        <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
-                      </span>
-                    </td>
-                    <td className="tabular-nums">{item.orderedQuantity}</td>
-                    <td className="font-medium tabular-nums">{item.receivedQuantity}</td>
-                    <td className="tabular-nums">{item.outstandingQuantity}</td>
-                    <td className="tabular-nums">
-                      {item.product.trackingType === "serial" ? (
-                        <>
-                          {item.serialsEntered} / {item.receivedQuantity}
-                          {item.serialsEntered > 0 && can("SERIAL_ITEMS.VIEW") && (
-                            <Link
-                              to={`/serial-items?productId=${item.productId}`}
-                              className="ml-2 text-muted-foreground underline underline-offset-4"
-                            >
-                              units
-                            </Link>
-                          )}
-                        </>
-                      ) : (
-                        "-"
-                      )}
-                    </td>
-                    <td className="text-left! whitespace-pre-line">{remarks(item.productId) || "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {serialsMissing > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {serialsMissing} unit(s) are in stock without serial numbers. Adding them is optional: here now or later, or when
-              they are sold.
-            </p>
-          )}
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand(status))}>
+          <div className={backCardFadeClass} />
         </div>
-      </Card>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+            {/* Letterhead, as on the printed GRN: the logo and the company on the left, the GRN's details on the right. */}
+            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                {company.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+              </address>
+              <div className="sm:w-64">
+                <h2 className="mb-2 text-base font-semibold tracking-wide">GOODS RECEIVED NOTE</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                  {info.map(
+                    ([label, value]) =>
+                      value && (
+                        <div key={label} className="contents">
+                          <dt className="text-muted-foreground">{label}</dt>
+                          <dd className="text-right">{value}</dd>
+                        </div>
+                      ),
+                  )}
+                </dl>
+              </div>
+            </div>
+
+            {/* As on the printed GRN: the supplier on the left, the receiver on the right. */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Supplier:</p>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  {can("SUPPLIERS.VIEW") ? (
+                    <Link to={`/suppliers/${note.supplierId}`} className="font-medium text-primary hover:underline">
+                      {supplier.name}
+                    </Link>
+                  ) : (
+                    <p className="font-medium">{supplier.name}</p>
+                  )}
+                  {supplierAddress(supplier, addressCountry(supplier.country)) && <p>{supplierAddress(supplier, addressCountry(supplier.country))}</p>}
+                  {supplier.email && <p>{supplier.email}</p>}
+                  {supplier.phones.length > 0 && <p>{supplierTelephone(supplier)}</p>}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Received By:</p>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  {deliverTo.map((line, index) => (
+                    <p key={line} className={cn(index === 0 && "font-medium")}>
+                      {line}
+                    </p>
+                  ))}
+                  {note.creator && <p className="mt-1.5">Prepared By: {note.creator.name}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* The printed GRN's lines, with what the team needs besides: outstanding and serial numbers. Only this table
+                scrolls sideways on a phone. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[48rem] border-y text-xs">
+                <thead className="border-b font-semibold">
+                  <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
+                    <th className="w-10">#</th>
+                    <th>Item Description</th>
+                    <th>Image</th>
+                    <th>Ordered Qty</th>
+                    <th>Delivered Qty</th>
+                    <th>Outstanding</th>
+                    <th>Serial Numbers</th>
+                    <th className="text-left!">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {note.items.map((item) => (
+                    <tr key={item.id} className="border-b last:border-b-0 [&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
+                      <td>{item.lineNo}</td>
+                      <td className="text-left! leading-relaxed">
+                        {item.product.title}
+                        <span className="block text-muted-foreground">{item.product.sku}</span>
+                      </td>
+                      <td>
+                        <span className="inline-flex justify-center">
+                          <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
+                        </span>
+                      </td>
+                      <td className="tabular-nums">{item.orderedQuantity}</td>
+                      <td className="font-medium tabular-nums">{item.receivedQuantity}</td>
+                      <td className="tabular-nums">{item.outstandingQuantity}</td>
+                      <td className="tabular-nums">
+                        {item.product.trackingType === "serial" ? (
+                          <>
+                            {item.serialsEntered} / {item.receivedQuantity}
+                            {item.serialsEntered > 0 && can("SERIAL_ITEMS.VIEW") && (
+                              <Link
+                                to={`/serial-items?productId=${item.productId}`}
+                                className="ml-2 text-muted-foreground underline underline-offset-4"
+                              >
+                                units
+                              </Link>
+                            )}
+                          </>
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                      <td className="text-left! whitespace-pre-line">{remarks(item.productId) || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {serialsMissing > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {serialsMissing} unit(s) are in stock without serial numbers. Adding them is optional: here now or later, or when
+                they are sold.
+              </p>
+            )}
+          </div>
+        </Card>
+      </div>
 
       {/* What the printed GRN leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

@@ -67,10 +67,9 @@ export function AppLayout() {
   return (
     <div className="h-svh">
       <Sidebar collapsed={collapsed} onToggle={toggleCollapsed} />
-      <div className={cn("h-full py-2 pr-2 pl-14 transition-[padding]", !collapsed && "md:pl-56")}>
-        {/* The page sits on a card that fills the window and scrolls inside, so the sidebar and the background (index.css
-            `--app-bg`) stay put around it. */}
-        <div className="relative h-full overflow-y-auto rounded-2xl bg-background shadow-xl ring-1 ring-border dark:shadow-black/60">
+      <div className={cn("h-full pl-14 transition-[padding]", !collapsed && "md:pl-56")}>
+        {/* The page area scrolls on its own, so the sidebar stays put beside it, split from it by one line. */}
+        <div className="relative h-full overflow-y-auto border-l bg-background">
           <TopBar />
           <main className="relative p-4 md:p-6">
             {/* Shown only while the first page opened downloads; later, the current page stays until the next is ready. */}

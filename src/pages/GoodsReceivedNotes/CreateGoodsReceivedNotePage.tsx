@@ -26,6 +26,16 @@ import { useSuppliers } from "@/pages/Suppliers/api"
 import { useAddDelivery, useCreateGoodsReceivedNote, useOrderReceipt } from "./api"
 import type { DeliveryFields, OrderReceipt } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const schema = z.object({
   // Starts empty (null). `: boolean` keeps the field's type number | null, so the form's input and output types match.
   warehouseId: z.number().nullable().refine((id): boolean => id !== null, "Choose where the goods arrived"),
@@ -207,218 +217,224 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
           </ol>
         </div>
 
-        <Card className="gap-0 overflow-hidden py-0 shadow-card">
-          <div className="h-1.5 bg-primary" />
-          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
-            {/* Letterhead: the logo and company on the left, the GRN's details on the right. */}
-            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-              <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
-                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  {company.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </address>
-              </div>
-              <div className="w-full sm:w-80">
-                <h2 className="mb-3 text-base font-semibold tracking-widest">GOODS RECEIVED NOTE</h2>
-                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">
-                    Date
-                    <RequiredMark />
-                  </dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="receivedDate"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input type="date" aria-label="Date received" className={fillable} {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  <dt className="text-muted-foreground">GRN No.</dt>
-                  <dd className={cn("text-right", !receipt.goodsReceivedNote && "text-muted-foreground")}>
-                    {receipt.goodsReceivedNote?.grnNumber ?? "Given when saved"}
-                  </dd>
-                  <dt className="text-muted-foreground">{receipt.purchaseOrder ? "PO No." : "IR No."}</dt>
-                  <dd className="text-right">{receipt.purchaseOrder?.purchaseOrderNumber ?? receipt.internalRequisitionNumber}</dd>
-                  <dt className="text-muted-foreground">Supplier Invoice No.</dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="supplierInvoiceNumber"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input maxLength={100} aria-label="Supplier invoice number" placeholder="e.g. INV-20431" className={fillable} {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div className="relative pt-3">
+          <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+            <div className={backCardFadeClass} />
+          </div>
 
-            {/* Supplier on the left, the receiver and warehouse on the right, as on the printed GRN. */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-0.5 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
-                <p className="mb-1 font-semibold">Supplier</p>
-                <p className="font-medium">{receipt.supplier.name}</p>
-                <p className="text-muted-foreground">{receipt.supplier.code}</p>
-                {supplier && (
-                  <>
-                    {(supplier.city || supplier.country) && <p>{[supplier.city, addressCountry(supplier.country)].filter(Boolean).join(", ")}</p>}
-                    {supplier.email && <p>{supplier.email}</p>}
-                    {supplier.phones.length > 0 && <p>{supplier.phones.join(" / ")}</p>}
-                  </>
+          <Card className={glassCardClass}>
+            <div className={glassEdgeClass} />
+            <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+              {/* Letterhead: the logo and company on the left, the GRN's details on the right. */}
+              <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+                <div className="space-y-4">
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                    {company.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </address>
+                </div>
+                <div className="w-full sm:w-80">
+                  <h2 className="mb-3 text-base font-semibold tracking-widest">GOODS RECEIVED NOTE</h2>
+                  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+                    <dt className="text-muted-foreground">
+                      Date
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="receivedDate"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input type="date" aria-label="Date received" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                    <dt className="text-muted-foreground">GRN No.</dt>
+                    <dd className={cn("text-right", !receipt.goodsReceivedNote && "text-muted-foreground")}>
+                      {receipt.goodsReceivedNote?.grnNumber ?? "Given when saved"}
+                    </dd>
+                    <dt className="text-muted-foreground">{receipt.purchaseOrder ? "PO No." : "IR No."}</dt>
+                    <dd className="text-right">{receipt.purchaseOrder?.purchaseOrderNumber ?? receipt.internalRequisitionNumber}</dd>
+                    <dt className="text-muted-foreground">Supplier Invoice No.</dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="supplierInvoiceNumber"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input maxLength={100} aria-label="Supplier invoice number" placeholder="e.g. INV-20431" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+
+              {/* Supplier on the left, the receiver and warehouse on the right, as on the printed GRN. */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-0.5 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
+                  <p className="mb-1 font-semibold">Supplier</p>
+                  <p className="font-medium">{receipt.supplier.name}</p>
+                  <p className="text-muted-foreground">{receipt.supplier.code}</p>
+                  {supplier && (
+                    <>
+                      {(supplier.city || supplier.country) && <p>{[supplier.city, addressCountry(supplier.country)].filter(Boolean).join(", ")}</p>}
+                      {supplier.email && <p>{supplier.email}</p>}
+                      {supplier.phones.length > 0 && <p>{supplier.phones.join(" / ")}</p>}
+                    </>
+                  )}
+                </div>
+                <FormField
+                  control={form.control}
+                  name="warehouseId"
+                  render={({ field }) => (
+                    <FormItem
+                      className={cn(
+                        "gap-1 rounded-lg p-4 leading-relaxed",
+                        field.value !== null ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
+                      )}
+                    >
+                      <p className="mb-1 font-semibold">Received By</p>
+                      {deliverTo.map((line, index) => (
+                        <p key={line} className={cn(index === 0 && "font-medium")}>
+                          {line}
+                        </p>
+                      ))}
+                      <p>Prepared By: {me?.name}</p>
+                      <FormLabel className="mt-3">
+                        Warehouse the goods arrived at
+                        <RequiredMark />
+                      </FormLabel>
+                      <FormControl>
+                        <WarehouseSelect value={field.value} onChange={field.onChange} className={cn(fillable, "w-full")} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">Products received</p>
+                  <Button type="button" variant="outline" size="sm" onClick={receiveEverything}>
+                    <ListChecksIcon />
+                    Everything outstanding came
+                  </Button>
+                </div>
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[56rem]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead>Item description</TableHead>
+                        <TableHead className="text-center">Image</TableHead>
+                        <TableHead className="text-right">Ordered</TableHead>
+                        <TableHead className="text-right">Received before</TableHead>
+                        <TableHead className="text-right">Outstanding</TableHead>
+                        <TableHead>Received now</TableHead>
+                        <TableHead>Remarks</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {lines.fields.map((field, index) => {
+                        const line = receipt.lines[index]
+                        if (!line) return null
+                        return (
+                          <TableRow key={field.id} className={cn("align-top [&>td]:py-3", line.outstandingQuantity === 0 && "text-muted-foreground")}>
+                            <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
+                            <TableCell className="max-w-64 pt-4 whitespace-normal">
+                              <p className="font-medium">{line.product.title}</p>
+                              <p className="font-mono text-xs text-muted-foreground">{line.product.sku}</p>
+                              {line.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers optional</p>}
+                              {line.outstandingQuantity === 0 && <p className="text-xs">All received</p>}
+                            </TableCell>
+                            <TableCell>
+                              <span className="flex justify-center">
+                                <ProductThumbnail src={line.product.imageUrl} alt={line.product.title} />
+                              </span>
+                            </TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums">{line.orderedQuantity}</TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums text-muted-foreground">{line.receivedQuantity}</TableCell>
+                            <TableCell className="pt-5 text-right font-medium tabular-nums">{line.outstandingQuantity}</TableCell>
+                            <TableCell>
+                              <FormField
+                                control={form.control}
+                                name={`lines.${index}.quantity`}
+                                render={({ field: input }) => (
+                                  <FormItem className="w-24">
+                                    <FormControl>
+                                      <Input
+                                        className={cn(fillable, "w-full text-right")}
+                                        inputMode="numeric"
+                                        aria-label="Received now"
+                                        disabled={line.outstandingQuantity === 0}
+                                        {...input}
+                                        onFocus={(event) => event.currentTarget.select()}
+                                        onChange={(event) => input.onChange(event.target.value.replace(/\D/g, ""))}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <FormField
+                                control={form.control}
+                                name={`lines.${index}.remarks`}
+                                render={({ field: input }) => (
+                                  <FormItem>
+                                    <FormControl>
+                                      <Input className="min-w-40" maxLength={500} aria-label="Line remarks" placeholder="e.g. 2 boxes damaged" {...input} />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+                {linesError && (
+                  <p role="alert" className="mt-2 text-sm text-destructive">
+                    {linesError}
+                  </p>
                 )}
               </div>
+
               <FormField
                 control={form.control}
-                name="warehouseId"
+                name="remarks"
                 render={({ field }) => (
-                  <FormItem
-                    className={cn(
-                      "gap-1 rounded-lg p-4 leading-relaxed",
-                      field.value !== null ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
-                    )}
-                  >
-                    <p className="mb-1 font-semibold">Received By</p>
-                    {deliverTo.map((line, index) => (
-                      <p key={line} className={cn(index === 0 && "font-medium")}>
-                        {line}
-                      </p>
-                    ))}
-                    <p>Prepared By: {me?.name}</p>
-                    <FormLabel className="mt-3">
-                      Warehouse the goods arrived at
-                      <RequiredMark />
-                    </FormLabel>
+                  <FormItem className="max-w-md">
+                    <FormLabel className="font-semibold">Remarks</FormLabel>
                     <FormControl>
-                      <WarehouseSelect value={field.value} onChange={field.onChange} className={cn(fillable, "w-full")} />
+                      <Textarea rows={2} maxLength={500} placeholder="e.g. Container MSKU 123456-7" className={fillable} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
-
-            <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold">Products received</p>
-                <Button type="button" variant="outline" size="sm" onClick={receiveEverything}>
-                  <ListChecksIcon />
-                  Everything outstanding came
-                </Button>
-              </div>
-              <div className="overflow-x-auto">
-                <Table className="min-w-[56rem]">
-                  <TableHeader className="bg-muted/50">
-                    <TableRow>
-                      <TableHead className="w-10 text-center">#</TableHead>
-                      <TableHead>Item description</TableHead>
-                      <TableHead className="text-center">Image</TableHead>
-                      <TableHead className="text-right">Ordered</TableHead>
-                      <TableHead className="text-right">Received before</TableHead>
-                      <TableHead className="text-right">Outstanding</TableHead>
-                      <TableHead>Received now</TableHead>
-                      <TableHead>Remarks</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {lines.fields.map((field, index) => {
-                      const line = receipt.lines[index]
-                      if (!line) return null
-                      return (
-                        <TableRow key={field.id} className={cn("align-top [&>td]:py-3", line.outstandingQuantity === 0 && "text-muted-foreground")}>
-                          <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
-                          <TableCell className="max-w-64 pt-4 whitespace-normal">
-                            <p className="font-medium">{line.product.title}</p>
-                            <p className="font-mono text-xs text-muted-foreground">{line.product.sku}</p>
-                            {line.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers optional</p>}
-                            {line.outstandingQuantity === 0 && <p className="text-xs">All received</p>}
-                          </TableCell>
-                          <TableCell>
-                            <span className="flex justify-center">
-                              <ProductThumbnail src={line.product.imageUrl} alt={line.product.title} />
-                            </span>
-                          </TableCell>
-                          <TableCell className="pt-5 text-right tabular-nums">{line.orderedQuantity}</TableCell>
-                          <TableCell className="pt-5 text-right tabular-nums text-muted-foreground">{line.receivedQuantity}</TableCell>
-                          <TableCell className="pt-5 text-right font-medium tabular-nums">{line.outstandingQuantity}</TableCell>
-                          <TableCell>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.quantity`}
-                              render={({ field: input }) => (
-                                <FormItem className="w-24">
-                                  <FormControl>
-                                    <Input
-                                      className={cn(fillable, "w-full text-right")}
-                                      inputMode="numeric"
-                                      aria-label="Received now"
-                                      disabled={line.outstandingQuantity === 0}
-                                      {...input}
-                                      onFocus={(event) => event.currentTarget.select()}
-                                      onChange={(event) => input.onChange(event.target.value.replace(/\D/g, ""))}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <FormField
-                              control={form.control}
-                              name={`lines.${index}.remarks`}
-                              render={({ field: input }) => (
-                                <FormItem>
-                                  <FormControl>
-                                    <Input className="min-w-40" maxLength={500} aria-label="Line remarks" placeholder="e.g. 2 boxes damaged" {...input} />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {linesError && (
-                <p role="alert" className="mt-2 text-sm text-destructive">
-                  {linesError}
-                </p>
-              )}
-            </div>
-
-            <FormField
-              control={form.control}
-              name="remarks"
-              render={({ field }) => (
-                <FormItem className="max-w-md">
-                  <FormLabel className="font-semibold">Remarks</FormLabel>
-                  <FormControl>
-                    <Textarea rows={2} maxLength={500} placeholder="e.g. Container MSKU 123456-7" className={fillable} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </Card>
+          </Card>
+        </div>
 
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">

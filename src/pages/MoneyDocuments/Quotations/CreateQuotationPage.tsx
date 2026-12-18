@@ -31,6 +31,16 @@ import { useProducts } from "@/pages/Products/api"
 import { useCreateQuotation, useSalesManagers } from "./api"
 import { hasSpecialPrice, type NewQuotation, type Quotation, type SalesManager } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const schema = z
   .object({
     customerId: z.string().min(1, "Choose a customer"),
@@ -295,187 +305,193 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
         </div>
 
         {/* Laid out like the printed quotation, so it reads as the document being made. */}
-        <Card className="gap-0 overflow-hidden py-0 shadow-card">
-          <div className="h-1.5 bg-primary" />
-          <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
-            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-              <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
-                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  184, Buthgamuwa Road
-                  <br />
-                  Rajagiriya, Sri Lanka
-                  <br />
-                  0112 805 005 / 0761 399 060
-                </address>
-              </div>
-              <div className="w-full sm:w-80">
-                <h2 className="mb-3 text-base font-semibold tracking-widest">QUOTATION</h2>
-                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">Quotation No</dt>
-                  <dd className={cn("text-right", !quotation && "text-muted-foreground")}>
-                    {quotation?.quotationNumber ?? "Given when saved"}
-                  </dd>
-                  <dt className="text-muted-foreground">Date</dt>
-                  <dd className="text-right">{format.date(form.getValues("quotationDate"))}</dd>
-                  <dt className="text-muted-foreground">
-                    Sales manager
-                    <RequiredMark />
-                  </dt>
-                  <dd>
-                    <FormField
-                      control={form.control}
-                      name="salesManagerId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <Select value={field.value} onValueChange={field.onChange}>
-                            <FormControl>
-                              <SelectTrigger
-                                ref={field.ref}
-                                className={cn(fillable, "w-full", next === "Sales manager" && "ring-3 ring-primary/30")}
-                              >
-                                <SelectValue placeholder="Choose" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {managerOptions.map((manager) => (
-                                <SelectItem key={manager.id} value={manager.id}>
-                                  {manager.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </dd>
-                  {visibleExtras.has("validUntil") && (
-                    <>
-                      <dt className="text-muted-foreground">Valid until</dt>
-                      <dd className="flex items-start gap-1">
-                        <FormField
-                          control={form.control}
-                          name="validUntil"
-                          render={({ field }) => (
-                            <FormItem className="flex-1">
-                              <FormControl>
-                                <Input type="date" aria-label="Valid until" className={fillable} {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <RemoveExtra label="Valid until" onClick={() => removeExtra("validUntil")} />
-                      </dd>
-                    </>
-                  )}
-                  <dt className="text-muted-foreground">Customer code</dt>
-                  <dd className={cn("text-right", !customer && "text-muted-foreground")}>{customer?.code ?? "—"}</dd>
-                </dl>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">Bill To</p>
-              <FormField
-                control={form.control}
-                name="customerId"
-                render={({ field }) => (
-                  <FormItem
-                    className={cn(
-                      "max-w-md gap-3 rounded-lg p-4",
-                      customer ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
-                    )}
-                  >
-                    {!customer && (
-                      <FormLabel className="font-semibold">
-                        Customer
-                        <RequiredMark />
-                      </FormLabel>
-                    )}
-                    <FormControl>
-                      <CustomerPicker
-                        ref={field.ref}
-                        value={field.value}
-                        onChange={field.onChange}
-                        saved={quotation?.customer}
-                        className={cn(fillable, customer && "h-auto py-1.5 text-base font-semibold")}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                    {customer && (
-                      <div className="space-y-0.5 text-sm leading-relaxed">
-                        {customer.isCommissioned && (
-                          <p className="flex items-center gap-1.5 font-medium text-destructive">
-                            <TriangleAlertIcon className="size-4" />
-                            Commissioned customer
-                          </p>
-                        )}
-                        <p>{address || <span className="text-muted-foreground">No address</span>}</p>
-                        <p>{customer.phones.join(" / ") || <span className="text-muted-foreground">No phone</span>}</p>
-                        {customer.email && <p>{customer.email}</p>}
-                      </div>
-                    )}
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <LinesEditor
-              preview={preview}
-              productsById={productsById}
-              savedImage={(productId) => quotation?.items.find((item) => item.productId === productId)?.product.imageUrl}
-              shortStock="warning"
-              wholeSpecialPrice
-              highlight={next === "Products"}
-            />
-
-            {(visibleExtras.has("deliveryLocation") || visibleExtras.has("terms") || visibleExtras.has("notes")) && (
-              <div className="grid gap-4 border-t pt-6 sm:grid-cols-2">
-                {(["deliveryLocation", "terms", "notes"] as const)
-                  .filter((key) => visibleExtras.has(key))
-                  .map((key) => (
-                    <FormField
-                      key={key}
-                      control={form.control}
-                      name={key}
-                      render={({ field }) => (
-                        <FormItem className={cn(key !== "deliveryLocation" && "sm:col-span-2")}>
-                          <div className="flex items-center justify-between">
-                            <FormLabel>{extras[key].label}</FormLabel>
-                            <RemoveExtra label={extras[key].label} onClick={() => removeExtra(key)} />
-                          </div>
-                          <FormControl>
-                            {key === "deliveryLocation" ? (
-                              <Input className={fillable} placeholder={extras[key].hint} {...field} />
-                            ) : (
-                              <Textarea className={fillable} rows={3} placeholder={extras[key].hint} {...field} />
-                            )}
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  ))}
-              </div>
-            )}
-
-            {visibleExtras.size < Object.keys(extras).length && (
-              <div className="flex flex-wrap items-center gap-2 border-t pt-5">
-                <span className="mr-1 text-sm text-muted-foreground">Add more:</span>
-                {(Object.keys(extras) as Extra[])
-                  .filter((key) => !visibleExtras.has(key))
-                  .map((key) => (
-                    <Button key={key} type="button" variant="outline" size="sm" className="rounded-full border-dashed" onClick={() => addExtra(key)}>
-                      <PlusIcon />
-                      {extras[key].label}
-                    </Button>
-                  ))}
-              </div>
-            )}
+        <div className="relative pt-3">
+          <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+            <div className={backCardFadeClass} />
           </div>
-        </Card>
+
+          <Card className={glassCardClass}>
+            <div className={glassEdgeClass} />
+            <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
+              <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+                <div className="space-y-4">
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                    184, Buthgamuwa Road
+                    <br />
+                    Rajagiriya, Sri Lanka
+                    <br />
+                    0112 805 005 / 0761 399 060
+                  </address>
+                </div>
+                <div className="w-full sm:w-80">
+                  <h2 className="mb-3 text-base font-semibold tracking-widest">QUOTATION</h2>
+                  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+                    <dt className="text-muted-foreground">Quotation No</dt>
+                    <dd className={cn("text-right", !quotation && "text-muted-foreground")}>
+                      {quotation?.quotationNumber ?? "Given when saved"}
+                    </dd>
+                    <dt className="text-muted-foreground">Date</dt>
+                    <dd className="text-right">{format.date(form.getValues("quotationDate"))}</dd>
+                    <dt className="text-muted-foreground">
+                      Sales manager
+                      <RequiredMark />
+                    </dt>
+                    <dd>
+                      <FormField
+                        control={form.control}
+                        name="salesManagerId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <Select value={field.value} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger
+                                  ref={field.ref}
+                                  className={cn(fillable, "w-full", next === "Sales manager" && "ring-3 ring-primary/30")}
+                                >
+                                  <SelectValue placeholder="Choose" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {managerOptions.map((manager) => (
+                                  <SelectItem key={manager.id} value={manager.id}>
+                                    {manager.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </dd>
+                    {visibleExtras.has("validUntil") && (
+                      <>
+                        <dt className="text-muted-foreground">Valid until</dt>
+                        <dd className="flex items-start gap-1">
+                          <FormField
+                            control={form.control}
+                            name="validUntil"
+                            render={({ field }) => (
+                              <FormItem className="flex-1">
+                                <FormControl>
+                                  <Input type="date" aria-label="Valid until" className={fillable} {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <RemoveExtra label="Valid until" onClick={() => removeExtra("validUntil")} />
+                        </dd>
+                      </>
+                    )}
+                    <dt className="text-muted-foreground">Customer code</dt>
+                    <dd className={cn("text-right", !customer && "text-muted-foreground")}>{customer?.code ?? "—"}</dd>
+                  </dl>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">Bill To</p>
+                <FormField
+                  control={form.control}
+                  name="customerId"
+                  render={({ field }) => (
+                    <FormItem
+                      className={cn(
+                        "max-w-md gap-3 rounded-lg p-4",
+                        customer ? "border-[1.5px] border-foreground/70" : "border-[1.5px] border-dashed border-primary/50 bg-primary/5",
+                      )}
+                    >
+                      {!customer && (
+                        <FormLabel className="font-semibold">
+                          Customer
+                          <RequiredMark />
+                        </FormLabel>
+                      )}
+                      <FormControl>
+                        <CustomerPicker
+                          ref={field.ref}
+                          value={field.value}
+                          onChange={field.onChange}
+                          saved={quotation?.customer}
+                          className={cn(fillable, customer && "h-auto py-1.5 text-base font-semibold")}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                      {customer && (
+                        <div className="space-y-0.5 text-sm leading-relaxed">
+                          {customer.isCommissioned && (
+                            <p className="flex items-center gap-1.5 font-medium text-destructive">
+                              <TriangleAlertIcon className="size-4" />
+                              Commissioned customer
+                            </p>
+                          )}
+                          <p>{address || <span className="text-muted-foreground">No address</span>}</p>
+                          <p>{customer.phones.join(" / ") || <span className="text-muted-foreground">No phone</span>}</p>
+                          {customer.email && <p>{customer.email}</p>}
+                        </div>
+                      )}
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <LinesEditor
+                preview={preview}
+                productsById={productsById}
+                savedImage={(productId) => quotation?.items.find((item) => item.productId === productId)?.product.imageUrl}
+                shortStock="warning"
+                wholeSpecialPrice
+                highlight={next === "Products"}
+              />
+
+              {(visibleExtras.has("deliveryLocation") || visibleExtras.has("terms") || visibleExtras.has("notes")) && (
+                <div className="grid gap-4 border-t pt-6 sm:grid-cols-2">
+                  {(["deliveryLocation", "terms", "notes"] as const)
+                    .filter((key) => visibleExtras.has(key))
+                    .map((key) => (
+                      <FormField
+                        key={key}
+                        control={form.control}
+                        name={key}
+                        render={({ field }) => (
+                          <FormItem className={cn(key !== "deliveryLocation" && "sm:col-span-2")}>
+                            <div className="flex items-center justify-between">
+                              <FormLabel>{extras[key].label}</FormLabel>
+                              <RemoveExtra label={extras[key].label} onClick={() => removeExtra(key)} />
+                            </div>
+                            <FormControl>
+                              {key === "deliveryLocation" ? (
+                                <Input className={fillable} placeholder={extras[key].hint} {...field} />
+                              ) : (
+                                <Textarea className={fillable} rows={3} placeholder={extras[key].hint} {...field} />
+                              )}
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ))}
+                </div>
+              )}
+
+              {visibleExtras.size < Object.keys(extras).length && (
+                <div className="flex flex-wrap items-center gap-2 border-t pt-5">
+                  <span className="mr-1 text-sm text-muted-foreground">Add more:</span>
+                  {(Object.keys(extras) as Extra[])
+                    .filter((key) => !visibleExtras.has(key))
+                    .map((key) => (
+                      <Button key={key} type="button" variant="outline" size="sm" className="rounded-full border-dashed" onClick={() => addExtra(key)}>
+                        <PlusIcon />
+                        {extras[key].label}
+                      </Button>
+                    ))}
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
 
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">

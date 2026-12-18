@@ -35,7 +35,7 @@ own `can(…)` and status condition, exactly as they would sit in the page. Put 
 the loading/error early return, so the buttons appear only once the record has loaded. Confirmation dialogs
 (`ConfirmButton`, `ReasonButton`) work there unchanged. See `src/pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx`.
 The "Back to …" link goes first in that same `<TopBarActions>` block (so it's always leftmost), and alone in one while
-the record is loading or failed to load. On create and edit pages, wrap the "Back to …" button in `<TopBarActions>`.
+the record is loading or failed to load. On create and edit pages, wrap the "Back to …" button in `<TopBarActions>`; a redesigned create/edit form puts nothing else there (its save button is at the bottom of the form, see "Create/edit forms" in `AGENTS.md`).
 The PDF download button stays with its viewer.
 
 ## Button styles (every page)

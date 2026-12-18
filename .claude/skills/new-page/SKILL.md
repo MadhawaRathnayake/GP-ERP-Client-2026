@@ -31,6 +31,21 @@ export function InvoicesPage() {
 }
 ```
 
+### File layout (every page)
+
+Follow "Page file layout" in `AGENTS.md`; the reference is `src/pages/Customers/CreateCustomerPage.tsx`. In order:
+
+1. Imports.
+2. Supporting plain functions (formatting, parsing, converting), each page its own copy.
+3. Constants: zod schema, option lists, long class strings.
+4. Types and interfaces, including every component's props.
+5. The main (exported) function; a shared form follows the page that uses it. Inside it: variables from props → the
+   app's own hooks (`useSettings`, `useCan`, …) → standard hooks (`useForm`, `useState`, `useNavigate`, …) → API hooks
+   from `api.ts` → values worked out from those hooks → the functions that do the work → one single `return`.
+6. Components that return extra UI (sections, fields, dialogs, confirmations), after the main function.
+
+Names say what each thing does, so the file reads without comments.
+
 ## 2. Add the route
 
 In `src/router.tsx` (all routes live here), declare the page with the other lazy pages (each page is downloaded the first time it's opened, then kept), and add it inside `children`, above the `"*"` (404) route. Wrap it in `RequirePermission` with the screen's permission, so users without it see "no access":
@@ -78,7 +93,7 @@ They then appear in the role editor automatically. Super Admin has them at once;
   and the page's filters and returns `{ data, total }`.
 - **Top bar buttons or search:** use the `top-bar-actions` skill.
 - **Data from the API:** use the `add-feature-data` skill. Never call axios from a page.
-- **Full-page form:** copy `src/pages/Products/CreateProductPage.tsx`.
+- **Full-page form:** copy `src/pages/Customers/CreateCustomerPage.tsx` (the glass-card form, "Create/edit forms" in `AGENTS.md`).
 - **Pop-up form:** copy `src/pages/Admin/CreateRole.tsx`.
 - **Edit page:** copy `src/pages/Admin/EditRolePage.tsx`.
 - **Detail page:** copy `src/pages/Customers/CustomerPage.tsx` (see "Detail page" below).

@@ -143,7 +143,7 @@ src/
 │  ├─ BranchFilter.tsx   ← My branch / All branches / one branch, on document lists and overviews
 │  ├─ WarehouseSelect.tsx ← the warehouse a worker picks where goods are handled
 │  ├─ PickerDialog.tsx   ← picking a record: PickerDialog (search + grid) and PickerField (the form field)
-│  ├─ FormSection.tsx    ← create/edit form sections (title left, fields right) and the required-field star
+│  ├─ FormSection.tsx    ← `RequiredMark` (the required-field star), and the old form sections still used by document forms
 │  └─ ui/                ← shadcn components (generated; do not edit by hand)
 ├─ app/              ← Infrastructure (layout, providers). Rarely touched.
 │  ├─ auth.ts             ← signed-in user (`useMe`), `useCan(permission)`, login/logout, `PermissionKey`
@@ -195,7 +195,7 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | Live lists | automatic: the documents (`useQuotations()`, `useInvoices()`, `useDeliveryNotes()`, `useInternalRequisitions()`, `usePurchaseOrders()`, `useGoodsReceivedNotes()`) and master data (`useCustomers()`, `useSuppliers()`, `useProducts()`) load every row once per session (documents: only their window, see above; master data in one request from `GET /<list>/sync`, as lean rows: `CustomerRow`, `SupplierRow`, `ProductRow`, never cost; a full record is `useCustomer(id)` etc.); changes by anyone reach the list (and an open record) within a second; a deleted quotation, customer, supplier or product leaves the list | `app/liveList.ts` (`liveList`, `mergeRows`), set up in `pages/<Feature>/live.ts` |
 | Toast message | `toast.success("…")` / `toast.error("…")` from `sonner` | — |
 | Profile menu (far right of top bar) | automatic; also holds the Mode picker (light/dark/system) | `app/layout/ProfileMenu.tsx` |
-| Light/dark and the app's look | automatic for every page that uses theme tokens. Pages sit on a card (`AppLayout`) over the plain `--background`; only the login page shows the scenes. Light and dark only, no colour themes or background pictures in the app | `app/theme.ts`, `index.css`, `app/layout/AppLayout.tsx` |
+| Light/dark and the app's look | automatic for every page that uses theme tokens. The app is two parts, the sidebar and the page area (`AppLayout`, plain `--background`), split by one line; only the login page shows the scenes. Light and dark only, no colour themes or background pictures in the app | `app/theme.ts`, `index.css`, `app/layout/AppLayout.tsx` |
 
 ## How-to guides (skills)
 
@@ -226,6 +226,28 @@ Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest 
 - **One structure and style everywhere.** When code can be written several ways, every page writes it the same way
   (the way below), so a developer who knows one page can read and debug any other. Depart from it only when the
   common way would cost performance or have another bad effect; then do it the proper way and say why in a comment.
+
+### Page file layout (every page the same; `pages/Customers/CreateCustomerPage.tsx` is the reference)
+
+A page file reads top to bottom in this order, each group separated by a blank line:
+
+1. **Imports.**
+2. **Supporting plain functions**: formatting, parsing, converting (`splitPhones`, `toFormValues`, `toNewCustomer`).
+   Each page keeps its own copy at the top, even when another page has the same one.
+3. **Constants**: zod schema, option lists, long class strings (`glassCardClass`), so the JSX stays short.
+4. **Types and interfaces**, including the props of every component in the file.
+5. **The main function** (the exported page; a shared form such as `CustomerForm` follows the page that uses it).
+   Inside it, in this order:
+   1. plain variables from props (`const isEditing = customer !== undefined`);
+   2. the app's own hooks (`useSettings`, `useFormat`, `useCan`, `useMe`);
+   3. standard hooks (`useForm`, `useState`, `useMemo`, `useNavigate`);
+   4. API hooks from the feature's `api.ts` (`useCreateCustomer`);
+   5. values worked out from the hooks above (they can only come after them);
+   6. the functions that do the page's work, named for what they do (`saveCustomer`, `removePart`);
+   7. one single `return` with the whole page.
+6. **Components that return extra UI**, after the main function: sections, fields, dialogs, confirmations.
+
+Names say what a thing does, so the file reads without comments.
 
 ### `api.ts` (every feature the same; `pages/MoneyDocuments/Quotations/api.ts` is the reference)
 
@@ -262,8 +284,8 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   violet) keep their hue in light and dark: use them for icon chips and accents, so pages stay colourful. Status:
   `status-open` / `status-confirmed` / `status-done`, `destructive`.
 - **Light and dark only.** The old colour themes were removed (2026-12-10). The app's background is a scene (picked in the profile menu, else the day's)
-  (a tiny copy from `public/backgrounds/blur/`) under a wash of `--background`; only the sidebar shows it, pages sit on
-  a solid card.
+  (a tiny copy from `public/backgrounds/blur/`) under a wash of `--background`; only the sidebar shows it, the page area is
+  plain `--background`, split from the sidebar by one line (no card).
 - **Logo:** the sidebar shows `public/logo.webp` in light mode and `public/logo-dark.png` in dark mode. The dark logo is
   for the sidebar only.
 - **Redesigned pages** (`AdminPage.tsx`, `CustomersPage.tsx`, `SuppliersPage.tsx`, `SalesOverviewPage.tsx` and `PurchaseOverviewPage.tsx` (their Show choice as tabs), `QuotationsPage.tsx`, `InvoicesPage.tsx` and `InternalRequisitionsPage.tsx`, `PurchaseOrdersPage.tsx`, `DeliveryNotesPage.tsx`, `GoodsReceivedNotesPage.tsx` (status tabs grouping the statuses, counted over the loaded window), and the detail pages `SupplierPage.tsx` and `CustomerPage.tsx`: label and value rows with Copy buttons, Edit as the black button, Delete in a ⋯ menu; the others keep the old look until their turn):
@@ -273,11 +295,12 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   `DataGrid` and `PagedList` draws its table in a thin rounded frame with a tinted header row.
 - **List pages put their title in the top bar** (first, after a back button if any; `<h1 className="mr-2 hidden
   text-2xl font-semibold tracking-tight sm:block">`, hidden on phones), not in the page body. See `CustomersPage.tsx`.
-- **The top bar holds the page's actions.** On detail, create and edit pages the back button (label hidden below
+- **The top bar holds the page's actions.** On detail pages the back button (label hidden below
   `sm`, `aria-label` set) and the actions go in `<TopBarActions>`, not in the page body, all at the left end in this
   order: back, search, create / edit / delete, then any other options. At the right end only a document list's `ListWindowInfo` (how many of its rows are loaded), then the profile menu. On
   phones action buttons show only their icon (`<span className="hidden sm:inline">Edit</span>`). See the
-  `top-bar-actions` skill.
+  `top-bar-actions` skill. Redesigned create/edit forms are the exception: only the back button, the save button is at
+  the bottom of the form (see Create/edit forms).
 - **Buttons:** top-bar buttons are always `BackButton` / `TopBarButton` (`components/TopBarButton.tsx`): one
   `tone="main"` per page (a green tint, `positive` in `ui/button.tsx`), other actions the default soft tone (a wash of the theme colour), Delete, Cancel and
   Reject `tone="danger"` (a red wash). Buttons in the page body use `<Button>` as before. The `soft` and `positive` variants were added to `components/ui/button.tsx` on purpose; keep them when re-adding shadcn's button.
@@ -286,10 +309,25 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   `shadow-card`, a tinted gradient band with the record's code as a rectangular badge, the name and `StatusPill`s, then a row of `StatTile`s); then
   `grid gap-5 lg:grid-cols-3` with the main `DetailCard`s in `lg:col-span-2` and notes/record cards in the side column.
   Each `DetailCard` on a page gets its own icon and tone. Loading shows `DetailSkeleton`, errors `QueryError`.
-- **Create/edit forms** (`CreateCustomerPage.tsx`, `CreateSupplierPage.tsx`): back and the green Create / Save
-  (`type="submit" form="<id>"`) in the top bar; `mx-auto max-w-6xl`, an `h1`, then one `Card` (`gap-0 divide-y py-0
-  shadow-card`) of `FormSection`s, each with its own icon and tone; required fields get `<RequiredMark />`; no
-  "Optional" placeholders, only real examples; phone and email inputs set `inputMode`.
+- **Create/edit forms** (`CreateCustomerPage.tsx` is the reference; `CreateSupplierPage.tsx`, `CreateProductPage.tsx`
+  follow it). The form is shared by the create and edit pages (`<X>Form`), and laid out like the quotation sheet:
+  - Top bar: only `BackButton`. No Create / Save there.
+  - `mx-auto max-w-4xl space-y-5`: the `h1` (with any one tick box of the record on its right, e.g. Commissioned),
+    then the glass card, then one black button at the bottom right (`<Button variant="strong" className="h-10 px-4">`
+    with `SaveIcon`): "Create <record>" on create, "Save changes" on edit, disabled while saving and, on edit,
+    until something changed.
+  - The glass card: a short blue gradient card behind it (`blueBackCardClass`, its top edge showing above), and the
+    form on a translucent `Card` (`glassCardClass`: `bg-card/75`, `backdrop-blur-xl`, a deep soft shadow, a light
+    inner edge) with a thin bright line along its top. Both class strings are constants at the top of the file.
+  - Inside: `Part`s, each a small muted heading over its fields; the first row two `Part`s side by side, later ones
+    under a thin line (`divided`), fields two or three per row. Labels are `FieldLabel` (small, muted, `<RequiredMark />`
+    when required); inputs and selects carry `fillable` (`pages/MoneyDocuments/lineForm.ts`); placeholders are real
+    examples; phone, email and number inputs set `inputMode`. A choice is a plain `Select`, never a custom switch.
+  - Optional groups (tax numbers, notes, details…) stay hidden behind "Add more:" dashed pill buttons
+    (`optionalParts`); each shown one has Remove, which clears its fields so nothing hidden is saved. On edit a group
+    with values opens by itself.
+  - No `FormSection`, no icon chips, no tinted section tones (the document forms with line tables still use
+    `FormSection` until their redesign).
 - **Loading:** one look everywhere. A page waiting as a whole (a form, a list, a scan page, a page's code) shows
   `<PageLoader />`; a detail page shows `DetailSkeleton`. Only a small part inside a page that is already showing (a
   dialog's list, one card, a select's placeholder) may say "Loading…" in muted text. Never a plain "Loading…" text in
@@ -319,7 +357,8 @@ Small components are the React standard and cost almost nothing at runtime; the 
   and kept for the session. Never import a page directly into the router. A large library used by one feature (e.g.
   `@react-pdf/renderer`) is lazy-loaded inside that page too (see the PDF documents).
 - **No new dependencies** without the user's approval.
-- **Cheap visuals:** no `backdrop-filter`/blur, no stacked heavy shadows, animate only `opacity`, `transform` and
+- **Cheap visuals:** no `backdrop-filter`/blur (one exception the owner chose: the create/edit forms' glass card), no
+  stacked heavy shadows, animate only `opacity`, `transform` and
   colours. Background images live in the fixed `--app-bg` layer, not on scrolling elements.
 - **Data:** load only what the page shows, in parallel (TanStack Query); lists go through `DataGrid` (paginated), or
   `PagedList` when the server must search and page them (the overviews). Keep

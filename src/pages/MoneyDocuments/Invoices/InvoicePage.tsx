@@ -35,6 +35,16 @@ import {
   type Invoice,
 } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // The error code /invoices/:id answers for an invoice that lives on another page, and that page.
 const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
 
@@ -195,175 +205,180 @@ export function InvoicePage() {
 
       {/* The same sheet as the quotation page's, with the invoice's details and the quotation's figures where they
           differ. */}
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand[status])} />
-        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          {/* Letterhead: the logo, the company on the left, the invoice's details on the right. */}
-          <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="space-y-5">
-              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                {sender.address}
-                <br />
-                {sender.city}
-                {isVatApplicable && (
-                  <>
-                    <br />
-                    {sender.vatRegistration}
-                    <br />
-                    {sender.tin}
-                  </>
-                )}
-                <br />
-                {sender.tel}
-                <br />
-                {sender.web}
-              </address>
-              <div>
-                <p className="mb-1.5 text-xs text-muted-foreground">Bill To:</p>
-                <div className="max-w-sm rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                  <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
-                    {customer.name}
-                  </Link>
-                  {(address || addressCountry(customer.country)) && (
-                    <p>{[address, addressCountry(customer.country)].filter(Boolean).join(", ")}</p>
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand[status])}>
+          <div className={backCardFadeClass} />
+        </div>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+            {/* Letterhead: the logo, the company on the left, the invoice's details on the right. */}
+            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="space-y-5">
+                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                  {sender.address}
+                  <br />
+                  {sender.city}
+                  {isVatApplicable && (
+                    <>
+                      <br />
+                      {sender.vatRegistration}
+                      <br />
+                      {sender.tin}
+                    </>
                   )}
-                  {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
-                  {customer.email && <p>{customer.email}</p>}
-                  {isVatApplicable && customer.vatNumber && <p>VAT No: {customer.vatNumber}</p>}
+                  <br />
+                  {sender.tel}
+                  <br />
+                  {sender.web}
+                </address>
+                <div>
+                  <p className="mb-1.5 text-xs text-muted-foreground">Bill To:</p>
+                  <div className="max-w-sm rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                    <Link to={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
+                      {customer.name}
+                    </Link>
+                    {(address || addressCountry(customer.country)) && (
+                      <p>{[address, addressCountry(customer.country)].filter(Boolean).join(", ")}</p>
+                    )}
+                    {customer.phones.length > 0 && <p>{customer.phones.join(" / ")}</p>}
+                    {customer.email && <p>{customer.email}</p>}
+                    {isVatApplicable && customer.vatNumber && <p>VAT No: {customer.vatNumber}</p>}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="sm:w-64">
-              <h2 className="mb-2 text-base font-semibold tracking-wide">INVOICE</h2>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                {info.map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="text-right">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-
-          {/* Lines. Only this table scrolls sideways on a phone. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[44rem] border-y text-xs">
-              <thead className="border-b font-semibold">
-                <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
-                  <th className="w-10">#</th>
-                  <th>Item Description</th>
-                  <th>Image</th>
-                  <th>Qty.</th>
-                  <th>Unit Price</th>
-                  <th>Disc.</th>
-                  <th>Total Disc.</th>
-                  <th className="text-right!">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.items.map((item) => {
-                  const fromQuotation = quotationLine(item.productId)
-                  return (
-                    <Fragment key={item.id}>
-                      <tr className="[&>td]:px-2 [&>td]:pt-3 [&>td]:pb-1 [&>td]:text-center">
-                        <td>{item.lineNo}</td>
-                        <td className="leading-relaxed">
-                          {item.description}
-                          {item.product.description && item.product.description !== item.description && (
-                            <span className="block text-muted-foreground">{item.product.description}</span>
-                          )}
-                          <span className="block text-muted-foreground">{item.product.sku}</span>
-                          {quotation && !fromQuotation && <span className="block text-muted-foreground">Not on the quotation</span>}
-                          {/* As the PDF: the period always, its end date once finalized. */}
-                          {invoice.type !== "warranty" && item.warrantyMonths > 0 ? (
-                            <span className="block text-muted-foreground">
-                              Warranty Period - {warrantyLabel(item.warrantyMonths)}
-                              {item.warrantyEndsAt && ` (until ${format.date(item.warrantyEndsAt)})`}
-                            </span>
-                          ) : (
-                            item.warrantyEndsAt && (
-                              <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
-                            )
-                          )}
-                          <SerialList
-                            picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
-                            quantity={item.quantity}
-                            showCount={isDraft && item.trackingType === "serial"}
-                          />
-                        </td>
-                        <td>
-                          <span className="inline-flex justify-center">
-                            <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
-                          </span>
-                        </td>
-                        <td className="tabular-nums">
-                          {item.quantity}
-                          {fromQuotation && fromQuotation.quantity !== item.quantity && (
-                            <span className="block text-muted-foreground">Quotation: {fromQuotation.quantity}</span>
-                          )}
-                        </td>
-                        <td className="tabular-nums">
-                          {format.money(item.unitPrice)}
-                          {quoted(item.unitPrice, fromQuotation?.unitPrice)}
-                        </td>
-                        <td className="tabular-nums">
-                          {item.discountType === "none"
-                            ? "-"
-                            : item.discountType === "percentage"
-                              ? `${item.discountValue}%`
-                              : format.money(item.discountValue)}
-                        </td>
-                        <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
-                        <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
-                      </tr>
-                      {/* How the saved line's amount is made up: the server's figures as they are. */}
-                      <tr className="border-b last:border-b-0">
-                        <td />
-                        <td colSpan={7} className="px-2 pb-3">
-                          <LineBreakdown
-                            subtotal={item.subtotal}
-                            discount={item.discountAmount}
-                            taxable={fromCents(toCents(item.lineTotal) - toCents(item.taxAmount))}
-                            vatRate={item.taxRate}
-                            vat={item.taxAmount}
-                            total={item.lineTotal}
-                          />
-                        </td>
-                      </tr>
-                    </Fragment>
-                  )
-                })}
-                {invoice.items.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
-                      {invoice.serviceCharge !== null ? "Priced by its service charge." : "No lines."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-xs">
-            {sheetTotals.map(([label, value, quotationValue]) => (
-              <div key={label} className="contents">
-                <dt className="text-right font-semibold uppercase">{label}</dt>
-                <dd className="text-right tabular-nums">
-                  {format.money(value)}
-                  {quoted(value, quotationValue)}
-                </dd>
+              <div className="sm:w-64">
+                <h2 className="mb-2 text-base font-semibold tracking-wide">INVOICE</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                  {info.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="text-right">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-            ))}
-            <dt className="border-t pt-2 text-right font-semibold uppercase">Total</dt>
-            <dd className="border-t pt-2 text-right font-semibold tabular-nums">
-              {format.money(invoice.grandTotal)}
-              {quoted(invoice.grandTotal, quotation?.grandTotal)}
-            </dd>
-          </dl>
-        </div>
-      </Card>
+            </div>
+
+            {/* Lines. Only this table scrolls sideways on a phone. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[44rem] border-y text-xs">
+                <thead className="border-b font-semibold">
+                  <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
+                    <th className="w-10">#</th>
+                    <th>Item Description</th>
+                    <th>Image</th>
+                    <th>Qty.</th>
+                    <th>Unit Price</th>
+                    <th>Disc.</th>
+                    <th>Total Disc.</th>
+                    <th className="text-right!">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoice.items.map((item) => {
+                    const fromQuotation = quotationLine(item.productId)
+                    return (
+                      <Fragment key={item.id}>
+                        <tr className="[&>td]:px-2 [&>td]:pt-3 [&>td]:pb-1 [&>td]:text-center">
+                          <td>{item.lineNo}</td>
+                          <td className="leading-relaxed">
+                            {item.description}
+                            {item.product.description && item.product.description !== item.description && (
+                              <span className="block text-muted-foreground">{item.product.description}</span>
+                            )}
+                            <span className="block text-muted-foreground">{item.product.sku}</span>
+                            {quotation && !fromQuotation && <span className="block text-muted-foreground">Not on the quotation</span>}
+                            {/* As the PDF: the period always, its end date once finalized. */}
+                            {invoice.type !== "warranty" && item.warrantyMonths > 0 ? (
+                              <span className="block text-muted-foreground">
+                                Warranty Period - {warrantyLabel(item.warrantyMonths)}
+                                {item.warrantyEndsAt && ` (until ${format.date(item.warrantyEndsAt)})`}
+                              </span>
+                            ) : (
+                              item.warrantyEndsAt && (
+                                <span className="block text-muted-foreground">Warranty until {format.date(item.warrantyEndsAt)}</span>
+                              )
+                            )}
+                            <SerialList
+                              picks={invoice.serialPicks.filter((pick) => pick.productId === item.productId)}
+                              quantity={item.quantity}
+                              showCount={isDraft && item.trackingType === "serial"}
+                            />
+                          </td>
+                          <td>
+                            <span className="inline-flex justify-center">
+                              <ProductThumbnail src={item.product.imageUrl} alt={item.description} />
+                            </span>
+                          </td>
+                          <td className="tabular-nums">
+                            {item.quantity}
+                            {fromQuotation && fromQuotation.quantity !== item.quantity && (
+                              <span className="block text-muted-foreground">Quotation: {fromQuotation.quantity}</span>
+                            )}
+                          </td>
+                          <td className="tabular-nums">
+                            {format.money(item.unitPrice)}
+                            {quoted(item.unitPrice, fromQuotation?.unitPrice)}
+                          </td>
+                          <td className="tabular-nums">
+                            {item.discountType === "none"
+                              ? "-"
+                              : item.discountType === "percentage"
+                                ? `${item.discountValue}%`
+                                : format.money(item.discountValue)}
+                          </td>
+                          <td className="tabular-nums">{item.discountAmount ? format.money(item.discountAmount) : "-"}</td>
+                          <td className="text-right! tabular-nums">{format.money(item.lineTotal - item.taxAmount)}</td>
+                        </tr>
+                        {/* How the saved line's amount is made up: the server's figures as they are. */}
+                        <tr className="border-b last:border-b-0">
+                          <td />
+                          <td colSpan={7} className="px-2 pb-3">
+                            <LineBreakdown
+                              subtotal={item.subtotal}
+                              discount={item.discountAmount}
+                              taxable={fromCents(toCents(item.lineTotal) - toCents(item.taxAmount))}
+                              vatRate={item.taxRate}
+                              vat={item.taxAmount}
+                              total={item.lineTotal}
+                            />
+                          </td>
+                        </tr>
+                      </Fragment>
+                    )
+                  })}
+                  {invoice.items.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-2 py-4 text-center text-muted-foreground">
+                        {invoice.serviceCharge !== null ? "Priced by its service charge." : "No lines."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-xs">
+              {sheetTotals.map(([label, value, quotationValue]) => (
+                <div key={label} className="contents">
+                  <dt className="text-right font-semibold uppercase">{label}</dt>
+                  <dd className="text-right tabular-nums">
+                    {format.money(value)}
+                    {quoted(value, quotationValue)}
+                  </dd>
+                </div>
+              ))}
+              <dt className="border-t pt-2 text-right font-semibold uppercase">Total</dt>
+              <dd className="border-t pt-2 text-right font-semibold tabular-nums">
+                {format.money(invoice.grandTotal)}
+                {quoted(invoice.grandTotal, quotation?.grandTotal)}
+              </dd>
+            </dl>
+          </div>
+        </Card>
+      </div>
 
       {/* What the printed invoice leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

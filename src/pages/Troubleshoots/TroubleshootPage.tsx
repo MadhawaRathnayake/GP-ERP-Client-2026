@@ -50,6 +50,16 @@ import {
   type TroubleshootEvent,
 } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const statusTones: Record<Troubleshoot["status"], PillTone> = {
   inProgress: "info",
   replacementConfirmed: "good",
@@ -165,165 +175,170 @@ export function TroubleshootPage() {
       </Card>
 
       {/* Laid out like the printed TS form: its numbered boxes, the failure table, then the remarks and technical details. */}
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", status === "cancelled" ? "bg-destructive" : status === "inProgress" ? "bg-status-open" : "bg-status-confirmed")} />
-        <div className="flex flex-col gap-6 p-5 text-xs sm:p-8">
-          <div className="overflow-x-auto">
-            <div className="min-w-[44rem] border border-foreground/60">
-              <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
-                <h2 className="text-sm font-semibold tracking-wide">
-                  TROUBLESHOOTING PROCEDURES <span className="font-normal text-muted-foreground">/ {number}</span>
-                </h2>
-                <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
-              </div>
-              <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
-                <Box label="1.0 Report Date">{format.date(troubleshoot.reportedAt)}</Box>
-                <Box label="1.1 Installation Date">{format.date(troubleshoot.installationDate)}</Box>
-                <Box label="1.2 Installer Company Name">{troubleshoot.installerName}</Box>
-                <Box label="1.3 Distributor Company Name">{troubleshoot.distributorName}</Box>
-                <Box label="2.0 Model Type">
-                  {troubleshoot.product && <span className="block font-medium">{troubleshoot.product.sku}</span>}
-                  {troubleshoot.model}
-                </Box>
-                <Box label="2.1 Serial Number">
-                  {troubleshoot.serialItemId ? (
-                    <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${troubleshoot.serialItemId}`}>
-                      {troubleshoot.serialNumber}
-                    </DocumentLink>
-                  ) : (
-                    troubleshoot.serialNumber && <span className="font-mono">{troubleshoot.serialNumber}</span>
-                  )}
-                </Box>
-                <Box label="2.2 Invoice Number">
-                  {troubleshoot.oldInvoiceNumber ? (
-                    troubleshoot.oldInvoiceId ? (
-                      <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${troubleshoot.oldInvoiceId}`}>
-                        {troubleshoot.oldInvoiceNumber}
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, status === "cancelled" ? "bg-destructive" : status === "inProgress" ? "bg-status-open" : "bg-status-confirmed")}>
+          <div className={backCardFadeClass} />
+        </div>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-xs sm:p-8">
+            <div className="overflow-x-auto">
+              <div className="min-w-[44rem] border border-foreground/60">
+                <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
+                  <h2 className="text-sm font-semibold tracking-wide">
+                    TROUBLESHOOTING PROCEDURES <span className="font-normal text-muted-foreground">/ {number}</span>
+                  </h2>
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+                </div>
+                <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
+                  <Box label="1.0 Report Date">{format.date(troubleshoot.reportedAt)}</Box>
+                  <Box label="1.1 Installation Date">{format.date(troubleshoot.installationDate)}</Box>
+                  <Box label="1.2 Installer Company Name">{troubleshoot.installerName}</Box>
+                  <Box label="1.3 Distributor Company Name">{troubleshoot.distributorName}</Box>
+                  <Box label="2.0 Model Type">
+                    {troubleshoot.product && <span className="block font-medium">{troubleshoot.product.sku}</span>}
+                    {troubleshoot.model}
+                  </Box>
+                  <Box label="2.1 Serial Number">
+                    {troubleshoot.serialItemId ? (
+                      <DocumentLink permission="SERIAL_ITEMS.VIEW" to={`/serial-items/${troubleshoot.serialItemId}`}>
+                        {troubleshoot.serialNumber}
                       </DocumentLink>
                     ) : (
-                      troubleshoot.oldInvoiceNumber
-                    )
-                  ) : (
-                    troubleshoot.isNonGp && "Non-GP"
-                  )}
-                </Box>
-                <Box label="2.3 Error shown on the display">{troubleshoot.errorDisplay}</Box>
-                <Box label="3.0 Country">{troubleshoot.country}</Box>
-                <Box label="3.1 City">{troubleshoot.city}</Box>
-                <Box label="3.2 Software version">{troubleshoot.softwareVersion}</Box>
-                <Box label="3.3 Grid standard selected now">{troubleshoot.gridStandard}</Box>
-              </div>
+                      troubleshoot.serialNumber && <span className="font-mono">{troubleshoot.serialNumber}</span>
+                    )}
+                  </Box>
+                  <Box label="2.2 Invoice Number">
+                    {troubleshoot.oldInvoiceNumber ? (
+                      troubleshoot.oldInvoiceId ? (
+                        <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${troubleshoot.oldInvoiceId}`}>
+                          {troubleshoot.oldInvoiceNumber}
+                        </DocumentLink>
+                      ) : (
+                        troubleshoot.oldInvoiceNumber
+                      )
+                    ) : (
+                      troubleshoot.isNonGp && "Non-GP"
+                    )}
+                  </Box>
+                  <Box label="2.3 Error shown on the display">{troubleshoot.errorDisplay}</Box>
+                  <Box label="3.0 Country">{troubleshoot.country}</Box>
+                  <Box label="3.1 City">{troubleshoot.city}</Box>
+                  <Box label="3.2 Software version">{troubleshoot.softwareVersion}</Box>
+                  <Box label="3.3 Grid standard selected now">{troubleshoot.gridStandard}</Box>
+                </div>
 
-              <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
-              <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
-                <colgroup>
-                  <col className="w-1/4" />
-                  <col className="w-1/4" />
-                  <col className="w-1/4" />
-                  <col className="w-1/4" />
-                </colgroup>
-                <tbody>
-                  <tr>
-                    <td className="border-r font-medium">Error Code</td>
-                    <td className="border-r">{troubleshoot.errorCode}</td>
-                    <td className="border-r font-medium">Error Message</td>
-                    <td>{troubleshoot.errorMessage}</td>
-                  </tr>
-                  <tr>
-                    <td className="border-r font-medium">LED Light Status</td>
-                    <td className="border-r">
-                      <Ticked on={troubleshoot.ledPower}>Power</Ticked>
-                      <Ticked on={troubleshoot.ledOperation}>Operation</Ticked>
-                      <Ticked on={troubleshoot.ledAlarm}>Alarm</Ticked>
-                    </td>
-                    <td className="border-r font-medium">Display Status</td>
-                    <td>
-                      <span className="flex gap-4">
-                        <Ticked on={troubleshoot.displayOn === true}>On</Ticked>
-                        <Ticked on={troubleshoot.displayOn === false}>Off</Ticked>
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r font-medium">Ac Voltage</td>
-                    <td className="border-r">
-                      <Reading label="L1">{troubleshoot.acVoltageL1}</Reading>
-                      <Reading label="L2">{troubleshoot.acVoltageL2}</Reading>
-                      <Reading label="L3">{troubleshoot.acVoltageL3}</Reading>
-                      <Reading label="NPE">{troubleshoot.acVoltageNPe}</Reading>
-                    </td>
-                    <td className="border-r font-medium">Grid Connection Type</td>
-                    <td>
-                      <span className="grid grid-cols-2 gap-x-3">
-                        <Ticked on={troubleshoot.gridPhase === "single"}>{gridPhaseLabels.single}</Ticked>
-                        <Ticked on={troubleshoot.gridPhase === "three"}>{gridPhaseLabels.three}</Ticked>
-                        <Ticked on={troubleshoot.gridSystem === "TT"}>{gridSystemLabels.TT}</Ticked>
-                        <Ticked on={troubleshoot.gridSystem === "TN"}>{gridSystemLabels.TN}</Ticked>
-                        <Ticked on={troubleshoot.gridSystem === "IT"}>{gridSystemLabels.IT}</Ticked>
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r font-medium">Pv Voltage</td>
-                    <td className="border-r">
-                      <Reading label="DC1">{troubleshoot.pvVoltageDc1}</Reading>
-                      <Reading label="DC2">{troubleshoot.pvVoltageDc2}</Reading>
-                      <Reading label="DC3">{troubleshoot.pvVoltageDc3}</Reading>
-                      <Reading label="DC4">{troubleshoot.pvVoltageDc4}</Reading>
-                    </td>
-                    {/* Not on the paper form: checked on the claim form here. */}
-                    <td className="border-r font-medium">DC insulation (ISO) check</td>
-                    <td>{yesNo(troubleshoot.dcInsulationOk, "Passed", "Failed") ?? "-"}</td>
-                  </tr>
-                  {(troubleshoot.batteryVoltage || troubleshoot.batteryCellVoltages.length > 0) && (
+                <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
+                <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
+                  <colgroup>
+                    <col className="w-1/4" />
+                    <col className="w-1/4" />
+                    <col className="w-1/4" />
+                    <col className="w-1/4" />
+                  </colgroup>
+                  <tbody>
                     <tr>
-                      <td className="border-r font-medium">Battery Voltage</td>
-                      <td className="border-r">{troubleshoot.batteryVoltage ?? "-"}</td>
-                      <td className="border-r font-medium">Faulty Cell Voltages</td>
+                      <td className="border-r font-medium">Error Code</td>
+                      <td className="border-r">{troubleshoot.errorCode}</td>
+                      <td className="border-r font-medium">Error Message</td>
+                      <td>{troubleshoot.errorMessage}</td>
+                    </tr>
+                    <tr>
+                      <td className="border-r font-medium">LED Light Status</td>
+                      <td className="border-r">
+                        <Ticked on={troubleshoot.ledPower}>Power</Ticked>
+                        <Ticked on={troubleshoot.ledOperation}>Operation</Ticked>
+                        <Ticked on={troubleshoot.ledAlarm}>Alarm</Ticked>
+                      </td>
+                      <td className="border-r font-medium">Display Status</td>
                       <td>
-                        {troubleshoot.batteryCellVoltages.length > 0
-                          ? troubleshoot.batteryCellVoltages.map(({ cell, voltage }) => (
-                              <Reading key={cell} label={`Cell ${cell}`}>
-                                {voltage}
-                              </Reading>
-                            ))
-                          : "-"}
+                        <span className="flex gap-4">
+                          <Ticked on={troubleshoot.displayOn === true}>On</Ticked>
+                          <Ticked on={troubleshoot.displayOn === false}>Off</Ticked>
+                        </span>
                       </td>
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                    <tr>
+                      <td className="border-r font-medium">Ac Voltage</td>
+                      <td className="border-r">
+                        <Reading label="L1">{troubleshoot.acVoltageL1}</Reading>
+                        <Reading label="L2">{troubleshoot.acVoltageL2}</Reading>
+                        <Reading label="L3">{troubleshoot.acVoltageL3}</Reading>
+                        <Reading label="NPE">{troubleshoot.acVoltageNPe}</Reading>
+                      </td>
+                      <td className="border-r font-medium">Grid Connection Type</td>
+                      <td>
+                        <span className="grid grid-cols-2 gap-x-3">
+                          <Ticked on={troubleshoot.gridPhase === "single"}>{gridPhaseLabels.single}</Ticked>
+                          <Ticked on={troubleshoot.gridPhase === "three"}>{gridPhaseLabels.three}</Ticked>
+                          <Ticked on={troubleshoot.gridSystem === "TT"}>{gridSystemLabels.TT}</Ticked>
+                          <Ticked on={troubleshoot.gridSystem === "TN"}>{gridSystemLabels.TN}</Ticked>
+                          <Ticked on={troubleshoot.gridSystem === "IT"}>{gridSystemLabels.IT}</Ticked>
+                        </span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r font-medium">Pv Voltage</td>
+                      <td className="border-r">
+                        <Reading label="DC1">{troubleshoot.pvVoltageDc1}</Reading>
+                        <Reading label="DC2">{troubleshoot.pvVoltageDc2}</Reading>
+                        <Reading label="DC3">{troubleshoot.pvVoltageDc3}</Reading>
+                        <Reading label="DC4">{troubleshoot.pvVoltageDc4}</Reading>
+                      </td>
+                      {/* Not on the paper form: checked on the claim form here. */}
+                      <td className="border-r font-medium">DC insulation (ISO) check</td>
+                      <td>{yesNo(troubleshoot.dcInsulationOk, "Passed", "Failed") ?? "-"}</td>
+                    </tr>
+                    {(troubleshoot.batteryVoltage || troubleshoot.batteryCellVoltages.length > 0) && (
+                      <tr>
+                        <td className="border-r font-medium">Battery Voltage</td>
+                        <td className="border-r">{troubleshoot.batteryVoltage ?? "-"}</td>
+                        <td className="border-r font-medium">Faulty Cell Voltages</td>
+                        <td>
+                          {troubleshoot.batteryCellVoltages.length > 0
+                            ? troubleshoot.batteryCellVoltages.map(({ cell, voltage }) => (
+                                <Reading key={cell} label={`Cell ${cell}`}>
+                                  {voltage}
+                                </Reading>
+                              ))
+                            : "-"}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
 
-              <div className="border-b border-foreground/60 px-3 py-3">
-                <p className="mb-2 font-semibold">Fault Descriptions / Remarks</p>
-                {troubleshoot.installerComments.length > 0 ? (
-                  <ol className="space-y-1.5">
-                    {troubleshoot.installerComments.map((comment, index) => (
-                      <li key={index} className="whitespace-pre-line">
-                        {index + 1}. {comment}
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="text-muted-foreground">None recorded.</p>
-                )}
-              </div>
-              <div className="px-3 py-3">
-                <p className="mb-2 text-center font-semibold underline">Technical Details</p>
-                <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5">
-                  <dt className="font-medium">Technician Name :</dt>
-                  <dd>{troubleshoot.technicianName || "-"}</dd>
-                  <dt className="font-medium">Contact Number :</dt>
-                  <dd>{phoneLinks(troubleshoot.technicianPhone ? [troubleshoot.technicianPhone] : []) ?? "-"}</dd>
-                  <dt className="font-medium">Email :</dt>
-                  <dd>{emailLink(troubleshoot.technicianEmail) || "-"}</dd>
-                </dl>
+                <div className="border-b border-foreground/60 px-3 py-3">
+                  <p className="mb-2 font-semibold">Fault Descriptions / Remarks</p>
+                  {troubleshoot.installerComments.length > 0 ? (
+                    <ol className="space-y-1.5">
+                      {troubleshoot.installerComments.map((comment, index) => (
+                        <li key={index} className="whitespace-pre-line">
+                          {index + 1}. {comment}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="text-muted-foreground">None recorded.</p>
+                  )}
+                </div>
+                <div className="px-3 py-3">
+                  <p className="mb-2 text-center font-semibold underline">Technical Details</p>
+                  <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5">
+                    <dt className="font-medium">Technician Name :</dt>
+                    <dd>{troubleshoot.technicianName || "-"}</dd>
+                    <dt className="font-medium">Contact Number :</dt>
+                    <dd>{phoneLinks(troubleshoot.technicianPhone ? [troubleshoot.technicianPhone] : []) ?? "-"}</dd>
+                    <dt className="font-medium">Email :</dt>
+                    <dd>{emailLink(troubleshoot.technicianEmail) || "-"}</dd>
+                  </dl>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
       {/* What the printed form leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

@@ -26,7 +26,7 @@ export function TopBar() {
       ref={header}
       data-ui="topbar"
       className={cn(
-        "sticky top-0 z-10 flex h-14 items-center gap-2 rounded-t-2xl border-b border-transparent px-6 transition-colors",
+        "sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-transparent px-6 transition-colors",
         scrolled && "border-border bg-background",
       )}
     >

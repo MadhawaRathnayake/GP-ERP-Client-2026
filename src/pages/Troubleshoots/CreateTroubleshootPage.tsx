@@ -28,6 +28,16 @@ import type { ProductRow } from "@/pages/Products/types"
 import { useCreateTroubleshoot } from "./api"
 import { gridPhaseLabels, gridSystemLabels, knownErrorCodes, localDay, pad, type NewTroubleshoot, type Troubleshoot } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // A clock a little ahead on this computer isn't a time in the future (the server allows the same).
 const CLOCK_SLACK_MS = 5 * 60_000
 // What the server keeps (troubleshoots.schema.ts).
@@ -346,245 +356,251 @@ export function TroubleshootForm({ title, submitLabel, back, pending, troublesho
 
         {/* Laid out like the TS form sent to the manufacturer: its numbered boxes, the failure table, the remarks and the
             technician. Only the form scrolls sideways on a narrow screen. */}
-        <Card className="gap-0 overflow-hidden py-0 shadow-card">
-          <div className="h-1.5 bg-primary" />
-          <div className="overflow-x-auto p-5 text-xs sm:p-8">
-            <div className="min-w-[56rem] border border-foreground/60">
-              <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
-                <h2 className="text-sm font-semibold tracking-wide">
-                  TROUBLESHOOTING PROCEDURES{" "}
-                  <span className="font-normal text-muted-foreground">/ {troubleshoot?.troubleshootNumber ?? "number given when saved"}</span>
-                </h2>
-                <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
-              </div>
+        <div className="relative pt-3">
+          <div aria-hidden className={cn(backCardClass, "bg-primary")}>
+            <div className={backCardFadeClass} />
+          </div>
 
-              <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
-                <Box label="1.0 Report Date" required>
-                  <FormField
-                    control={form.control}
-                    name="reportedAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <Input type="datetime-local" aria-label="Report date" className={fillable} {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </Box>
-                <Box label="1.1 Installation Date" required>
-                  <FormField
-                    control={form.control}
-                    name="installationDate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <Input type="date" max={localDay(new Date())} aria-label="Installation date" className={fillable} {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </Box>
-                <Box label="1.2 Installer Company Name" required>
-                  <TextField form={form} name="installerName" label="Installer company" hideLabel placeholder="e.g. Sunrise Solar (Pvt) Ltd" />
-                </Box>
-                <Box label="1.3 Distributor Company Name" required>
-                  <TextField form={form} name="distributorName" label="Distributor company" hideLabel />
-                </Box>
+          <Card className={glassCardClass}>
+            <div className={glassEdgeClass} />
+            <div className="overflow-x-auto p-5 text-xs sm:p-8">
+              <div className="min-w-[56rem] border border-foreground/60">
+                <div className="flex items-center justify-between border-b border-foreground/60 px-3 py-3">
+                  <h2 className="text-sm font-semibold tracking-wide">
+                    TROUBLESHOOTING PROCEDURES{" "}
+                    <span className="font-normal text-muted-foreground">/ {troubleshoot?.troubleshootNumber ?? "number given when saved"}</span>
+                  </h2>
+                  <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+                </div>
 
-                <Box label="2.0 Model Type" required>
-                  {productId ? (
-                    <div className="flex items-start gap-1">
-                      <div className="min-w-0">
-                        <p className="font-medium">{productTitle}</p>
-                        <p className="font-mono text-muted-foreground">{sku}</p>
-                        {warrantyEndsAt && <p className="text-muted-foreground">Warranty until {format.date(warrantyEndsAt)}</p>}
-                      </div>
-                      <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label="Type the model instead" onClick={clearProduct}>
-                        <XIcon />
-                      </Button>
-                    </div>
-                  ) : (
+                <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
+                  <Box label="1.0 Report Date" required>
                     <FormField
                       control={form.control}
-                      name="model"
+                      name="reportedAt"
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input aria-label="Model" placeholder="e.g. Solis S6-GR1P5K" className={fillable} {...field} />
+                            <Input type="datetime-local" aria-label="Report date" className={fillable} {...field} />
                           </FormControl>
-                          <Button type="button" variant="soft" size="sm" onClick={() => setChoosingProduct(true)}>
-                            Pick a GP product
-                          </Button>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-                  )}
-                </Box>
-                <Box label="2.1 Serial Number" required={!isNonGp}>
-                  <TextField form={form} name="serialNumber" label="Serial number" hideLabel mono placeholder="e.g. 1031190233310024" />
-                </Box>
-                <Box label="2.2 Invoice Number">
-                  {oldInvoiceNumber ? (
-                    <div className="flex items-center justify-center gap-1">
-                      <span className="font-mono">{oldInvoiceNumber}</span>
-                      <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Remove the invoice" onClick={clearInvoice}>
+                  </Box>
+                  <Box label="1.1 Installation Date" required>
+                    <FormField
+                      control={form.control}
+                      name="installationDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input type="date" max={localDay(new Date())} aria-label="Installation date" className={fillable} {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </Box>
+                  <Box label="1.2 Installer Company Name" required>
+                    <TextField form={form} name="installerName" label="Installer company" hideLabel placeholder="e.g. Sunrise Solar (Pvt) Ltd" />
+                  </Box>
+                  <Box label="1.3 Distributor Company Name" required>
+                    <TextField form={form} name="distributorName" label="Distributor company" hideLabel />
+                  </Box>
+
+                  <Box label="2.0 Model Type" required>
+                    {productId ? (
+                      <div className="flex items-start gap-1">
+                        <div className="min-w-0">
+                          <p className="font-medium">{productTitle}</p>
+                          <p className="font-mono text-muted-foreground">{sku}</p>
+                          {warrantyEndsAt && <p className="text-muted-foreground">Warranty until {format.date(warrantyEndsAt)}</p>}
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label="Type the model instead" onClick={clearProduct}>
+                          <XIcon />
+                        </Button>
+                      </div>
+                    ) : (
+                      <FormField
+                        control={form.control}
+                        name="model"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input aria-label="Model" placeholder="e.g. Solis S6-GR1P5K" className={fillable} {...field} />
+                            </FormControl>
+                            <Button type="button" variant="soft" size="sm" onClick={() => setChoosingProduct(true)}>
+                              Pick a GP product
+                            </Button>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </Box>
+                  <Box label="2.1 Serial Number" required={!isNonGp}>
+                    <TextField form={form} name="serialNumber" label="Serial number" hideLabel mono placeholder="e.g. 1031190233310024" />
+                  </Box>
+                  <Box label="2.2 Invoice Number">
+                    {oldInvoiceNumber ? (
+                      <div className="flex items-center justify-center gap-1">
+                        <span className="font-mono">{oldInvoiceNumber}</span>
+                        <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Remove the invoice" onClick={clearInvoice}>
+                          <XIcon />
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="py-2 text-center text-muted-foreground">{isNonGp ? "Non-GP" : "Set by finding the purchase"}</p>
+                    )}
+                  </Box>
+                  <Box label="2.3 Error shown on the display">
+                    <TextField form={form} name="errorDisplay" label="Error shown on the display" hideLabel placeholder="e.g. Grid fault, flashing red" />
+                  </Box>
+
+                  <Box label="3.0 Country" required>
+                    <TextField form={form} name="country" label="Country" hideLabel />
+                  </Box>
+                  <Box label="3.1 City" required>
+                    <TextField form={form} name="city" label="City" hideLabel placeholder="e.g. Kandy" />
+                  </Box>
+                  <Box label="3.2 Software version">
+                    <TextField form={form} name="softwareVersion" label="Software version" hideLabel placeholder="e.g. 3F0021" />
+                  </Box>
+                  <Box label="3.3 Grid standard selected now">
+                    <TextField form={form} name="gridStandard" label="Grid standard selected now" hideLabel placeholder="e.g. USER-DEF" />
+                  </Box>
+                </div>
+
+                <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
+                <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
+                  <colgroup>
+                    <col className="w-[15%]" />
+                    <col className="w-[35%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[35%]" />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="border-r pt-4 font-medium">Error Code</td>
+                      <td className="border-r">
+                        <ErrorCodeField form={form} />
+                      </td>
+                      <td className="border-r pt-4 font-medium">Error Message</td>
+                      <td>
+                        <TextField form={form} name="errorMessage" label="Error message" hideLabel placeholder="e.g. GRID INTF" />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r font-medium">LED Light Status</td>
+                      <td className="border-r">
+                        <div className="flex flex-wrap gap-4">
+                          <CheckField form={form} name="ledPower" label="Power" />
+                          <CheckField form={form} name="ledOperation" label="Operation" />
+                          <CheckField form={form} name="ledAlarm" label="Alarm" />
+                        </div>
+                      </td>
+                      <td className="border-r pt-4 font-medium">Display Status</td>
+                      <td>
+                        <ChoiceField form={form} name="display" label="Display status" options={{ unknown: "Not checked", on: "On", off: "Off" }} />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r pt-4 font-medium">Ac Voltage</td>
+                      <td className="border-r">
+                        <Readings form={form} fields={[["acVoltageL1", "L1"], ["acVoltageL2", "L2"], ["acVoltageL3", "L3"], ["acVoltageNPe", "NPE"]]} />
+                      </td>
+                      <td className="border-r pt-4 font-medium">Grid Connection Type</td>
+                      <td className="space-y-2">
+                        <ChoiceField form={form} name="gridPhase" label="Grid connection" options={{ "": "Phase not checked", ...gridPhaseLabels }} />
+                        <ChoiceField form={form} name="gridSystem" label="Grid system" options={{ "": "System not checked", ...gridSystemLabels }} />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r pt-4 font-medium">Pv Voltage</td>
+                      <td className="border-r">
+                        <Readings form={form} fields={[["pvVoltageDc1", "DC1"], ["pvVoltageDc2", "DC2"], ["pvVoltageDc3", "DC3"], ["pvVoltageDc4", "DC4"]]} />
+                      </td>
+                      {/* Not on the paper form: asked here, shown on the claim. */}
+                      <td className="border-r pt-4 font-medium">DC insulation (ISO) check</td>
+                      <td>
+                        <ChoiceField form={form} name="dcInsulation" label="DC insulation (ISO) check" options={{ unknown: "Not checked", yes: "Passed", no: "Failed" }} />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r pt-4 font-medium">Battery Voltage</td>
+                      <td className="border-r">
+                        <TextField form={form} name="batteryVoltage" label="Battery voltage" hideLabel placeholder="e.g. 51.2 V (battery or hybrid only)" />
+                      </td>
+                      <td className="border-r pt-4 font-medium">Faulty Cell Voltages</td>
+                      <td className="space-y-2">
+                        {cells.fields.map((cell, index) => (
+                          <div key={cell.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
+                            <TextField form={form} name={`batteryCells.${index}.cell`} label={`Cell ${index + 1}`} hideLabel placeholder="Cell, e.g. 7" />
+                            <TextField form={form} name={`batteryCells.${index}.voltage`} label={`Cell ${index + 1} voltage`} hideLabel placeholder="e.g. 2.9 V" />
+                            <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove cell ${index + 1}`} onClick={() => cells.remove(index)}>
+                              <XIcon />
+                            </Button>
+                          </div>
+                        ))}
+                        {cells.fields.length < MAX_BATTERY_CELLS && (
+                          <Button type="button" variant="soft" size="sm" onClick={() => cells.append({ cell: "", voltage: "" })}>
+                            <PlusIcon />
+                            Add a faulty cell
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="space-y-2 border-b border-foreground/60 px-3 py-3">
+                  <p className="font-semibold">Fault Descriptions / Remarks</p>
+                  <p className="text-muted-foreground">Anything else the manufacturer should know, up to {MAX_COMMENTS}. Printed on the forms.</p>
+                  {comments.fields.map((comment, index) => (
+                    <div key={comment.id} className="flex items-start gap-2">
+                      <span className="pt-2 font-medium">{index + 1}.</span>
+                      <FormField
+                        control={form.control}
+                        name={`installerComments.${index}.text`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Textarea rows={2} aria-label={`Comment ${index + 1}`} placeholder="e.g. Customer reports the unit trips every afternoon" className={fillable} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove comment ${index + 1}`} onClick={() => comments.remove(index)}>
                         <XIcon />
                       </Button>
                     </div>
-                  ) : (
-                    <p className="py-2 text-center text-muted-foreground">{isNonGp ? "Non-GP" : "Set by finding the purchase"}</p>
-                  )}
-                </Box>
-                <Box label="2.3 Error shown on the display">
-                  <TextField form={form} name="errorDisplay" label="Error shown on the display" hideLabel placeholder="e.g. Grid fault, flashing red" />
-                </Box>
-
-                <Box label="3.0 Country" required>
-                  <TextField form={form} name="country" label="Country" hideLabel />
-                </Box>
-                <Box label="3.1 City" required>
-                  <TextField form={form} name="city" label="City" hideLabel placeholder="e.g. Kandy" />
-                </Box>
-                <Box label="3.2 Software version">
-                  <TextField form={form} name="softwareVersion" label="Software version" hideLabel placeholder="e.g. 3F0021" />
-                </Box>
-                <Box label="3.3 Grid standard selected now">
-                  <TextField form={form} name="gridStandard" label="Grid standard selected now" hideLabel placeholder="e.g. USER-DEF" />
-                </Box>
-              </div>
-
-              <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
-              <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
-                <colgroup>
-                  <col className="w-[15%]" />
-                  <col className="w-[35%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[35%]" />
-                </colgroup>
-                <tbody>
-                  <tr>
-                    <td className="border-r pt-4 font-medium">Error Code</td>
-                    <td className="border-r">
-                      <ErrorCodeField form={form} />
-                    </td>
-                    <td className="border-r pt-4 font-medium">Error Message</td>
-                    <td>
-                      <TextField form={form} name="errorMessage" label="Error message" hideLabel placeholder="e.g. GRID INTF" />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r font-medium">LED Light Status</td>
-                    <td className="border-r">
-                      <div className="flex flex-wrap gap-4">
-                        <CheckField form={form} name="ledPower" label="Power" />
-                        <CheckField form={form} name="ledOperation" label="Operation" />
-                        <CheckField form={form} name="ledAlarm" label="Alarm" />
-                      </div>
-                    </td>
-                    <td className="border-r pt-4 font-medium">Display Status</td>
-                    <td>
-                      <ChoiceField form={form} name="display" label="Display status" options={{ unknown: "Not checked", on: "On", off: "Off" }} />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r pt-4 font-medium">Ac Voltage</td>
-                    <td className="border-r">
-                      <Readings form={form} fields={[["acVoltageL1", "L1"], ["acVoltageL2", "L2"], ["acVoltageL3", "L3"], ["acVoltageNPe", "NPE"]]} />
-                    </td>
-                    <td className="border-r pt-4 font-medium">Grid Connection Type</td>
-                    <td className="space-y-2">
-                      <ChoiceField form={form} name="gridPhase" label="Grid connection" options={{ "": "Phase not checked", ...gridPhaseLabels }} />
-                      <ChoiceField form={form} name="gridSystem" label="Grid system" options={{ "": "System not checked", ...gridSystemLabels }} />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r pt-4 font-medium">Pv Voltage</td>
-                    <td className="border-r">
-                      <Readings form={form} fields={[["pvVoltageDc1", "DC1"], ["pvVoltageDc2", "DC2"], ["pvVoltageDc3", "DC3"], ["pvVoltageDc4", "DC4"]]} />
-                    </td>
-                    {/* Not on the paper form: asked here, shown on the claim. */}
-                    <td className="border-r pt-4 font-medium">DC insulation (ISO) check</td>
-                    <td>
-                      <ChoiceField form={form} name="dcInsulation" label="DC insulation (ISO) check" options={{ unknown: "Not checked", yes: "Passed", no: "Failed" }} />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border-r pt-4 font-medium">Battery Voltage</td>
-                    <td className="border-r">
-                      <TextField form={form} name="batteryVoltage" label="Battery voltage" hideLabel placeholder="e.g. 51.2 V (battery or hybrid only)" />
-                    </td>
-                    <td className="border-r pt-4 font-medium">Faulty Cell Voltages</td>
-                    <td className="space-y-2">
-                      {cells.fields.map((cell, index) => (
-                        <div key={cell.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
-                          <TextField form={form} name={`batteryCells.${index}.cell`} label={`Cell ${index + 1}`} hideLabel placeholder="Cell, e.g. 7" />
-                          <TextField form={form} name={`batteryCells.${index}.voltage`} label={`Cell ${index + 1} voltage`} hideLabel placeholder="e.g. 2.9 V" />
-                          <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove cell ${index + 1}`} onClick={() => cells.remove(index)}>
-                            <XIcon />
-                          </Button>
-                        </div>
-                      ))}
-                      {cells.fields.length < MAX_BATTERY_CELLS && (
-                        <Button type="button" variant="soft" size="sm" onClick={() => cells.append({ cell: "", voltage: "" })}>
-                          <PlusIcon />
-                          Add a faulty cell
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div className="space-y-2 border-b border-foreground/60 px-3 py-3">
-                <p className="font-semibold">Fault Descriptions / Remarks</p>
-                <p className="text-muted-foreground">Anything else the manufacturer should know, up to {MAX_COMMENTS}. Printed on the forms.</p>
-                {comments.fields.map((comment, index) => (
-                  <div key={comment.id} className="flex items-start gap-2">
-                    <span className="pt-2 font-medium">{index + 1}.</span>
-                    <FormField
-                      control={form.control}
-                      name={`installerComments.${index}.text`}
-                      render={({ field }) => (
-                        <FormItem className="flex-1">
-                          <FormControl>
-                            <Textarea rows={2} aria-label={`Comment ${index + 1}`} placeholder="e.g. Customer reports the unit trips every afternoon" className={fillable} {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={`Remove comment ${index + 1}`} onClick={() => comments.remove(index)}>
-                      <XIcon />
+                  ))}
+                  {comments.fields.length < MAX_COMMENTS && (
+                    <Button type="button" variant="soft" size="sm" onClick={() => comments.append({ text: "" })}>
+                      <PlusIcon />
+                      Add a comment
                     </Button>
-                  </div>
-                ))}
-                {comments.fields.length < MAX_COMMENTS && (
-                  <Button type="button" variant="soft" size="sm" onClick={() => comments.append({ text: "" })}>
-                    <PlusIcon />
-                    Add a comment
-                  </Button>
-                )}
-              </div>
+                  )}
+                </div>
 
-              <div className="px-3 py-3">
-                <p className="mb-2 text-center font-semibold underline">Technical Details</p>
-                <div className="grid max-w-2xl grid-cols-[9rem_1fr] items-center gap-x-3 gap-y-2">
-                  <span className="font-medium">Technician Name :</span>
-                  <TextField form={form} name="technicianName" label="Technician name" hideLabel placeholder="e.g. Kamal Silva" />
-                  <span className="font-medium">Contact Number :</span>
-                  <TextField form={form} name="technicianPhone" label="Technician contact number" hideLabel inputMode="tel" placeholder="e.g. 0771234567" />
-                  <span className="font-medium">Email :</span>
-                  <TextField form={form} name="technicianEmail" label="Technician email" hideLabel inputMode="email" placeholder="e.g. kamal@example.com" />
+                <div className="px-3 py-3">
+                  <p className="mb-2 text-center font-semibold underline">Technical Details</p>
+                  <div className="grid max-w-2xl grid-cols-[9rem_1fr] items-center gap-x-3 gap-y-2">
+                    <span className="font-medium">Technician Name :</span>
+                    <TextField form={form} name="technicianName" label="Technician name" hideLabel placeholder="e.g. Kamal Silva" />
+                    <span className="font-medium">Contact Number :</span>
+                    <TextField form={form} name="technicianPhone" label="Technician contact number" hideLabel inputMode="tel" placeholder="e.g. 0771234567" />
+                    <span className="font-medium">Email :</span>
+                    <TextField form={form} name="technicianEmail" label="Technician email" hideLabel inputMode="email" placeholder="e.g. kamal@example.com" />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-          <ProductPickerDialog open={choosingProduct} onOpenChange={setChoosingProduct} addedIds={[]} onAdd={chooseProduct} title="Choose the product" actionLabel="Choose" />
-        </Card>
+            <ProductPickerDialog open={choosingProduct} onOpenChange={setChoosingProduct} addedIds={[]} onAdd={chooseProduct} title="Choose the product" actionLabel="Choose" />
+          </Card>
+        </div>
 
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex justify-end">

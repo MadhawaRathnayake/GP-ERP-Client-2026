@@ -36,6 +36,16 @@ import {
 } from "./api"
 import { amountInWords, ssclNote, supplier } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const statusTones: Record<InvoiceStatus, PillTone> = {
   draft: "info",
   paymentConfirmed: "good",
@@ -194,184 +204,189 @@ export function RepairInvoicePage() {
       )}
 
       {/* Laid out like the printed tax invoice. */}
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand[status])} />
-        <div className="flex flex-col gap-5 p-5 text-sm sm:p-8">
-          <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
-          <h2 className="text-center text-base font-semibold tracking-widest">{isDraft ? "DRAFT INVOICE" : "TAX INVOICE"}</h2>
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand[status])}>
+          <div className={backCardFadeClass} />
+        </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Box>
-              Date of Invoice: <strong className="font-medium">{format.date(invoice.finalizedAt ?? invoice.createdAt)}</strong>
-            </Box>
-            <Box>
-              Tax Invoice No.: <strong className="font-medium">{number}</strong>
-            </Box>
-          </div>
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-5 p-5 text-sm sm:p-8">
+            <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+            <h2 className="text-center text-base font-semibold tracking-widest">{isDraft ? "DRAFT INVOICE" : "TAX INVOICE"}</h2>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Box>
+                Date of Invoice: <strong className="font-medium">{format.date(invoice.finalizedAt ?? invoice.createdAt)}</strong>
+              </Box>
+              <Box>
+                Tax Invoice No.: <strong className="font-medium">{number}</strong>
+              </Box>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Box>
+                <p>Supplier’s TIN: {supplier.tin}</p>
+                <p className="font-medium">{supplier.name}</p>
+                <p>{supplier.address}</p>
+                <p>{supplier.tel}</p>
+                <p>{supplier.email}</p>
+              </Box>
+              <Box>
+                <p>Purchaser’s TIN: {customer.tinNumber || customer.vatNumber?.split("-")[0] || "N/A"}</p>
+                <p>Purchaser’s VAT: {customer.vatNumber || "N/A"}</p>
+                <p className="font-medium">
+                  <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${customer.id}`}>
+                    {customer.name}
+                  </DocumentLink>
+                </p>
+                {customerAddress && <p>{customerAddress}</p>}
+                {customer.phones.length > 0 && (
+                  <p>
+                    {customer.phones.map((phone, index) => (
+                      <span key={phone}>
+                        {index > 0 && " / "}
+                        <a href={`tel:${phone}`} className="text-primary hover:underline">
+                          {phone}
+                        </a>
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {customer.email && (
+                  <a href={`mailto:${customer.email}`} className="block text-primary hover:underline">
+                    {customer.email}
+                  </a>
+                )}
+              </Box>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Box>
+                Date of Delivery: <strong className="font-medium">{format.date(invoice.dueDate)}</strong>
+              </Box>
+              <Box>
+                Place of Supply: <strong className="font-medium">{supplier.placeOfSupply}</strong>
+              </Box>
+            </div>
+
             <Box>
-              <p>Supplier’s TIN: {supplier.tin}</p>
-              <p className="font-medium">{supplier.name}</p>
-              <p>{supplier.address}</p>
-              <p>{supplier.tel}</p>
-              <p>{supplier.email}</p>
-            </Box>
-            <Box>
-              <p>Purchaser’s TIN: {customer.tinNumber || customer.vatNumber?.split("-")[0] || "N/A"}</p>
-              <p>Purchaser’s VAT: {customer.vatNumber || "N/A"}</p>
-              <p className="font-medium">
-                <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${customer.id}`}>
-                  {customer.name}
+              <p>Additional Information:</p>
+              <p>* Customer Code: {customer.code}</p>
+              <p>* Invoice Type: Repair</p>
+              <p>
+                * Repair Ref.:{" "}
+                <DocumentLink permission="REPAIRS.VIEW" to={`/repairs/${repair.id}`}>
+                  {repair.repairNumber}
                 </DocumentLink>
               </p>
-              {customerAddress && <p>{customerAddress}</p>}
-              {customer.phones.length > 0 && (
-                <p>
-                  {customer.phones.map((phone, index) => (
-                    <span key={phone}>
-                      {index > 0 && " / "}
-                      <a href={`tel:${phone}`} className="text-primary hover:underline">
-                        {phone}
-                      </a>
-                    </span>
-                  ))}
-                </p>
-              )}
-              {customer.email && (
-                <a href={`mailto:${customer.email}`} className="block text-primary hover:underline">
-                  {customer.email}
-                </a>
-              )}
+              <p>
+                * Repair Received Note Ref.:{" "}
+                <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
+                  {note.repairReceivedNoteNumber}
+                </DocumentLink>
+              </p>
+              {note.requesterName && <p>* Brought in by: {note.requesterName}</p>}
+              <p>{ssclNote}</p>
             </Box>
-          </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Box>
-              Date of Delivery: <strong className="font-medium">{format.date(invoice.dueDate)}</strong>
-            </Box>
-            <Box>
-              Place of Supply: <strong className="font-medium">{supplier.placeOfSupply}</strong>
-            </Box>
-          </div>
-
-          <Box>
-            <p>Additional Information:</p>
-            <p>* Customer Code: {customer.code}</p>
-            <p>* Invoice Type: Repair</p>
-            <p>
-              * Repair Ref.:{" "}
-              <DocumentLink permission="REPAIRS.VIEW" to={`/repairs/${repair.id}`}>
-                {repair.repairNumber}
-              </DocumentLink>
-            </p>
-            <p>
-              * Repair Received Note Ref.:{" "}
-              <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
-                {note.repairReceivedNoteNumber}
-              </DocumentLink>
-            </p>
-            {note.requesterName && <p>* Brought in by: {note.requesterName}</p>}
-            <p>{ssclNote}</p>
-          </Box>
-
-          {/* The items the customer brought in, and what was found and done. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[32rem] border text-xs">
-              <thead className="border-b bg-muted/50 font-semibold">
-                <tr className="[&>th]:border-r [&>th]:px-2 [&>th]:py-2 [&>th]:last:border-r-0">
-                  <th className="w-10">#</th>
-                  <th>Item Repaired</th>
-                  <th>Serial Number</th>
-                </tr>
-              </thead>
-              <tbody>
-                {note.items.map((item, index) => (
-                  <tr key={index} className="border-b last:border-b-0 [&>td]:border-r [&>td]:px-2 [&>td]:py-2 [&>td]:last:border-r-0">
-                    <td className="text-center">{index + 1}</td>
-                    <td>{item.model}</td>
-                    <td className="font-mono">{item.serialNumber ?? "N/A"}</td>
+            {/* The items the customer brought in, and what was found and done. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[32rem] border text-xs">
+                <thead className="border-b bg-muted/50 font-semibold">
+                  <tr className="[&>th]:border-r [&>th]:px-2 [&>th]:py-2 [&>th]:last:border-r-0">
+                    <th className="w-10">#</th>
+                    <th>Item Repaired</th>
+                    <th>Serial Number</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <dl className="grid grid-cols-[minmax(8rem,14rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-2 [&>*]:py-2 [&>dt]:border-r">
-            <dt>Error Description</dt>
-            <dd className="whitespace-pre-line">{repair.errorDescription || "N/A"}</dd>
-            <dt className="border-b-0!">{repair.repairTypes.length > 1 ? "Types of Repair" : "Type of Repair"}</dt>
-            <dd className="border-b-0!">{repair.repairTypes.join(", ") || "N/A"}</dd>
-          </dl>
-
-          {/* The spare parts and the service charge, with the server's totals. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] border text-xs">
-              <thead className="border-b bg-muted/50 font-semibold">
-                <tr className="[&>th]:border-r [&>th]:px-2 [&>th]:py-2 [&>th]:last:border-r-0">
-                  <th className="w-20">Reference</th>
-                  <th>Item Description</th>
-                  <th className="w-14">Qty.</th>
-                  <th className="w-32 text-right">Unit Price</th>
-                  <th className="w-40 text-right">Amount Excluding VAT (Rs.)</th>
-                </tr>
-              </thead>
-              <tbody className="[&>tr]:border-b [&_td]:border-r [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td]:last:border-r-0">
-                {invoice.items.map((item, index) => {
-                  const serials = repair.units.filter((unit) => unit.productId === item.productId)
-                  return (
-                    <tr key={item.id}>
+                </thead>
+                <tbody>
+                  {note.items.map((item, index) => (
+                    <tr key={index} className="border-b last:border-b-0 [&>td]:border-r [&>td]:px-2 [&>td]:py-2 [&>td]:last:border-r-0">
                       <td className="text-center">{index + 1}</td>
-                      <td className="leading-relaxed">
-                        {item.description}
-                        <span className="block">
-                          <DocumentLink permission="PRODUCTS.VIEW" to={`/products/${item.productId}`}>
-                            {item.product.sku}
-                          </DocumentLink>
-                        </span>
-                        {item.warrantyMonths > 0 && (
-                          <span className="block text-muted-foreground">
-                            Warranty Period - {warrantyLabel(item.warrantyMonths)}
-                            {item.warrantyEndsAt && ` (until ${format.date(item.warrantyEndsAt)})`}
-                          </span>
-                        )}
-                        {serials.length > 0 && (
-                          <span className="block font-mono text-muted-foreground">S/N: {serials.map((unit) => unit.serialNumber).join(", ")}</span>
-                        )}
-                      </td>
-                      <td className="text-center tabular-nums">{item.quantity}</td>
-                      <td className="text-right tabular-nums">{format.money(item.unitPrice)}</td>
-                      <td className="text-right tabular-nums">{format.money(item.subtotal)}</td>
+                      <td>{item.model}</td>
+                      <td className="font-mono">{item.serialNumber ?? "N/A"}</td>
                     </tr>
-                  )
-                })}
-                <tr>
-                  <td className="text-center">{invoice.items.length + 1}</td>
-                  <td>Service Charge</td>
-                  <td className="text-center">1</td>
-                  <td className="text-right tabular-nums">{format.money(invoice.serviceCharge ?? 0)}</td>
-                  <td className="text-right tabular-nums">{format.money(invoice.serviceCharge ?? 0)}</td>
-                </tr>
-                {totals.map(([label, value, bold]) => (
-                  <tr key={label} className={cn("last:border-b-0", bold && "font-semibold")}>
-                    <td colSpan={4}>{label}</td>
-                    <td className="text-right tabular-nums">{format.money(value)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <dl className="grid grid-cols-[minmax(8rem,14rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-2 [&>*]:py-2 [&>dt]:border-r">
+              <dt>Error Description</dt>
+              <dd className="whitespace-pre-line">{repair.errorDescription || "N/A"}</dd>
+              <dt className="border-b-0!">{repair.repairTypes.length > 1 ? "Types of Repair" : "Type of Repair"}</dt>
+              <dd className="border-b-0!">{repair.repairTypes.join(", ") || "N/A"}</dd>
+            </dl>
 
-          <Box>
-            <p>
-              Total Amount in words: <strong className="font-semibold">{amountInWords(invoice.grandTotal)}</strong>
-            </p>
-            <p>
-              Mode of Payment: <strong className="font-semibold">{modeOfPayment || "-"}</strong>
-            </p>
-          </Box>
-        </div>
-      </Card>
+            {/* The spare parts and the service charge, with the server's totals. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] border text-xs">
+                <thead className="border-b bg-muted/50 font-semibold">
+                  <tr className="[&>th]:border-r [&>th]:px-2 [&>th]:py-2 [&>th]:last:border-r-0">
+                    <th className="w-20">Reference</th>
+                    <th>Item Description</th>
+                    <th className="w-14">Qty.</th>
+                    <th className="w-32 text-right">Unit Price</th>
+                    <th className="w-40 text-right">Amount Excluding VAT (Rs.)</th>
+                  </tr>
+                </thead>
+                <tbody className="[&>tr]:border-b [&_td]:border-r [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td]:last:border-r-0">
+                  {invoice.items.map((item, index) => {
+                    const serials = repair.units.filter((unit) => unit.productId === item.productId)
+                    return (
+                      <tr key={item.id}>
+                        <td className="text-center">{index + 1}</td>
+                        <td className="leading-relaxed">
+                          {item.description}
+                          <span className="block">
+                            <DocumentLink permission="PRODUCTS.VIEW" to={`/products/${item.productId}`}>
+                              {item.product.sku}
+                            </DocumentLink>
+                          </span>
+                          {item.warrantyMonths > 0 && (
+                            <span className="block text-muted-foreground">
+                              Warranty Period - {warrantyLabel(item.warrantyMonths)}
+                              {item.warrantyEndsAt && ` (until ${format.date(item.warrantyEndsAt)})`}
+                            </span>
+                          )}
+                          {serials.length > 0 && (
+                            <span className="block font-mono text-muted-foreground">S/N: {serials.map((unit) => unit.serialNumber).join(", ")}</span>
+                          )}
+                        </td>
+                        <td className="text-center tabular-nums">{item.quantity}</td>
+                        <td className="text-right tabular-nums">{format.money(item.unitPrice)}</td>
+                        <td className="text-right tabular-nums">{format.money(item.subtotal)}</td>
+                      </tr>
+                    )
+                  })}
+                  <tr>
+                    <td className="text-center">{invoice.items.length + 1}</td>
+                    <td>Service Charge</td>
+                    <td className="text-center">1</td>
+                    <td className="text-right tabular-nums">{format.money(invoice.serviceCharge ?? 0)}</td>
+                    <td className="text-right tabular-nums">{format.money(invoice.serviceCharge ?? 0)}</td>
+                  </tr>
+                  {totals.map(([label, value, bold]) => (
+                    <tr key={label} className={cn("last:border-b-0", bold && "font-semibold")}>
+                      <td colSpan={4}>{label}</td>
+                      <td className="text-right tabular-nums">{format.money(value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Box>
+              <p>
+                Total Amount in words: <strong className="font-semibold">{amountInWords(invoice.grandTotal)}</strong>
+              </p>
+              <p>
+                Mode of Payment: <strong className="font-semibold">{modeOfPayment || "-"}</strong>
+              </p>
+            </Box>
+          </div>
+        </Card>
+      </div>
 
       {/* What the printed invoice leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

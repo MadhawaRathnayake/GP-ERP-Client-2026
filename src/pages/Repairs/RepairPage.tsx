@@ -36,6 +36,16 @@ import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/SerialScanne
 import { useCompleteRepair, useReleaseRepairSerial, useRepair, useReopenRepair, useScanRepairSerial } from "./api"
 import { canInvoice, isEditable, isReopenable, missingUnits, repairCustomerName, statusLabels, type Repair } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 const statusTones: Record<Repair["status"], PillTone> = { inProgress: "info", completed: "good", issued: "good", cancelled: "bad" }
 
 export function RepairPage() {
@@ -168,143 +178,148 @@ export function RepairPage() {
 
       {isEditable(status) && completeBlocker && <p className="text-sm text-muted-foreground">{completeBlocker}</p>}
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand(status))} />
-        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          {/* Letterhead, as on the printed repair report: the logo and the company on the left; the repair's details and
-              the customer on the right. */}
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="space-y-4">
-              <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
-              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                {company.map((line) => (
-                  <span key={line} className="block">
-                    {line}
-                  </span>
-                ))}
-              </address>
-            </div>
-            <div className="space-y-4 sm:w-80">
-              <div>
-                <h2 className="mb-2 text-base font-semibold tracking-wide">REPAIR REPORT</h2>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">Repair Number</dt>
-                  <dd className="text-right">{number}</dd>
-                  <dt className="text-muted-foreground">Report Date</dt>
-                  <dd className="text-right">{format.date(repair.reportDate)}</dd>
-                  <dt className="text-muted-foreground">RRN No.</dt>
-                  <dd className="text-right">
-                    <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
-                      {note.repairReceivedNoteNumber}
-                    </DocumentLink>
-                  </dd>
-                  <dt className="text-muted-foreground">Technician Name</dt>
-                  <dd className="text-right">{repair.technician.name}</dd>
-                </dl>
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand(status))}>
+          <div className={backCardFadeClass} />
+        </div>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+            {/* Letterhead, as on the printed repair report: the logo and the company on the left; the repair's details and
+                the customer on the right. */}
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="space-y-4">
+                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+                <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                  {company.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </address>
               </div>
-              <div>
-                <p className="mb-1.5 text-xs text-muted-foreground">Customer Details</p>
-                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                  {note.customer ? (
-                    <p className="font-medium">
-                      <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
-                        {note.customer.code}
-                      </DocumentLink>{" "}
-                      {note.customer.name}
-                    </p>
-                  ) : (
-                    <>
-                      <p className="font-medium">{note.customerName}</p>
-                      {note.customerPhone && (
-                        <a href={`tel:${note.customerPhone}`} className="block text-primary hover:underline">
-                          {note.customerPhone}
-                        </a>
-                      )}
-                    </>
-                  )}
-                  {note.requesterName && <p className="mt-1.5">Brought in by: {note.requesterName}</p>}
+              <div className="space-y-4 sm:w-80">
+                <div>
+                  <h2 className="mb-2 text-base font-semibold tracking-wide">REPAIR REPORT</h2>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Repair Number</dt>
+                    <dd className="text-right">{number}</dd>
+                    <dt className="text-muted-foreground">Report Date</dt>
+                    <dd className="text-right">{format.date(repair.reportDate)}</dd>
+                    <dt className="text-muted-foreground">RRN No.</dt>
+                    <dd className="text-right">
+                      <DocumentLink permission="REPAIR_RECEIVED_NOTES.VIEW" to={`/repair-received-notes/${note.id}`}>
+                        {note.repairReceivedNoteNumber}
+                      </DocumentLink>
+                    </dd>
+                    <dt className="text-muted-foreground">Technician Name</dt>
+                    <dd className="text-right">{repair.technician.name}</dd>
+                  </dl>
+                </div>
+                <div>
+                  <p className="mb-1.5 text-xs text-muted-foreground">Customer Details</p>
+                  <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                    {note.customer ? (
+                      <p className="font-medium">
+                        <DocumentLink permission="CUSTOMERS.VIEW" to={`/customers/${note.customer.id}`}>
+                          {note.customer.code}
+                        </DocumentLink>{" "}
+                        {note.customer.name}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="font-medium">{note.customerName}</p>
+                        {note.customerPhone && (
+                          <a href={`tel:${note.customerPhone}`} className="block text-primary hover:underline">
+                            {note.customerPhone}
+                          </a>
+                        )}
+                      </>
+                    )}
+                    {note.requesterName && <p className="mt-1.5">Brought in by: {note.requesterName}</p>}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <section className="space-y-2">
-            <h3 className="text-xs font-semibold">Product Details</h3>
-            <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-3 [&>*]:py-2 [&>dt]:border-r [&>dt]:font-medium">
-              <dt>Item of Repair</dt>
-              <dd>
-                {note.items.map((item, index) => (
-                  <span key={index} className="block">
-                    {item.model}
-                    {item.serialNumber && <span className="ml-2 font-mono text-muted-foreground">{item.serialNumber}</span>}
-                  </span>
-                ))}
-              </dd>
-              <dt>Old Invoice Number</dt>
-              <dd>
-                {note.oldInvoiceNumber ? (
-                  note.oldInvoiceId ? (
-                    <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
-                      {note.oldInvoiceNumber}
-                    </DocumentLink>
+            <section className="space-y-2">
+              <h3 className="text-xs font-semibold">Product Details</h3>
+              <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-3 [&>*]:py-2 [&>dt]:border-r [&>dt]:font-medium">
+                <dt>Item of Repair</dt>
+                <dd>
+                  {note.items.map((item, index) => (
+                    <span key={index} className="block">
+                      {item.model}
+                      {item.serialNumber && <span className="ml-2 font-mono text-muted-foreground">{item.serialNumber}</span>}
+                    </span>
+                  ))}
+                </dd>
+                <dt>Old Invoice Number</dt>
+                <dd>
+                  {note.oldInvoiceNumber ? (
+                    note.oldInvoiceId ? (
+                      <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${note.oldInvoiceId}`}>
+                        {note.oldInvoiceNumber}
+                      </DocumentLink>
+                    ) : (
+                      note.oldInvoiceNumber
+                    )
                   ) : (
-                    note.oldInvoiceNumber
-                  )
+                    "N/A"
+                  )}
+                </dd>
+                <dt>Received</dt>
+                <dd>{format.dateTime(note.receivedAt)}</dd>
+                <dt className="border-b-0!">Initial Observations</dt>
+                <dd className="border-b-0! whitespace-pre-line">{note.initialObservations || "N/A"}</dd>
+              </dl>
+            </section>
+
+            <section className="space-y-2 rounded-md border p-4 text-xs">
+              <h3 className="font-semibold">Diagnosis & Action</h3>
+              <div className="grid gap-1 sm:grid-cols-[10rem_1fr]">
+                <p className="font-medium">Error Description:</p>
+                <p className="whitespace-pre-line">{repair.errorDescription || "N/A"}</p>
+                <p className="font-medium">{repair.repairTypes.length > 1 ? "Types of Repair:" : "Type of Repair:"}</p>
+                {repair.repairTypes.length === 0 ? (
+                  <p>N/A</p>
                 ) : (
-                  "N/A"
+                  <ol className={cn(repair.repairTypes.length > 1 && "list-decimal pl-4")}>
+                    {repair.repairTypes.map((type) => (
+                      <li key={type}>{type}</li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </section>
+
+            <SpareParts repair={repair} canScan={isEditable(status) && can("REPAIRS.EDIT")} unscanned={unscanned} />
+
+            <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 text-xs">
+              <dt className="text-right font-semibold uppercase">Service charge (without VAT)</dt>
+              <dd className="text-right tabular-nums">
+                {repair.serviceCharge === null ? <span className="font-medium text-destructive">Not entered</span> : format.money(repair.serviceCharge)}
+                {isEditable(status) && can("REPAIRS.EDIT") && (
+                  <Button asChild variant="link" size="sm" className="ml-2 h-auto p-0 text-xs">
+                    <Link to={`/repairs/${repair.id}/edit`}>
+                      <PencilIcon className="size-3" />
+                      Edit
+                    </Link>
+                  </Button>
                 )}
               </dd>
-              <dt>Received</dt>
-              <dd>{format.dateTime(note.receivedAt)}</dd>
-              <dt className="border-b-0!">Initial Observations</dt>
-              <dd className="border-b-0! whitespace-pre-line">{note.initialObservations || "N/A"}</dd>
             </dl>
-          </section>
 
-          <section className="space-y-2 rounded-md border p-4 text-xs">
-            <h3 className="font-semibold">Diagnosis & Action</h3>
-            <div className="grid gap-1 sm:grid-cols-[10rem_1fr]">
-              <p className="font-medium">Error Description:</p>
-              <p className="whitespace-pre-line">{repair.errorDescription || "N/A"}</p>
-              <p className="font-medium">{repair.repairTypes.length > 1 ? "Types of Repair:" : "Type of Repair:"}</p>
-              {repair.repairTypes.length === 0 ? (
-                <p>N/A</p>
-              ) : (
-                <ol className={cn(repair.repairTypes.length > 1 && "list-decimal pl-4")}>
-                  {repair.repairTypes.map((type) => (
-                    <li key={type}>{type}</li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          </section>
-
-          <SpareParts repair={repair} canScan={isEditable(status) && can("REPAIRS.EDIT")} unscanned={unscanned} />
-
-          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 text-xs">
-            <dt className="text-right font-semibold uppercase">Service charge (without VAT)</dt>
-            <dd className="text-right tabular-nums">
-              {repair.serviceCharge === null ? <span className="font-medium text-destructive">Not entered</span> : format.money(repair.serviceCharge)}
-              {isEditable(status) && can("REPAIRS.EDIT") && (
-                <Button asChild variant="link" size="sm" className="ml-2 h-auto p-0 text-xs">
-                  <Link to={`/repairs/${repair.id}/edit`}>
-                    <PencilIcon className="size-3" />
-                    Edit
-                  </Link>
-                </Button>
-              )}
-            </dd>
-          </dl>
-
-          {note.status === "cancelled" && (
-            <div className="rounded-md border border-destructive bg-destructive/5 p-4 text-xs text-destructive">
-              <p className="font-semibold">Status: CANCELLED</p>
-              {note.cancelReason && <p className="whitespace-pre-line">Reason: {note.cancelReason}</p>}
-            </div>
-          )}
-        </div>
-      </Card>
+            {note.status === "cancelled" && (
+              <div className="rounded-md border border-destructive bg-destructive/5 p-4 text-xs text-destructive">
+                <p className="font-semibold">Status: CANCELLED</p>
+                {note.cancelReason && <p className="whitespace-pre-line">Reason: {note.cancelReason}</p>}
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
 
       {/* What the printed report leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">

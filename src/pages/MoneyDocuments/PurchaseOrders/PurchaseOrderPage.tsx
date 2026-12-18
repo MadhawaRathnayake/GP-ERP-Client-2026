@@ -23,6 +23,16 @@ import { useApprovePurchaseOrder, useCancelPurchaseOrder, usePurchaseOrder, useR
 import { PurchaseOrderProgress, PurchaseOrderStatusLabel } from "./PurchaseOrdersPage"
 import { company, deliverTo, isCancelled, isEditable, isPrintable, type PurchaseOrderItem, type PurchaseOrderStatus } from "./types"
 
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
 // "10%", "Rs 500.00" or "—", as entered.
 function discountLabel(item: PurchaseOrderItem, money: (value: number) => string) {
   if (item.discountType === "percentage") return `${item.discountValue}%`
@@ -146,117 +156,122 @@ export function PurchaseOrderPage() {
         </div>
       </div>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-card">
-        {/* A thin band across the top of the sheet, in the status's colour. */}
-        <div className={cn("h-1.5", statusBand(status))} />
-        <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          {/* Letterhead, as on the printed PO: the logo and the company on the left, the PO's details on the right. */}
-          <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-              {company.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
-            </address>
-            <div className="sm:w-64">
-              <h2 className="mb-2 text-base font-semibold tracking-wide">PURCHASE ORDER</h2>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                {info.map(([label, value]) => (
+      <div className="relative pt-3">
+        <div aria-hidden className={cn(backCardClass, statusBand(status))}>
+          <div className={backCardFadeClass} />
+        </div>
+
+        <Card className={glassCardClass}>
+          <div className={glassEdgeClass} />
+          <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
+            {/* Letterhead, as on the printed PO: the logo and the company on the left, the PO's details on the right. */}
+            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <address className="text-xs leading-relaxed not-italic text-muted-foreground">
+                {company.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+              </address>
+              <div className="sm:w-64">
+                <h2 className="mb-2 text-base font-semibold tracking-wide">PURCHASE ORDER</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                  {info.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="text-right">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+
+            {/* As on the printed PO: the vendor on the left, where the goods go on the right. */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Vendor:</p>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  {can("SUPPLIERS.VIEW") ? (
+                    <Link to={`/suppliers/${order.supplierId}`} className="font-medium text-primary hover:underline">
+                      {supplier.name}
+                    </Link>
+                  ) : (
+                    <p className="font-medium">{supplier.name}</p>
+                  )}
+                  {supplierAddress(supplier, addressCountry(supplier.country)) && <p>{supplierAddress(supplier, addressCountry(supplier.country))}</p>}
+                  {supplier.email && <p>{supplier.email}</p>}
+                  {supplier.phones.length > 0 && <p>{supplierTelephone(supplier)}</p>}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">Deliver To:</p>
+                <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
+                  {deliverTo.map((line, index) => (
+                    <p key={line} className={cn(index === 0 && "font-medium")}>
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Lines, as on the printed PO. Only this table scrolls sideways on a phone. */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] border-y text-xs">
+                <thead className="border-b font-semibold">
+                  <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
+                    <th className="w-10">#</th>
+                    <th>Item Description</th>
+                    <th>Image</th>
+                    <th>Qty.</th>
+                    <th>Unit Price</th>
+                    <th>Discount</th>
+                    <th className="text-right!">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {order.items.map((item) => (
+                    <tr key={item.id} className="border-b last:border-b-0 [&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
+                      <td>{item.lineNo}</td>
+                      <td className="text-left! leading-relaxed">
+                        {item.product.title}
+                        <span className="block text-muted-foreground">{item.product.sku}</span>
+                      </td>
+                      <td>
+                        <span className="inline-flex justify-center">
+                          <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
+                        </span>
+                      </td>
+                      <td className="tabular-nums">{item.quantity}</td>
+                      <td className="tabular-nums">{format.money(item.unitPrice)}</td>
+                      <td className="tabular-nums">{discountLabel(item, format.money)}</td>
+                      <td className="text-right! tabular-nums">{format.money(item.subtotal - item.discountAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
+              <div className="max-w-md text-xs">
+                <p className="mb-1.5 font-medium underline">Comments or Special Instructions:</p>
+                <p className="whitespace-pre-line text-muted-foreground">{order.comments || "-"}</p>
+              </div>
+              <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-xs sm:ml-auto">
+                {totals.map(([label, value]) => (
                   <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="text-right">{value}</dd>
+                    <dt className="text-right font-semibold uppercase">{label}</dt>
+                    <dd className="text-right tabular-nums">{format.money(value)}</dd>
                   </div>
                 ))}
+                <dt className="border-t pt-2 text-right font-semibold uppercase">Total</dt>
+                <dd className="border-t pt-2 text-right font-semibold tabular-nums">{format.money(order.grandTotal)}</dd>
               </dl>
             </div>
           </div>
-
-          {/* As on the printed PO: the vendor on the left, where the goods go on the right. */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="mb-1.5 text-xs text-muted-foreground">Vendor:</p>
-              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                {can("SUPPLIERS.VIEW") ? (
-                  <Link to={`/suppliers/${order.supplierId}`} className="font-medium text-primary hover:underline">
-                    {supplier.name}
-                  </Link>
-                ) : (
-                  <p className="font-medium">{supplier.name}</p>
-                )}
-                {supplierAddress(supplier, addressCountry(supplier.country)) && <p>{supplierAddress(supplier, addressCountry(supplier.country))}</p>}
-                {supplier.email && <p>{supplier.email}</p>}
-                {supplier.phones.length > 0 && <p>{supplierTelephone(supplier)}</p>}
-              </div>
-            </div>
-            <div>
-              <p className="mb-1.5 text-xs text-muted-foreground">Deliver To:</p>
-              <div className="rounded-md border border-foreground/60 px-3 py-2.5 text-xs leading-relaxed">
-                {deliverTo.map((line, index) => (
-                  <p key={line} className={cn(index === 0 && "font-medium")}>
-                    {line}
-                  </p>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Lines, as on the printed PO. Only this table scrolls sideways on a phone. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] border-y text-xs">
-              <thead className="border-b font-semibold">
-                <tr className="[&>th]:px-2 [&>th]:py-3 [&>th]:text-center">
-                  <th className="w-10">#</th>
-                  <th>Item Description</th>
-                  <th>Image</th>
-                  <th>Qty.</th>
-                  <th>Unit Price</th>
-                  <th>Discount</th>
-                  <th className="text-right!">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {order.items.map((item) => (
-                  <tr key={item.id} className="border-b last:border-b-0 [&>td]:px-2 [&>td]:py-3 [&>td]:text-center">
-                    <td>{item.lineNo}</td>
-                    <td className="text-left! leading-relaxed">
-                      {item.product.title}
-                      <span className="block text-muted-foreground">{item.product.sku}</span>
-                    </td>
-                    <td>
-                      <span className="inline-flex justify-center">
-                        <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
-                      </span>
-                    </td>
-                    <td className="tabular-nums">{item.quantity}</td>
-                    <td className="tabular-nums">{format.money(item.unitPrice)}</td>
-                    <td className="tabular-nums">{discountLabel(item, format.money)}</td>
-                    <td className="text-right! tabular-nums">{format.money(item.subtotal - item.discountAmount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-            <div className="max-w-md text-xs">
-              <p className="mb-1.5 font-medium underline">Comments or Special Instructions:</p>
-              <p className="whitespace-pre-line text-muted-foreground">{order.comments || "-"}</p>
-            </div>
-            <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-xs sm:ml-auto">
-              {totals.map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="text-right font-semibold uppercase">{label}</dt>
-                  <dd className="text-right tabular-nums">{format.money(value)}</dd>
-                </div>
-              ))}
-              <dt className="border-t pt-2 text-right font-semibold uppercase">Total</dt>
-              <dd className="border-t pt-2 text-right font-semibold tabular-nums">{format.money(order.grandTotal)}</dd>
-            </dl>
-          </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
       {/* What the printed PO leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
