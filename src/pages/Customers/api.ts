@@ -1,11 +1,9 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { loadSavedList } from "@/app/browserStore"
 import { mergeRows } from "@/app/liveList"
 import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
-
 import { customerRowFields, type Customer, type CustomerRow, type CustomerUpdate, type NewCustomer } from "./types"
 
 // Every active customer as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
@@ -63,6 +61,7 @@ export function useCustomer(id: string) {
 
 export function useCreateCustomer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createCustomer,
     onSuccess: (customer) => {
@@ -78,6 +77,7 @@ export function useCreateCustomer() {
 
 export function useUpdateCustomer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateCustomer,
     onSuccess: (customer) => {
@@ -93,6 +93,7 @@ export function useUpdateCustomer() {
 
 export function useDeleteCustomer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteCustomer,
     onSuccess: (_, id) => {

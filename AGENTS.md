@@ -139,6 +139,10 @@ src/
 │  ├─ SearchInput.tsx    ← search box bound to ?q= in the URL
 │  ├─ PageLoader.tsx     ← the in-page loader with a quote (`lib/loadingQuotes.ts`), invisible for the first 400 ms
 │  ├─ DetailCard.tsx     ← detail page blocks: DetailCard, Field, Empty, StatTile, DetailSkeleton
+│  ├─ DetailRows.tsx     ← DetailSection and DetailRow: label and value rows with Copy (customer, supplier pages)
+│  ├─ ConfirmButton.tsx  ← top-bar button that confirms in a dialog before it acts
+│  ├─ ReasonButton.tsx   ← the same, for actions that need a reason (reject, cancel)
+│  ├─ ApprovalHistory.tsx ← every approve and reject decision of an IR, PO or stock transfer
 │  ├─ StatusPill.tsx     ← coloured status/type label
 │  ├─ BranchFilter.tsx   ← My branch / All branches / one branch, on document lists and overviews
 │  ├─ WarehouseSelect.tsx ← the warehouse a worker picks where goods are handled
@@ -186,7 +190,7 @@ Import with the `@/` alias (`@/components/...`), never long relative paths.
 | A document list's or overview's branch filter | `const branch = useBranchFilter()` (`?branch=`: left out = the user's own branch, `all`, or a branch id) and `<BranchFilter filter={branch} />`: in the top bar after `AdvancedSearchButton` on a document list, with `rowFilter={branch.matches}` on its `DataGrid` (filters the loaded window in the browser; Advanced search still finds every branch); next to the other filters on an overview, sending `branch: branch.branchId` to the server. Lists open on the user's branch; everyone may pick any branch (a convenience, not a permission) | `components/BranchFilter.tsx`, `lib/listParams.ts` |
 | A record's whole life as steps | Detail page: `<LifecycleBar steps label />`. Table: a "Progress" column with `<LifecycleTrack steps slots />` (a short bar, one segment per step, its name, date and person on hover) and `<LifecycleStage steps label />` for the stage in words; `slots` are every step of the lifecycle, so the segments line up in every row. The server works out each step's state (`done` / `current` / `stopped` / `pending`), the page only words it | `components/LifecycleBar.tsx` |
 | A document's number on another screen | `<DocumentLink permission to note? />`: a link for users with the document's VIEW, plain text for the others | `components/DocumentLink.tsx` |
-| Pick the warehouse where goods are handled | `<WarehouseSelect value onChange />` (the warehouses that aren't deleted; other props go to the trigger, so it works in a `FormControl`): GRN delivery form, GRN serials, invoice scan page, delivery note verifier, Adjust stock. The two TC21 scan pages remember it on the phone (`readScanWarehouse` / `saveScanWarehouse` in `pages/SerialItems/scan.ts`); the invoice scan page locks it to where its scanned units are. A warehouse's name: `useWarehouseName(id)` (`pages/Admin/api.ts`) | `components/WarehouseSelect.tsx` |
+| Pick the warehouse where goods are handled | `<WarehouseSelect value onChange />` (the warehouses that aren't deleted; other props go to the trigger, so it works in a `FormControl`): GRN delivery form, GRN serials, invoice scan page, delivery note verifier, Adjust stock. The two TC21 scan pages remember it on the phone (`readScanWarehouse` / `saveScanWarehouse` in `pages/SerialItems/scanning/scan.ts`); the invoice scan page locks it to where its scanned units are. A warehouse's name: `useWarehouseName(id)` (`pages/Admin/api.ts`) | `components/WarehouseSelect.tsx` |
 | Find the invoice an item was sold on | `InvoiceLookup` (one exact serial or document number; one unit found is picked at once) and `InvoiceFinderDialog` (Advanced search: any details together, a card per finalized invoice to pick the item from; an old-system invoice with no lines is picked whole, `line: null`), `pages/MoneyDocuments/Invoices/InvoiceFinder.tsx`, over `GET /invoices/find`. A new screen using it adds its permission to `FIND_INVOICE_PERMISSIONS` on the server | `pages/MoneyDocuments/Invoices/InvoiceFinder.tsx` |
 | Choose a product, customer or supplier on a form | `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`), `CustomerPicker` (`pages/Customers/CustomerPicker.tsx`), `SupplierPicker` (`pages/Suppliers/SupplierPicker.tsx`): a searchable grid over the cached list; never a dropdown of master data. Built on `PickerDialog` / `PickerField` | `components/PickerDialog.tsx` |
 | Load / save data | TanStack Query hooks | `pages/<Feature>/api.ts` |
@@ -229,7 +233,7 @@ Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest 
 
 ### Page file layout (every page the same; `pages/Customers/CreateCustomerPage.tsx` is the reference)
 
-A page file reads top to bottom in this order, each group separated by a blank line:
+A page file reads top to bottom in this order (blank lines: see "Blank lines" below):
 
 1. **Imports.**
 2. **Supporting plain functions**: formatting, parsing, converting (`splitPhones`, `toFormValues`, `toNewCustomer`).
@@ -248,6 +252,27 @@ A page file reads top to bottom in this order, each group separated by a blank l
 6. **Components that return extra UI**, after the main function: sections, fields, dialogs, confirmations.
 
 Names say what a thing does, so the file reads without comments.
+
+### Blank lines (every file the same; `pages/Suppliers/CreateSupplierPage.tsx` is the reference)
+
+One empty line (no spaces on it) separates the major parts, so the eye finds them fast. Nothing else gets one.
+
+- **Imports**: one block, no blank lines inside; one blank line after it.
+- **Supporting functions**: a blank line between each one.
+- **Constants**: one block. A long constant (an object or zod `schema` of more than 3 lines) stands apart with a blank
+  line before and after; constants of 1 to 3 lines, including class strings wrapped onto a second line, sit together
+  with no blank lines.
+- **Types** (`type X = …`): one block, no blank lines between them.
+- **Interfaces**: a blank line between each one.
+- **Top-level functions and components** (the page, shared forms, sub-components, hooks and calls in `api.ts`): a
+  blank line between each one.
+- **Inside a function or component**:
+  - the variables from props and every hook (app, standard and API hooks) are one block, no blank lines inside; in new
+    code put every hook in that block, before any worked-out value;
+  - then each worked-out value and each work function (`saveSupplier`, `removePart`) has a blank line before it; a
+    `useMemo` or `useCallback` that works out a value from others counts as a worked-out value;
+  - a blank line before the `return`.
+- **Inside the `return` (JSX), inside a function's body, an object or a call**: no blank lines.
 
 ### `api.ts` (every feature the same; `pages/MoneyDocuments/Quotations/api.ts` is the reference)
 
@@ -376,7 +401,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/products/:id/edit` | `pages/Products/EditProductPage.tsx` (edit form) |
 | `/products/accessories` | `pages/Accessories/AccessoriesPage.tsx` (DataGrid, create/edit dialog `AccessoryDialog.tsx`, delete/restore; what can come in a box with its own serial. What comes with a product: the Units section on its page) |
 | `/serial-items` | `pages/SerialItems/SerialItemsPage.tsx` (server-side search over serial, accessory serial and pallet, newest 50; status and warehouse (`?warehouse=`) filters, each unit's warehouse; `?productId=`; the stock check of serial products whose stock isn't their units) |
-| `/serial-items/:id` | `pages/SerialItems/SerialItemPage.tsx` (one unit: product, status, warehouse, accessories, invoice and customer, history; Correct a typo with `SERIAL_ITEMS.EDIT`). Scanning: `ScanInput.tsx` (Zebra TC21 DataWedge types like a keyboard; a scan ends on Enter, Tab, `;` or a pause after a fast burst), `UnitsEditor.tsx` (scans new units, then each unit's accessory serials, checked with the server) and `SerialScanner.tsx` (the scan box of the invoice, warranty invoice and repair scans: a serial the system doesn't know is added as a new unit only after a second identical scan, or "Add as typed") |
+| `/serial-items/:id` | `pages/SerialItems/SerialItemPage.tsx` (one unit: product, status, warehouse, accessories, invoice and customer, history; Correct a typo with `SERIAL_ITEMS.EDIT`). Scanning, in `pages/SerialItems/scanning/`: `ScanInput.tsx` (Zebra TC21 DataWedge types like a keyboard; a scan ends on Enter, Tab, `;` or a pause after a fast burst), `UnitsEditor.tsx` (scans new units, then each unit's accessory serials, checked with the server) and `SerialScanner.tsx` (the scan box of the invoice, warranty invoice and repair scans: a serial the system doesn't know is added as a new unit only after a second identical scan, or "Add as typed") |
 | `/products/categories` | `pages/Categories/CategoriesPage.tsx` (DataGrid, create/edit dialog, delete/restore) |
 | `/customers` | `pages/Customers/CustomersPage.tsx` (DataGrid; search also finds city and district) |
 | `/customers/create` | `pages/Customers/CreateCustomerPage.tsx` (form; also exports `CustomerForm`) |
@@ -419,7 +444,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/stock-transfers/:id/send`, `/:id/receive` | `pages/StockTransfers/StockTransferShipmentPage.tsx` (exports `TransferBatchForm`) and `StockTransferReceiptPage.tsx` (mobile-first, TC21: a count per line (transfers move quantities, not serial numbers), confirm, then saved as one shipment / receipt; `STOCK_TRANSFERS.SEND` / `.RECEIVE`) |
 | `/repair-received-notes` | `pages/RepairReceivedNotes/RepairReceivedNotesPage.tsx` (`REPAIR_RECEIVED_NOTES.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`)) |
 | `/repair-received-notes/create`, `/:id/edit` | `pages/RepairReceivedNotes/CreateRepairReceivedNotePage.tsx` (exports `RepairReceivedNoteForm`: Find the purchase (`InvoiceLookup`, which fills the customer, the invoice and the item with its serial and warranty; one invoice per note), customer (GP picked, or non-GP typed), received at and by (a technician, Admin → Dropdowns), initial observations, items (GP product or typed model and category, serial, accessories), and "Brought in by" (GP items: someone other than the customer, e.g. a dealer's end user; name required). The customer is the buyer: the server refuses an invoice that isn't finalized or is another customer's, and a unit not sold to this customer on this invoice) and `EditRepairReceivedNotePage.tsx` (received only) |
-| `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` (detail: the whole job's `LifecycleBar` (`jobLifecycle` in `types.ts`, shared with the repair page), items with serial and warranty, customer and invoice, its repair, the job's history (`JobHistoryCard`); Edit, Confirm Repair (`REPAIR_RECEIVED_NOTES.CONFIRM`), Create repair (`REPAIRS.CREATE`, once confirmed), Cancel job / Reopen job (reason; `.CANCEL` / `.REOPEN`; a job whose repair is completed also needs `.CANCEL_COMPLETED`); the PDF from `RepairReceivedNoteDocument.tsx`, the old RRN layout, lazy-loaded) |
+| `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` (detail: the whole job's `LifecycleBar` (`jobLifecycle` in `types.ts`, shared with the repair page), items with serial and warranty, customer and invoice, its repair, the job's history (`JobHistoryCard.tsx`, also on the repair page); Edit, Confirm Repair (`REPAIR_RECEIVED_NOTES.CONFIRM`), Create repair (`REPAIRS.CREATE`, once confirmed), Cancel job / Reopen job (reason; `.CANCEL` / `.REOPEN`; a job whose repair is completed also needs `.CANCEL_COMPLETED`); the PDF from `RepairReceivedNoteDocument.tsx`, the old RRN layout, lazy-loaded) |
 | `/repairs` | `pages/Repairs/RepairsPage.tsx` (`REPAIRS.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`); no Create button: a repair is made from its confirmed RRN) |
 | `/repairs/create`, `/:id/edit` | `pages/Repairs/CreateRepairPage.tsx` (`?repairReceivedNoteId=`; exports `RepairForm`: report date (today), technician (Admin → Dropdowns, the RRN's technicians), error description, types of repair (chips from the old per-item lists, `repairTypeOptions` in `types.ts`, or typed), service charge (without VAT; 0 on a non-GP item needs `REPAIRS.NO_CHARGE`), spare parts from `ProductPickerDialog` each with its warehouse (`WarehouseSelect`, Replacement by default) and free stock there. Saving holds the parts) and `EditRepairPage.tsx` (in progress only) |
 | `/repairs/:id` | `pages/Repairs/RepairPage.tsx` (detail: the job's `LifecycleBar` and history, parts with their warehouse and scanned units; while in progress a `SerialScanner` scans each serial-tracked part's units (any other part's optionally) and a wrong one is taken off; Edit, Complete (`REPAIRS.COMPLETE`, disabled until the service charge is entered and every unit scanned), Reopen repair (`REPAIRS.REOPEN`, reason), Cancel job / Reopen job (the RRN's; both hidden while it has a draft or finalized invoice), Create invoice (`REPAIR_INVOICES.CREATE`, once completed), its invoices; the repair report PDF from `RepairDocument.tsx`, the old `repairPDF.js` layout, lazy-loaded) |
@@ -437,7 +462,7 @@ Small components are the React standard and cost almost nothing at runtime; the 
 | `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` (one order, by the IR's id: the full `LifecycleBar`, requisition, purchase order, goods received with every delivery, lines with ordered / received, approvals. Read only) |
 | `/reports` | `pages/Reports/ReportPage.tsx` (placeholder) |
 | `/admin` | `pages/Admin/AdminPage.tsx` (each card with its own VIEW: users (`USERS.VIEW`, each with a role and a branch), roles with their managing role (`ROLES.VIEW`), branches (`BranchesCard`, `BRANCHES.VIEW`: create, rename, delete one nobody belongs to and no document was made at, restore; the server gives the code), warehouses (`WarehousesCard`, `WAREHOUSES.VIEW`: create, edit (name, and "Delivery notes need two people": the issuer can't be the verifier; on by default, off for a small warehouse one person runs), delete, restore; Main and Replacement from the server; one holding stock can't be deleted), company settings incl. VAT and the after-sales email copies (`SETTINGS.VIEW`), dropdowns (`DropdownsCard`, `DROPDOWNS.VIEW`), which screens need approval (`ApprovalsCard`, `APPROVALS.VIEW`); create dialogs; Edit only on the users and roles the user manages) |
-| `/admin?section=product-sync` | `pages/ProductSync/ProductSyncPage.tsx` (`ProductSyncCard`, the Admin page's Product sync section, `PRODUCT_SYNC.VIEW`: product changes found in Contentful, one card per change with its field changes and warnings; Pending / History tabs (`?tab=`), SKU search in the top bar (`?sku=`, as the Admin search `?q=` covers the other sections); Check now (`.CHECK`), Sync and Sync all (`.SYNC`). The product page links here as "History from Contentful". Plan: `../GP-ERP-Server/docs/screens/product-sync.md`) |
+| `/admin?section=product-sync` | `pages/ProductSync/ProductSyncCard.tsx` (`ProductSyncCard`, the Admin page's Product sync section, `PRODUCT_SYNC.VIEW`: product changes found in Contentful, one card per change with its field changes and warnings; Pending / History tabs (`?tab=`), SKU search in the top bar (`?sku=`, as the Admin search `?q=` covers the other sections); Check now (`.CHECK`), Sync and Sync all (`.SYNC`). The product page links here as "History from Contentful". Plan: `../GP-ERP-Server/docs/screens/product-sync.md`) |
 | `/admin/users/:id/edit` | `pages/Admin/EditUserPage.tsx` (edit user form; own account: name, email and password only) |
 | `/admin/roles/:id/edit` | `pages/Admin/EditRolePage.tsx` (edit role, its managing role (Super Admin only) and permissions (only those the user may give); read-only for the system role and roles outside the user's branch) |
 | any other URL | `NotFoundPage` from `components/StatusView.tsx` |

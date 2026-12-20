@@ -1,8 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
-
 import { useReceiveGoods, useStockTransfer } from "./api"
 import { TransferBatchForm } from "./StockTransferShipmentPage"
 
@@ -15,7 +13,9 @@ export function StockTransferReceiptPage() {
   const receive = useReceiveGoods()
 
   if (transfer.isPending) return <PageLoader />
+
   if (transfer.isError) return <QueryError error={transfer.error} />
+
   return (
     <TransferBatchForm
       mode="receive"

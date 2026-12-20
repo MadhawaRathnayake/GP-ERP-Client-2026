@@ -1,5 +1,4 @@
 import { z } from "zod"
-
 import type { LifecycleStep } from "@/components/LifecycleBar"
 import { isCancelled, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 
@@ -331,7 +330,6 @@ export function claimLifecycle(troubleshoot: Pick<Troubleshoot, "status" | "even
   // Emailed, it still waits for its invoice, at the Replacement confirmed step.
   const reachedStep = reachedStatus === "emailSent" ? "replacementConfirmed" : reachedStatus
   const reached = claimSteps.findIndex((step) => step.status === reachedStep)
-
   const steps: LifecycleStep[] = []
   claimSteps.forEach((step, index) => {
     if (index > reached) {

@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
@@ -13,7 +12,6 @@ import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useTroubleshootCount, useTroubleshootSearch, useTroubleshoots } from "./api"
 import { customerNameOf, statusLabels, type TroubleshootStatus, type TroubleshootSummary } from "./types"
 
@@ -36,7 +34,6 @@ export function TroubleshootsPage() {
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useTroubleshootSearch(advanced.query, { limit: advanced.limit })
-
   // The unit's model and serial and the manufacturer's reference are searchable columns, so either typed in the box
   // finds the claim.
   const columns = useMemo(
@@ -111,12 +108,10 @@ export function TroubleshootsPage() {
         {can("TROUBLESHOOTS.CREATE") && <TopBarButton tone="main" to="/troubleshoots/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={troubleshoots.data?.length} total={count.data} label="troubleshoots" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Troubleshoots</h1>
         <p className="text-sm text-muted-foreground">Warranty claims for faulty inverters, from the report to the replacement.</p>
       </div>
-
       <DataGrid
         columns={columns}
         query={troubleshoots}

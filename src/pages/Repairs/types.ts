@@ -16,7 +16,9 @@ export const statusLabels: Record<RepairStatus, string> = {
 
 // What the server lets happen in each status (repairs.rules.ts).
 export const isEditable = (status: RepairStatus) => status === "inProgress"
+
 export const isReopenable = (status: RepairStatus) => status === "completed"
+
 export const canInvoice = (status: RepairStatus) => status === "completed"
 
 interface Person {

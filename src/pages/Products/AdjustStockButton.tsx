@@ -1,6 +1,5 @@
 import { MinusIcon, PackagePlusIcon, PlusIcon, ScanBarcodeIcon } from "lucide-react"
 import { useState } from "react"
-
 import { useCan } from "@/app/auth"
 import { TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
@@ -22,8 +21,7 @@ import { cn } from "@/lib/utils"
 import { useWarehouseName } from "@/pages/Admin/api"
 import { useSerialItems, useStockCheck } from "@/pages/SerialItems/api"
 import type { UnitInput } from "@/pages/SerialItems/types"
-import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
-
+import { UnitsEditor } from "@/pages/SerialItems/scanning/UnitsEditor"
 import { useAdjustStock } from "./api"
 import { onHandIn, type Product } from "./types"
 
@@ -37,7 +35,9 @@ type Mode = "add" | "remove" | "register"
 export function AdjustStockButton({ product }: { product: Product }) {
   const can = useCan()
   const adjustStock = useAdjustStock()
+
   const serial = product.trackingType === "serial"
+
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<Mode>("add")
   // Units by their serials instead of a number: added, or removed (also a quantity-tracked product's units).
@@ -49,14 +49,20 @@ export function AdjustStockButton({ product }: { product: Product }) {
   const [removeIds, setRemoveIds] = useState<number[]>([])
   const [search, setSearch] = useState("")
   const warehouseName = useWarehouseName(warehouseId)
+
   const onHere = warehouseId === null ? 0 : onHandIn(product, warehouseId)
+
   const loadUnits = open && can("SERIAL_ITEMS.VIEW")
+
   // Units aren't tied to a warehouse (stock transfers move quantities), so every unit in stock can be removed.
   const inStock = useSerialItems({ productId: product.id, status: "inStock", search, limit: 100 }, loadUnits && mode === "remove" && bySerial)
   // Stock without a serial, over every warehouse, as the server counts it for Register.
   const stockCheck = useStockCheck(loadUnits, product.id)
+
   const withoutSerial = stockCheck.data?.[0]?.withoutSerial ?? 0
+
   const hasUnits = (stockCheck.data?.[0]?.unitsInStock ?? 0) > 0
+
   const canChooseSerial = mode !== "register" && (serial || (mode === "remove" && hasUnits))
 
   const changeOpen = (next: boolean) => {
@@ -72,12 +78,14 @@ export function AdjustStockButton({ product }: { product: Product }) {
     }
     setOpen(next)
   }
+
   const switchMode = (next: Mode) => {
     setMode(next)
     if (!serial) setBySerial(false)
     setUnits([])
     setRemoveIds([])
   }
+
   const chooseBySerial = (next: boolean) => {
     setBySerial(next)
     setUnits([])
@@ -85,14 +93,21 @@ export function AdjustStockButton({ product }: { product: Product }) {
   }
 
   const amount = /^\d+$/.test(quantity) ? Number(quantity) : 0
+
   // Taking out may lower neither free stock in the warehouse (on hand − reserved on transfers) nor available stock
   // below zero (committed and reserved goods stay).
   const reservedHere = product.stockOnHand.find((level) => level.warehouseId === warehouseId)?.reserved ?? 0
+
   const removable = Math.min(onHere - reservedHere, product.stockAvailable)
+
   const byNumber = mode !== "register" && !bySerial
+
   const tooMany = byNumber && mode === "remove" && warehouseId !== null && amount > removable
+
   const count = byNumber ? amount : mode === "remove" ? removeIds.length : units.length
+
   const after = mode === "add" ? product.stockAvailable + count : mode === "remove" ? product.stockAvailable - count : product.stockAvailable
+
   const ready = count > 0 && !tooMany && reason.trim() !== "" && warehouseId !== null
 
   const save = () => {
@@ -134,7 +149,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
             <Label htmlFor="adjust-warehouse">Warehouse</Label>
             <WarehouseSelect id="adjust-warehouse" value={warehouseId} onChange={setWarehouseId} />
           </div>
-
           <div className="flex gap-2">
             {modes.map(({ mode: value, label, icon: Icon }) => (
               <Button key={value} type="button" variant={mode === value ? "default" : "outline"} onClick={() => switchMode(value)}>
@@ -143,7 +157,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
               </Button>
             ))}
           </div>
-
           {canChooseSerial && (
             <div className="flex gap-2">
               <Button type="button" size="sm" variant={bySerial ? "outline" : "secondary"} onClick={() => chooseBySerial(false)}>
@@ -154,7 +167,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
               </Button>
             </div>
           )}
-
           {byNumber && (
             <div className="space-y-2">
               <Label htmlFor="quantity">Quantity</Label>
@@ -167,7 +179,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
               )}
             </div>
           )}
-
           {!byNumber && mode !== "remove" && (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
@@ -183,7 +194,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
               />
             </div>
           )}
-
           {!byNumber && mode === "remove" && (
             <div className="space-y-2">
               <Input placeholder="Find a unit by serial or pallet" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -210,7 +220,6 @@ export function AdjustStockButton({ product }: { product: Product }) {
               <p className="text-sm">{removeIds.length} unit(s) chosen</p>
             </div>
           )}
-
           {count > 0 && !tooMany && <p className="text-sm text-muted-foreground">{after} available after this.</p>}
           <div className="space-y-2">
             <Label htmlFor="reason">Reason</Label>

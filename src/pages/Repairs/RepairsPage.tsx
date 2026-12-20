@@ -1,7 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -12,7 +11,6 @@ import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useRepairCount, useRepairSearch, useRepairs } from "./api"
 import { repairCustomerName, statusLabels, type RepairStatus, type RepairSummary } from "./types"
 
@@ -113,12 +111,10 @@ export function RepairsPage() {
         <BranchFilter filter={branch} />
         <ListWindowInfo loaded={repairs.data?.length} total={count.data} label="repairs" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Repairs</h1>
         <p className="text-sm text-muted-foreground">The work done on items brought in: parts, service charge, then the repair invoice.</p>
       </div>
-
       <DataGrid
         columns={columns}
         query={repairs}

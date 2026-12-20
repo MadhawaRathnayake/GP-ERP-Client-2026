@@ -1,17 +1,13 @@
 import { PackageOpenIcon } from "lucide-react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { QueryError } from "@/components/StatusView"
 import { TopBarButton } from "@/components/TopBarButton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-
 import { useOrderReceipt } from "./api"
 import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
 import type { OrderReceipt } from "./types"
-
-type ReceiptLine = OrderReceipt["lines"][number]
 
 // The old view's line status, for the whole order.
 function lineStatus({ receivedQuantity, outstandingQuantity }: ReceiptLine) {
@@ -20,15 +16,7 @@ function lineStatus({ receivedQuantity, outstandingQuantity }: ReceiptLine) {
   return { label: "Not received", colour: "text-muted-foreground" }
 }
 
-// For the page's action buttons: opens the delivery form for the order (the first delivery makes its GRN), when a
-// delivery can be recorded now and the user may.
-export function CreateGoodsReceivedNoteButton({ receipt }: { receipt: OrderReceipt | undefined }) {
-  const can = useCan()
-  if (!receipt || receipt.blockedReason || !can("GOODS_RECEIVED_NOTES.CREATE")) return null
-  return (
-    <TopBarButton tone="main" to={`/goods-received-notes/create?internalRequisitionId=${receipt.internalRequisitionId}`} icon={PackageOpenIcon} label="Record delivery" />
-  )
-}
+type ReceiptLine = OrderReceipt["lines"][number]
 
 // What an order (an IR's purchase order, or an international IR) has received on its GRN, line by line. On the
 // purchase order page, the international IR page and the GRN page, each of which also has CreateGoodsReceivedNoteButton
@@ -36,6 +24,7 @@ export function CreateGoodsReceivedNoteButton({ receipt }: { receipt: OrderRecei
 export function OrderReceiptSection({ internalRequisitionId }: { internalRequisitionId: number }) {
   const can = useCan()
   const { data: receipt, isPending, isError, error } = useOrderReceipt(String(internalRequisitionId))
+
   const canCreate = can("GOODS_RECEIVED_NOTES.CREATE")
 
   return (
@@ -89,5 +78,17 @@ export function OrderReceiptSection({ internalRequisitionId }: { internalRequisi
         </>
       )}
     </section>
+  )
+}
+
+// For the page's action buttons: opens the delivery form for the order (the first delivery makes its GRN), when a
+// delivery can be recorded now and the user may.
+export function CreateGoodsReceivedNoteButton({ receipt }: { receipt: OrderReceipt | undefined }) {
+  const can = useCan()
+
+  if (!receipt || receipt.blockedReason || !can("GOODS_RECEIVED_NOTES.CREATE")) return null
+
+  return (
+    <TopBarButton tone="main" to={`/goods-received-notes/create?internalRequisitionId=${receipt.internalRequisitionId}`} icon={PackageOpenIcon} label="Record delivery" />
   )
 }

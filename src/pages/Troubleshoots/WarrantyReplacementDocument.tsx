@@ -1,5 +1,4 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { localDay, type Troubleshoot } from "./types"
 
 // The manufacturer's "Request for Warranty Replacement" (the old system's warrantyReplacementPDF.js), sent once the
@@ -7,7 +6,6 @@ import { localDay, type Troubleshoot } from "./types"
 // where its box is; the page is the picture's size, so the positions below are its pixels.
 // Everything sits in one full-page view, like the old system: the picture placed straight on the page is pushed onto
 // a page of its own.
-
 // The office line, as on the letterhead and the replacement email's signature.
 const OFFICE_PHONE = "+94 112 805 005"
 
@@ -24,12 +22,10 @@ export function WarrantyReplacementDocument({ troubleshoot: ts, contact }: Warra
         <View style={styles.sheet}>
           <Image src="/after-sales/warranty-form-1.png" style={styles.background} />
           <At top={180} left={1040}>{localDay(ts.reportedAt)}</At>
-
           <At top={303} left={285}>{ts.installerName}</At>
           <At top={303} left={630}>{ts.country}</At>
           <At top={303} left={905}>{ts.city}</At>
           <At top={330} left={330}>{ts.oldInvoiceNumber && `Sold by Gunda Power – Invoice No – ${ts.oldInvoiceNumber}`}</At>
-
           <At top={403} left={275} small>{ts.model}</At>
           <At top={403} left={580}>{ts.serialNumber}</At>
           <At top={403} left={940}>{ts.installationDate}</At>
@@ -37,7 +33,6 @@ export function WarrantyReplacementDocument({ troubleshoot: ts, contact }: Warra
           {ts.dcInsulationOk === false && <Tick top={432} left={390} />}
           <At top={428} left={580}>{ts.softwareVersion}</At>
           <At top={428} left={970}>01</At>
-
           <At top={505} left={255}>{ts.errorCode}</At>
           <At top={505} left={655} small>{ts.errorMessage}</At>
           {/* Each LED is ticked On or Off: the form has no "not checked". */}
@@ -46,7 +41,6 @@ export function WarrantyReplacementDocument({ troubleshoot: ts, contact }: Warra
           <Tick top={568} left={ts.ledAlarm ? 378 : 475} />
           {ts.displayOn === true && <Tick top={552} left={705} />}
           {ts.displayOn === false && <Tick top={552} left={800} />}
-
           <At top={621} left={295} small>{ts.acVoltageL1}</At>
           <At top={621} left={410} small>{ts.acVoltageL2}</At>
           <At top={657} left={295} small>{ts.acVoltageL3}</At>
@@ -56,14 +50,12 @@ export function WarrantyReplacementDocument({ troubleshoot: ts, contact }: Warra
           {ts.gridSystem === "TT" && <Tick top={661} left={750} />}
           {ts.gridSystem === "TN" && <Tick top={661} left={895} />}
           {ts.gridSystem === "IT" && <Tick top={661} left={1040} />}
-
           <At top={723} left={290} small>{ts.pvVoltageDc1}</At>
           <At top={723} left={410} small>{ts.pvVoltageDc2}</At>
           <At top={763} left={290} small>{ts.pvVoltageDc3}</At>
           <At top={763} left={410} small>{ts.pvVoltageDc4}</At>
         </View>
       </Page>
-
       <Page size={PAGE} style={styles.page}>
         <View style={styles.sheet}>
           <Image src="/after-sales/warranty-form-2.png" style={styles.background} />

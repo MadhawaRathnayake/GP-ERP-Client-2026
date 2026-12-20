@@ -1,7 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -12,7 +11,6 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useGoodsReceivedNotes, useGoodsReceivedNoteCount, useGoodsReceivedNoteSearch } from "./api"
 import { statusLabels, type GoodsReceivedNoteStatus, type GoodsReceivedNoteSummary } from "./types"
 
@@ -22,15 +20,9 @@ const statusColours: Record<GoodsReceivedNoteStatus, string> = {
   completed: "text-status-confirmed",
 }
 
-export function GoodsReceivedNoteStatusLabel({ status }: { status: GoodsReceivedNoteStatus }) {
-  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
-}
-
 const columnHelper = createColumnHelper<GridFeatures, GoodsReceivedNoteSummary>()
-
 const groupKeys = Object.keys(statusLabels) as GoodsReceivedNoteStatus[]
 const reachLabels = { local: "Local", international: "International" }
-
 // The frosted look of the filter controls over the scene band.
 const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
@@ -39,16 +31,20 @@ const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 export function GoodsReceivedNotesPage() {
   const format = useFormat()
   const notes = useGoodsReceivedNotes()
+
   const rows = notes.data
+
   const count = useGoodsReceivedNoteCount()
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useGoodsReceivedNoteSearch(advanced.query, { limit: advanced.limit })
-
   // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
   const [searchParams, setSearchParams] = useSearchParams()
+
   const status = searchParams.get("status") as GoodsReceivedNoteStatus | null
+
   const reach = searchParams.get("reach")
+
   // A changed filter changes the rows, so the grid goes back to its first page.
   const setFilter = (name: string, value: string | undefined) =>
     setSearchParams(
@@ -68,10 +64,12 @@ export function GoodsReceivedNotesPage() {
       branch.matches(grn) && (!reach || (reach === "international") === grn.internalRequisition.isInternational),
     [branch, reach],
   )
+
   const rowFilter = useMemo(
     () => (grn: GoodsReceivedNoteSummary) => (!status || grn.status === status) && matchesOthers(grn),
     [status, matchesOthers],
   )
+
   const statusCount = (key: GoodsReceivedNoteStatus | undefined) =>
     rows?.filter((grn) => (!key || grn.status === key) && matchesOthers(grn)).length
 
@@ -178,14 +176,12 @@ export function GoodsReceivedNotesPage() {
         <AdvancedSearchButton search={advanced} />
         <ListWindowInfo loaded={rows?.length} total={count.data} label="goods received notes" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Goods received notes</h1>
         <p className="text-sm text-muted-foreground">
           Goods that arrived from suppliers. Record each delivery on its order; serial numbers can be added at any time.
         </p>
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">
           {[undefined, ...groupKeys].map((key) => (
@@ -208,7 +204,6 @@ export function GoodsReceivedNotesPage() {
             </button>
           ))}
         </nav>
-
         <Select value={reach ?? "all"} onValueChange={(value) => setFilter("reach", value === "all" ? undefined : value)}>
           <SelectTrigger className={cn(glass, "h-10")} aria-label="Local or international">
             <span className="text-muted-foreground">Supplier:</span>
@@ -223,10 +218,8 @@ export function GoodsReceivedNotesPage() {
             ))}
           </SelectContent>
         </Select>
-
         <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
-
       <DataGrid
         columns={columns}
         query={notes}
@@ -238,4 +231,8 @@ export function GoodsReceivedNotesPage() {
       />
     </div>
   )
+}
+
+export function GoodsReceivedNoteStatusLabel({ status }: { status: GoodsReceivedNoteStatus }) {
+  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }

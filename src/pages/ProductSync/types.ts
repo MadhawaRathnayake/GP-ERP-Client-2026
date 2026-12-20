@@ -1,9 +1,7 @@
 // A product change found in Contentful, waiting to be synced into the ERP or already synced
 // (GP-ERP-Server/src/modules/product-sync).
 export type SyncChangeStatus = "pending" | "synced" | "autoSynced" | "superseded"
-
 export type SyncChangeKind = "create" | "update" | "delete"
-
 export type SyncFieldValue = string | boolean | null
 
 export interface SyncChange {

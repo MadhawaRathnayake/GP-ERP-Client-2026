@@ -8,7 +8,6 @@ import {
 } from "lucide-react"
 import { type ReactNode } from "react"
 import { useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -21,12 +20,11 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
-import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ReasonButton } from "@/components/ReasonButton"
 import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, serialsStillNeeded, statusLabels, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { ConfirmAction } from "@/pages/MoneyDocuments/RepairInvoices/RepairInvoicePage"
 import { amountInWords, ssclNote, supplier } from "@/pages/MoneyDocuments/RepairInvoices/types"
-
 import {
   useCancelWarrantyInvoice,
   useConfirmWarrantyInvoiceCredit,
@@ -38,12 +36,9 @@ import {
 import { lineWarrantyWords } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -54,6 +49,16 @@ const statusTones: Record<InvoiceStatus, PillTone> = {
   finalized: "good",
   cancelled: "bad",
   cancelledAfterFinalized: "bad",
+}
+
+// Same colours as the sales invoice page.
+const statusBand: Record<InvoiceStatus, string> = {
+  draft: "bg-status-open",
+  paymentConfirmed: "bg-status-confirmed",
+  creditConfirmed: "bg-status-confirmed",
+  finalized: "bg-status-done",
+  cancelled: "bg-destructive",
+  cancelledAfterFinalized: "bg-destructive",
 }
 
 export function WarrantyInvoicePage() {
@@ -82,29 +87,42 @@ export function WarrantyInvoicePage() {
   }
 
   const { status, customer, warrantyClaim: claim } = invoice
+
   const number = invoiceNumberOf(invoice)
+
   const isDraft = status === "draft"
+
   const isConfirmed = status === "paymentConfirmed" || status === "creditConfirmed"
+
   const isFree = invoice.grandTotal === 0
+
   const isCredit = invoice.paymentMethod === "credit"
+
   // As the server (canFinalize): a 0.00 one from its draft, one with a fee once its payment or credit is confirmed.
   const canFinalize = isFree ? isDraft : isConfirmed
+
   const unscanned = serialsStillNeeded(serialProgress(invoice))
+
   const customerAddress = [customer.houseNumber, customer.street, customer.city, customer.district, addressCountry(customer.country)]
     .filter(Boolean)
     .join(", ")
+
   const modeOfPayment = invoice.paymentMethod
     ? `${paymentMethodLabels[invoice.paymentMethod]}${invoice.paymentDetails ? ` (${invoice.paymentDetails})` : ""}`
     : ""
+
   const vatRate = invoice.serviceTaxRate ?? invoice.items[0]?.taxRate ?? 0
+
   // As the printed invoice words them; the server's figures as they are.
   const totals: [string, number, boolean][] = [
     ["Total Value of Supply", invoice.subtotal, false],
     [`VAT Amount (Total Value of Supply @ ${vatRate}%)`, invoice.taxTotal, false],
     ["Total Amount including VAT", invoice.grandTotal, true],
   ]
+
   // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
   const when = (at: string, by: { name: string } | null) => `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}`
+
   // The printed date: the day it was finalized (a draft: the day it was made), in the company's timezone.
   const invoiceDate = new Intl.DateTimeFormat("en-US", { timeZone: settings?.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
     new Date(invoice.finalizedAt ?? invoice.createdAt),
@@ -199,7 +217,6 @@ export function WarrantyInvoicePage() {
           />
         )}
       </TopBarActions>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
           {isDraft ? "Draft warranty invoice" : "Warranty invoice"} {number}
@@ -212,26 +229,22 @@ export function WarrantyInvoicePage() {
           </StatusPill>
         </div>
       </div>
-
       {isDraft && (
         <p className="text-sm text-muted-foreground">
           A draft: scan the replacement unit, then {isFree ? "finalize it" : "confirm the fee's payment or credit and finalize it"}. Finalizing makes the
           delivery note the warehouse issues the unit with.
         </p>
       )}
-
       {/* Laid out like the printed tax invoice. */}
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand[status])}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-5 p-5 text-sm sm:p-8">
             <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
             <h2 className="text-center text-base font-semibold tracking-widest">{isDraft ? "DRAFT INVOICE" : "TAX INVOICE"}</h2>
-
             <div className="grid gap-3 sm:grid-cols-2">
               <Box>
                 Date of Invoice: <strong className="font-medium">{format.date(invoice.finalizedAt ?? invoice.createdAt)}</strong>
@@ -240,7 +253,6 @@ export function WarrantyInvoicePage() {
                 Tax Invoice No.: <strong className="font-medium">{number}</strong>
               </Box>
             </div>
-
             <div className="grid gap-3 sm:grid-cols-2">
               <Box>
                 <p>Supplier’s TIN: {supplier.tin}</p>
@@ -277,7 +289,6 @@ export function WarrantyInvoicePage() {
                 )}
               </Box>
             </div>
-
             <div className="grid gap-3 sm:grid-cols-2">
               <Box>
                 Date of Delivery: <strong className="font-medium">{format.date(invoice.dueDate)}</strong>
@@ -286,7 +297,6 @@ export function WarrantyInvoicePage() {
                 Place of Supply: <strong className="font-medium">{supplier.placeOfSupply}</strong>
               </Box>
             </div>
-
             <Box>
               <p>Additional Information:</p>
               <p>* Customer Code: {customer.code}</p>
@@ -299,7 +309,6 @@ export function WarrantyInvoicePage() {
               </p>
               <p>{ssclNote}</p>
             </Box>
-
             {/* The unit taken back. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[32rem] border text-xs">
@@ -335,7 +344,6 @@ export function WarrantyInvoicePage() {
                 </tbody>
               </table>
             </div>
-
             {/* The replacement units and the fee, with the server's totals. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] border text-xs">
@@ -402,7 +410,6 @@ export function WarrantyInvoicePage() {
                 </tbody>
               </table>
             </div>
-
             <Box>
               <p>
                 Total Amount in words: <strong className="font-semibold">{amountInWords(invoice.grandTotal)}</strong>
@@ -414,7 +421,6 @@ export function WarrantyInvoicePage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed invoice leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -463,14 +469,4 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
     </div>
   )
-}
-
-// Same colours as the sales invoice page.
-const statusBand: Record<InvoiceStatus, string> = {
-  draft: "bg-status-open",
-  paymentConfirmed: "bg-status-confirmed",
-  creditConfirmed: "bg-status-confirmed",
-  finalized: "bg-status-done",
-  cancelled: "bg-destructive",
-  cancelledAfterFinalized: "bg-destructive",
 }

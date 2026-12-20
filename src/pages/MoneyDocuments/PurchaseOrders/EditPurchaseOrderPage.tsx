@@ -1,12 +1,10 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { useInternalRequisition } from "@/pages/InternalRequisitions/api"
-
 import { usePurchaseOrder, useUpdatePurchaseOrder } from "./api"
 import { PurchaseOrderForm } from "./CreatePurchaseOrderPage"
 import { isEditable, type PurchaseOrder } from "./types"
@@ -43,6 +41,7 @@ function EditForm({ order }: { order: PurchaseOrder }) {
   const requisition = useInternalRequisition(String(order.internalRequisitionId), canViewRequisition)
 
   if (canViewRequisition && requisition.isPending) return <PageLoader />
+
   return (
     <PurchaseOrderForm
       title={`Edit purchase order ${order.purchaseOrderNumber}`}

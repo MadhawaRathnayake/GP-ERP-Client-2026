@@ -1,11 +1,9 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { invoiceNumberOf } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useRepairInvoice, useUpdateRepairInvoice } from "./api"
 import { RepairInvoiceForm } from "./CreateRepairInvoicePage"
 
@@ -14,6 +12,7 @@ export function EditRepairInvoicePage() {
   const navigate = useNavigate()
   const invoice = useRepairInvoice(id)
   const updateInvoice = useUpdateRepairInvoice()
+
   const back = { to: `/repair-invoices/${id}`, label: "Repair invoice" }
 
   if (invoice.isPending || invoice.isError || invoice.data.status !== "draft") {
@@ -35,7 +34,9 @@ export function EditRepairInvoicePage() {
   }
 
   const saved = invoice.data
+
   const note = saved.repair.repairReceivedNote
+
   return (
     <RepairInvoiceForm
       title={`Edit invoice ${invoiceNumberOf(saved)}`}

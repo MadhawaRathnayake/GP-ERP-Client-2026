@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon, PlusIcon, XIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
@@ -14,29 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useQuotations, useQuotationCount, useQuotationSearch } from "./api"
 import { isCancelled, type QuotationStatus, type QuotationSummary } from "./types"
-
-const statusLabels: Record<QuotationStatus, string> = {
-  draft: "Draft",
-  pending: "Pending approval",
-  approved: "Approved",
-  rejected: "Rejected",
-  active: "Active",
-  accepted: "Accepted",
-  declined: "Declined",
-  expired: "Expired",
-  cancelled: "Cancelled",
-  cancelledAfterCredit: "Cancelled after credit",
-  cancelledAfterPayment: "Cancelled after payment",
-  creditConfirmed: "Credit confirmed",
-  paymentConfirmed: "Payment confirmed",
-  invoiceCreated: "Invoice created",
-  autoCancelled: "Automatically cancelled",
-}
-
-const progressSteps = ["Created", "Confirmed", "Invoiced"]
 
 // Where a status sits on the Created → Confirmed → Invoiced line, and its colours. A cancelled quotation stops in red
 // at the step it had reached.
@@ -68,74 +46,25 @@ function progressOf(status: QuotationStatus) {
   }
 }
 
-// Milestone bar for a quotation's status. compact = one line for the list; otherwise step names and the status below.
-export function QuotationProgress({
-  status,
-  isDeleted = false,
-  compact = false,
-}: {
-  status: QuotationStatus
-  isDeleted?: boolean
-  compact?: boolean
-}) {
-  const { reached, stopped, fill, text, ring } = progressOf(status)
-  const label = statusLabels[status] + (isDeleted ? " (deleted)" : "")
-  const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
-  const confirmedLabel =
-    status === "paymentConfirmed" || status === "cancelledAfterPayment"
-      ? "Payment confirmed"
-      : status === "creditConfirmed" || status === "cancelledAfterCredit"
-        ? "Credit confirmed"
-        : "Confirmed"
-
-  const bar = (
-    <div className={cn("flex items-center", compact ? "w-24 shrink-0" : "w-full")} aria-hidden>
-      {progressSteps.map((step, index) => (
-        <div key={step} className={cn("flex items-center", index > 0 && "flex-1")}>
-          {index > 0 && (
-            <div className={cn("flex-1 rounded-full", compact ? "h-0.5" : "h-1", index <= reached ? fill : pending)} />
-          )}
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-full text-background",
-              compact ? "size-2.5" : "size-5",
-              index <= reached ? fill : pending,
-              index === reached && !compact && `ring-4 ${ring}`,
-            )}
-          >
-            {!compact &&
-              index <= reached &&
-              (stopped && index === reached ? <XIcon className="size-3" /> : <CheckIcon className="size-3" />)}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-
-  if (compact) {
-    return (
-      <span className={cn("flex items-center gap-3", isDeleted && "opacity-50")} title={label}>
-        {bar}
-        <span className={cn("font-medium", text)}>{label}</span>
-      </span>
-    )
-  }
-
-  return (
-    <div className={cn("space-y-2", isDeleted && "opacity-50")}>
-      {bar}
-      <div className="grid grid-cols-3 text-sm text-muted-foreground">
-        <span>{progressSteps[0]}</span>
-        <span className="text-center">{confirmedLabel}</span>
-        <span className="text-right">{progressSteps[2]}</span>
-      </div>
-      <p className="text-center text-sm">
-        Status: <span className={cn("font-medium", text)}>{label}</span>
-      </p>
-    </div>
-  )
+const statusLabels: Record<QuotationStatus, string> = {
+  draft: "Draft",
+  pending: "Pending approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  active: "Active",
+  accepted: "Accepted",
+  declined: "Declined",
+  expired: "Expired",
+  cancelled: "Cancelled",
+  cancelledAfterCredit: "Cancelled after credit",
+  cancelledAfterPayment: "Cancelled after payment",
+  creditConfirmed: "Credit confirmed",
+  paymentConfirmed: "Payment confirmed",
+  invoiceCreated: "Invoice created",
+  autoCancelled: "Automatically cancelled",
 }
 
+const progressSteps = ["Created", "Confirmed", "Invoiced"]
 const columnHelper = createColumnHelper<GridFeatures, QuotationSummary>()
 
 // The status tabs: each groups the statuses a salesperson thinks of together.
@@ -152,26 +81,35 @@ const groups = {
       isCancelled(status) || status === "expired" || status === "declined" || status === "rejected",
   },
 }
-type Group = keyof typeof groups
-const groupKeys = Object.keys(groups) as Group[]
 
+const groupKeys = Object.keys(groups) as Group[]
 // The frosted look of the filter controls over the scene band.
 const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
+
+type Group = keyof typeof groups
 
 export function QuotationsPage() {
   const can = useCan()
   const format = useFormat()
   const quotations = useQuotations()
+
   const rows = quotations.data
+
   const count = useQuotationCount()
+
   const advanced = useAdvancedSearch()
+
   const branch = useBranchFilter()
+
   const found = useQuotationSearch(advanced.query, { limit: advanced.limit })
 
   // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
   const [searchParams, setSearchParams] = useSearchParams()
+
   const group = searchParams.get("status") as Group | null
+
   const manager = searchParams.get("manager")
+
   // A changed filter changes the rows, so the grid goes back to its first page.
   const setFilter = (name: string, value: string | undefined) =>
     setSearchParams(
@@ -192,17 +130,20 @@ export function QuotationsPage() {
       ),
     [rows],
   )
+
   // Everything but the status, so each status tab can count what it would show.
   const matchesOthers = useMemo(
     () => (quotation: QuotationSummary) =>
       branch.matches(quotation) && (!manager || quotation.salesManagerId === manager),
     [branch, manager],
   )
+
   const rowFilter = useMemo(
     () => (quotation: QuotationSummary) =>
       (!group || !groups[group] || groups[group].has(quotation.status)) && matchesOthers(quotation),
     [group, matchesOthers],
   )
+
   const groupCount = (key: Group | undefined) =>
     rows?.filter((quotation) => (!key || groups[key].has(quotation.status)) && matchesOthers(quotation)).length
 
@@ -271,7 +212,6 @@ export function QuotationsPage() {
         <AdvancedSearchButton search={advanced} />
         <ListWindowInfo loaded={rows?.length} total={count.data} label="quotations" />
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Quotations</h1>
@@ -288,7 +228,6 @@ export function QuotationsPage() {
           </Button>
         )}
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">
           {[undefined, ...groupKeys].map((key) => (
@@ -311,7 +250,6 @@ export function QuotationsPage() {
             </button>
           ))}
         </nav>
-
         <Select value={manager ?? "all"} onValueChange={(value) => setFilter("manager", value === "all" ? undefined : value)}>
           <SelectTrigger className={cn(glass, "h-10")} aria-label="Sales manager">
             <span className="text-muted-foreground">Sales manager:</span>
@@ -326,10 +264,8 @@ export function QuotationsPage() {
             ))}
           </SelectContent>
         </Select>
-
         <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
-
       <DataGrid
         columns={columns}
         query={quotations}
@@ -339,6 +275,83 @@ export function QuotationsPage() {
         getRowId={(quotation) => String(quotation.id)}
         rowHref={(quotation) => `/quotations/${quotation.id}`}
       />
+    </div>
+  )
+}
+
+// Milestone bar for a quotation's status. compact = one line for the list; otherwise step names and the status below.
+export function QuotationProgress({
+  status,
+
+  isDeleted = false,
+
+  compact = false,
+}: {
+
+  status: QuotationStatus
+
+  isDeleted?: boolean
+
+  compact?: boolean
+}) {
+
+  const { reached, stopped, fill, text, ring } = progressOf(status)
+
+  const label = statusLabels[status] + (isDeleted ? " (deleted)" : "")
+
+  const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
+
+  const confirmedLabel =
+    status === "paymentConfirmed" || status === "cancelledAfterPayment"
+      ? "Payment confirmed"
+      : status === "creditConfirmed" || status === "cancelledAfterCredit"
+        ? "Credit confirmed"
+        : "Confirmed"
+
+  const bar = (
+    <div className={cn("flex items-center", compact ? "w-24 shrink-0" : "w-full")} aria-hidden>
+      {progressSteps.map((step, index) => (
+        <div key={step} className={cn("flex items-center", index > 0 && "flex-1")}>
+          {index > 0 && (
+            <div className={cn("flex-1 rounded-full", compact ? "h-0.5" : "h-1", index <= reached ? fill : pending)} />
+          )}
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-full text-background",
+              compact ? "size-2.5" : "size-5",
+              index <= reached ? fill : pending,
+              index === reached && !compact && `ring-4 ${ring}`,
+            )}
+          >
+            {!compact &&
+              index <= reached &&
+              (stopped && index === reached ? <XIcon className="size-3" /> : <CheckIcon className="size-3" />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+
+  if (compact) {
+    return (
+      <span className={cn("flex items-center gap-3", isDeleted && "opacity-50")} title={label}>
+        {bar}
+        <span className={cn("font-medium", text)}>{label}</span>
+      </span>
+    )
+  }
+
+  return (
+    <div className={cn("space-y-2", isDeleted && "opacity-50")}>
+      {bar}
+      <div className="grid grid-cols-3 text-sm text-muted-foreground">
+        <span>{progressSteps[0]}</span>
+        <span className="text-center">{confirmedLabel}</span>
+        <span className="text-right">{progressSteps[2]}</span>
+      </div>
+      <p className="text-center text-sm">
+        Status: <span className={cn("font-medium", text)}>{label}</span>
+      </p>
     </div>
   )
 }

@@ -15,6 +15,7 @@ export const statusLabels: Record<InternalRequisitionStatus, string> = {
 }
 
 export const isCancelled = (status: InternalRequisitionStatus) => status === "cancelled" || status === "cancelledAfterApproved"
+
 export const isEditable = (status: InternalRequisitionStatus) => status === "pending" || status === "rejected"
 
 interface Person {

@@ -86,7 +86,6 @@ export const productRowFields = [
 ] as const satisfies readonly (keyof Product)[]
 
 export type ProductRow = Pick<Product, (typeof productRowFields)[number]>
-
 // On create, price and cost default to 0, and the other optional fields to null. Stock starts at 0.
 export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrantyMonths" | "trackingType"> &
   Partial<
@@ -104,11 +103,11 @@ export type NewProduct = Pick<Product, "sku" | "title" | "categoryId" | "warrant
       | "additionalInfo"
     >
   >
-
 // One product's current stock, as GET /stock and the live stock stream send it.
 export type StockLevel = Pick<
   Product,
   "id" | "stockAvailable" | "stockCommitted" | "stockInTransit" | "stockOnHand" | "stockVersion"
+
 >
 
 // One change of a product's stock (GET /stock/movements), newest first. Which figure each kind changes: GP-ERP-Server
@@ -182,5 +181,4 @@ export type StockAdjustment = { id: string; warehouseId: number; reason: string 
   | { remove: number[] }
   | { register: UnitInput[] }
 )
-
 export type ProductUpdate = Partial<NewProduct & { isDeleted: boolean }> & { id: string }

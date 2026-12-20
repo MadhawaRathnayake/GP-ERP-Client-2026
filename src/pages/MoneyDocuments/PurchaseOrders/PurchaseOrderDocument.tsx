@@ -1,7 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
-
 import { company, deliverTo, type PurchaseOrder, type PurchaseOrderItem } from "./types"
 
 // The printed purchase order, ported point for point from the old system's (GP-System-Client/src/components/
@@ -19,7 +17,6 @@ import { company, deliverTo, type PurchaseOrder, type PurchaseOrderItem } from "
 // footer. One it can't: a PO longer than a page has its rows on the next pages 1pt (0.35 mm) higher, because the old
 // react-pdf drew the table's top border again on each page and this one doesn't.
 // Checked against the old file (one- and two-page POs): apart from that, every text item at the same place, font, size.
-
 // 1234.5 → "1,234.50", the old formatNumber.
 const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
 
@@ -39,7 +36,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
   const vatRate = order.items[0]?.taxRate ?? 0
   const isVatApplicable = vatRate > 0
   const approval = order.approvals.findLast((decision) => decision.decision === "approved")
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -54,7 +50,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
               ))}
             </View>
           </View>
-
           {/* PO Info */}
           <View>
             <Text style={styles.title}>PURCHASE ORDER</Text>
@@ -82,7 +77,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             )}
           </View>
         </View>
-
         {/* Vendor and Deliver To Section */}
         <View style={styles.infoSection}>
           <View style={styles.vendorSection}>
@@ -92,7 +86,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             <Text style={styles.cell}>{supplier.email ?? ""}</Text>
             <Text style={styles.cell}>{supplierTelephone(supplier)}</Text>
           </View>
-
           <View style={styles.deliverToSection}>
             <Text style={styles.sectionHeader}>Deliver To:-</Text>
             {deliverTo.map((line) => (
@@ -102,7 +95,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             ))}
           </View>
         </View>
-
         {/* Items Table */}
         <View style={styles.table}>
           <View style={styles.tableHeader}>
@@ -113,7 +105,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             <Text style={[styles.headerCell, styles.col5]}>Discount</Text>
             <Text style={[styles.headerCell, styles.col6]}>Total</Text>
           </View>
-
           {order.items.map((item) => (
             <View style={styles.tableRow} wrap={false} key={item.id}>
               <Text style={[styles.tableCell, styles.col1, { textAlign: "left" }]}>{item.product.sku}</Text>
@@ -127,7 +118,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             </View>
           ))}
         </View>
-
         <View style={styles.tableFooter}>
           {/* Comments Section */}
           <View style={styles.commentsSection}>
@@ -135,7 +125,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             {isVatApplicable && <Text style={[styles.cell]}>{`* VAT Included ${vatRate}%`}</Text>}
             {order.comments && <Text style={styles.cell}>* {order.comments}</Text>}
           </View>
-
           {/* Totals Section. The old widths add up to 100.2%, and the old react-pdf let the row overflow; this one would
               shrink both boxes to fit (it reads flexShrink: 0 as 1), so the margin takes the extra 0.2% back. */}
           <View style={[styles.totalSection, { marginRight: "-0.2%" }]}>
@@ -155,7 +144,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             </View>
           </View>
         </View>
-
         <Text style={{ fontSize: 8, marginTop: 5 }}>
           Created by: {order.creator?.name} on {formatDateTime(order.createdAt)}
         </Text>
@@ -164,13 +152,11 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             Approved by: {approval.creator?.name} on {formatDateTime(approval.createdAt)}
           </Text>
         )}
-
         {/* `fixed` in the old file, but the old react-pdf printed this in-flow text once, where it falls (the last page);
             this one would repeat it on every page, so it isn't fixed here. */}
         <Text style={styles.footer}>
           This is a system generated document. Signature is not required.
         </Text>
-
         {/* Contact Information */}
         <View style={styles.footer}>
           <Text>If you have any questions on the Purchase Order, please contact</Text>
@@ -178,7 +164,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             Gunda Power (Pvt) Ltd. Phone # +94 761399060 / +94 777275628 / +94 112 872 395 , email: info@gundapower.com
           </Text>
         </View>
-
         {/* Page Number */}
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
@@ -188,7 +173,6 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
 
 // The PDF on the page and a download button. Loaded on its own (React.lazy), so the PDF library is only fetched when
 // a PO is opened.
-
 // Same names and values as the old poPdfGenerator.js styles (only the ones it uses), without fontWeight (the old
 // react-pdf ignored it for the built-in Helvetica, so the old PDFs have no bold text) and textOverflow.
 const styles = StyleSheet.create({

@@ -4,7 +4,6 @@ import { PencilIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -22,9 +21,14 @@ import {
 } from "@/components/ui/dialog"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-
 import { useBranches, useCreateBranch, useDeleteBranch, useUpdateBranch } from "./api"
 import type { Branch } from "./types"
+
+const schema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100, "Use at most 100 characters"),
+})
+
+type BranchValues = z.infer<typeof schema>
 
 const columnHelper = createColumnHelper<GridFeatures, Branch>()
 
@@ -34,7 +38,6 @@ export function BranchesCard() {
   const format = useFormat()
   const branches = useBranches()
   const updateBranch = useUpdateBranch()
-
   // Same values as AdminPage's branch count, so the tab's count matches the rows the grid shows.
   const columns = useMemo(
     () =>
@@ -103,12 +106,6 @@ export function BranchesCard() {
   )
 }
 
-const schema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100, "Use at most 100 characters"),
-})
-
-type BranchValues = z.infer<typeof schema>
-
 // Create a branch (the server gives its code) or rename one.
 export function BranchDialog({ branch, trigger }: { branch?: Branch; trigger: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -176,6 +173,7 @@ export function BranchDialog({ branch, trigger }: { branch?: Branch; trigger: Re
 
 function DeleteBranchButton({ branch }: { branch: Branch }) {
   const deleteBranch = useDeleteBranch()
+
   return (
     <Dialog>
       <DialogTrigger asChild>

@@ -5,12 +5,14 @@ import { useFormat } from "@/app/settings"
 export function LineBreakdown(props: { subtotal: number; discount: number; taxable: number; vatRate: number; vat: number; total: number }) {
   const { subtotal, discount, taxable, vatRate, vat, total } = props
   const format = useFormat()
+
   const parts: [string, number][] = [
     ["Subtotal", subtotal],
     ["Discount", -discount || 0],
     ["After discount", taxable],
     [`VAT ${vatRate}%`, vat],
   ]
+
   return (
     <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-right text-xs text-muted-foreground">
       {parts.map(([label, value]) => (

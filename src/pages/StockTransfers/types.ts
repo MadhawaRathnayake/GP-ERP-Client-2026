@@ -18,7 +18,9 @@ export const statusLabels: Record<StockTransferStatus, string> = {
 
 // What the server lets change in each status (stock-transfers.service.ts).
 export const isEditable = (status: StockTransferStatus) => status === "pending" || status === "rejected"
+
 export const isCancellable = (status: StockTransferStatus) => status === "pending" || status === "approved" || status === "rejected"
+
 export const canShip = (status: StockTransferStatus) => status === "approved" || status === "inTransit"
 
 interface Person {
@@ -105,4 +107,5 @@ export interface BatchInput {
 
 // What is left to do on a line.
 export const toSend = (item: StockTransferItem) => item.quantity - item.sentQuantity
+
 export const inTransit = (item: StockTransferItem) => item.sentQuantity - item.receivedQuantity

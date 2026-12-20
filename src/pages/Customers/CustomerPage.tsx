@@ -1,11 +1,10 @@
-import { CopyIcon, EllipsisIcon, PencilIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { EllipsisIcon, PencilIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { toast } from "sonner"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
-import { DetailSkeleton, Empty } from "@/components/DetailCard"
+import { DetailSkeleton } from "@/components/DetailCard"
+import { DetailRow, DetailSection } from "@/components/DetailRows"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
@@ -22,23 +21,21 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { countryName } from "@/app/countries"
-
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from "./api"
 
 const typeLabels = { B2B: "Business (B2B)", B2C: "Person (B2C)" }
-
 // The frosted look of the header buttons over the scene band.
 const glass = "h-10 rounded-xl border border-foreground/10 bg-card/60 px-3 shadow-xs hover:bg-card"
 
 export function CustomerPage() {
-  const { id = "" } = useParams()
-  const navigate = useNavigate()
   const can = useCan()
   const format = useFormat()
+  const { id = "" } = useParams()
+  const navigate = useNavigate()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const { data: customer, isPending, isError, error } = useCustomer(id)
   const deleteCustomer = useDeleteCustomer()
   const updateCustomer = useUpdateCustomer()
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   if (isPending || isError) {
     return (
@@ -57,12 +54,19 @@ export function CustomerPage() {
     : customer.isActive
       ? { label: "Active", dot: "bg-status-confirmed", text: "text-status-confirmed bg-status-confirmed/10" }
       : { label: "Inactive", dot: "bg-muted-foreground/60", text: "text-muted-foreground bg-muted" }
+
   const name = customer.type === "B2C" && customer.title ? `${customer.title} ${customer.name}` : customer.name
+
   const address = [customer.houseNumber, customer.street, customer.city].filter(Boolean).join(", ")
+
   const region = [customer.district, customer.province].filter(Boolean).join(", ")
+
   const place = [customer.city, customer.district && `${customer.district} district`].filter(Boolean).join(", ")
+
   const canDelete = !customer.isDeleted && can("CUSTOMERS.DELETE")
+
   const canRestore = customer.isDeleted && can("CUSTOMERS.EDIT")
+
   const phoneLinks = (phones: string[]) =>
     phones.length > 0 && (
       <span className="flex flex-wrap gap-x-4 gap-y-1">
@@ -79,7 +83,6 @@ export function CustomerPage() {
       <TopBarActions>
         <BackButton to="/customers" label="Customers" />
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -140,7 +143,6 @@ export function CustomerPage() {
           )}
         </div>
       </div>
-
       {customer.isCommissioned && (
         <p className="flex items-center gap-2.5 rounded-xl bg-chart-3/10 px-4 py-2.5 text-sm text-chart-3">
           <span className="size-1.5 shrink-0 rounded-full bg-chart-3" />
@@ -150,53 +152,48 @@ export function CustomerPage() {
           </span>
         </p>
       )}
-
       <div className="grid divide-y rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <Stat label="Invoices" value={customer.totalInvoices.toLocaleString()} />
         <Stat label="Last invoice" value={customer.lastInvoiceDate ? format.date(customer.lastInvoiceDate) : "None yet"} />
         <Stat label="Customer since" value={format.date(customer.createdAt)} />
       </div>
-
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="space-y-8">
-          <Section title="Contact">
-            <Row label="Phone" copy={customer.phones.join(", ")}>
+          <DetailSection title="Contact">
+            <DetailRow label="Phone" copy={customer.phones.join(", ")}>
               {phoneLinks(customer.phones)}
-            </Row>
-            <Row label="Email" copy={customer.email}>
+            </DetailRow>
+            <DetailRow label="Email" copy={customer.email}>
               {customer.email && (
                 <a href={`mailto:${customer.email}`} className="break-all text-primary hover:underline">
                   {customer.email}
                 </a>
               )}
-            </Row>
-            <Row label="Contact person">{customer.contactPerson}</Row>
-            <Row label="Contact phone" copy={customer.contactPhones.join(", ")}>
+            </DetailRow>
+            <DetailRow label="Contact person">{customer.contactPerson}</DetailRow>
+            <DetailRow label="Contact phone" copy={customer.contactPhones.join(", ")}>
               {phoneLinks(customer.contactPhones)}
-            </Row>
-          </Section>
-
-          <Section title="Address">
-            <Row label="Address" copy={address}>
+            </DetailRow>
+          </DetailSection>
+          <DetailSection title="Address">
+            <DetailRow label="Address" copy={address}>
               {address}
-            </Row>
-            <Row label="District">{region}</Row>
-            <Row label="Country">{countryName(customer.country)}</Row>
-          </Section>
-
-          <Section title="Tax and registration">
-            <Row label="VAT number" copy={customer.vatNumber}>
+            </DetailRow>
+            <DetailRow label="District">{region}</DetailRow>
+            <DetailRow label="Country">{countryName(customer.country)}</DetailRow>
+          </DetailSection>
+          <DetailSection title="Tax and registration">
+            <DetailRow label="VAT number" copy={customer.vatNumber}>
               {customer.vatNumber}
-            </Row>
-            <Row label="TIN number" copy={customer.tinNumber}>
+            </DetailRow>
+            <DetailRow label="TIN number" copy={customer.tinNumber}>
               {customer.tinNumber}
-            </Row>
-            <Row label="PV number" copy={customer.pvNumber}>
+            </DetailRow>
+            <DetailRow label="PV number" copy={customer.pvNumber}>
               {customer.pvNumber}
-            </Row>
-          </Section>
+            </DetailRow>
+          </DetailSection>
         </div>
-
         <div className="space-y-8">
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">Notes</h2>
@@ -213,7 +210,6 @@ export function CustomerPage() {
           </p>
         </div>
       </div>
-
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
@@ -247,46 +243,6 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div className="space-y-0.5 px-5 py-3.5">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
-    </div>
-  )
-}
-
-// Section and Row match the supplier page's (`SupplierPage.tsx`); change both together.
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-1.5 text-sm font-semibold">{title}</h2>
-      <dl className="divide-y border-y">{children}</dl>
-    </section>
-  )
-}
-
-// One detail: the label on the left, the value (or a dash) on the right, and a Copy button for values people paste
-// into emails and other systems.
-function Row({ label, copy, children }: { label: string; copy?: string | null; children: ReactNode }) {
-  const empty = children === null || children === undefined || children === false || children === ""
-  return (
-    <div className="grid gap-1 py-2.5 text-sm sm:grid-cols-[10rem_1fr] sm:gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="flex min-w-0 items-center gap-2">
-        {empty ? <Empty /> : children}
-        {!empty && copy && (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground"
-            aria-label={`Copy ${label.toLowerCase()}`}
-            onClick={() =>
-              navigator.clipboard.writeText(copy).then(
-                () => toast.success(`${label} copied`),
-                () => toast.error("Couldn't copy. Select the text and copy it instead."),
-              )
-            }
-          >
-            <CopyIcon />
-          </Button>
-        )}
-      </dd>
     </div>
   )
 }

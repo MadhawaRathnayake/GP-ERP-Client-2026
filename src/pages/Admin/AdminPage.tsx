@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { PencilIcon, PlusIcon } from "lucide-react"
 import { useCallback, useMemo, type ComponentProps } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useCan, useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -12,25 +11,23 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { ProductSyncCard } from "@/pages/ProductSync/ProductSyncPage"
-
+import { ProductSyncCard } from "@/pages/ProductSync/ProductSyncCard"
 import { useBranches, useRoles, useUsers, useWarehouses } from "./api"
 import { ApprovalsCard } from "./ApprovalsCard"
 import { BranchDialog, BranchesCard } from "./BranchesCard"
-import { CreateRoleDialog } from "./CreateRole"
-import { CreateProfileDialog } from "./CreateUser"
+import { CreateRoleDialog } from "./CreateRoleDialog"
+import { CreateProfileDialog } from "./CreateProfileDialog"
 import { DropdownsCard } from "./DropdownsCard"
 import { SettingsCard } from "./SettingsCard"
 import { WarehouseDialog, WarehousesCard } from "./WarehousesCard"
 import type { Role, User } from "./types"
 
-const userColumnHelper = createColumnHelper<GridFeatures, User>()
-const roleColumnHelper = createColumnHelper<GridFeatures, Role>()
-
-const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
-
 // "PRODUCTS" → "Products"
 const screenLabel = (screenCode: string) => screenCode.charAt(0) + screenCode.slice(1).toLowerCase()
+
+const userColumnHelper = createColumnHelper<GridFeatures, User>()
+const roleColumnHelper = createColumnHelper<GridFeatures, Role>()
+const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
 // Each card shows only with its own VIEW permission. Every user and role is listed; Edit shows only on the ones the
 // signed-in user manages (those below their own role), plus their own account.
@@ -46,7 +43,6 @@ export function AdminPage() {
   const roles = useRoles(canViewRoles)
   const branches = useBranches()
   const warehouses = useWarehouses()
-
   // Rebuilt only when the data they use changes, so the grids keep stable columns.
   const userColumns = useMemo(
     () =>
@@ -119,7 +115,6 @@ export function AdminPage() {
       ]),
     [users.data, roles.data],
   )
-
   // Only the sections the user may view, in this order; `?section=` picks one (the first by default). Only that section
   // renders, so the page draws one grid or form at a time.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -146,14 +141,19 @@ export function AdminPage() {
     (user: User) => (!userBranch || String(user.branchId) === userBranch) && (!userRole || user.roleId === userRole),
     [userBranch, userRole],
   )
+
   const roleFilter = useCallback((role: Role) => !managedBy || role.parentRoleId === managedBy, [managedBy])
+
   const roleName = (id: string | null) => roles.data?.find((role) => role.id === id)?.name ?? ""
+
   // Counted on the same values as the grids' columns, so a tab's count matches the rows its grid shows.
   const matches = (values: (string | number)[]) => !search || values.join("\n").toLowerCase().includes(search)
+
   const userMatches = users.data?.filter((user) =>
     userFilter(user) &&
     matches([user.name, user.email, user.roleName, user.branchName, user.isDeleted ? "Inactive" : "Active", user.createdAt]),
   ).length
+
   const roleMatches = roles.data?.filter((role) =>
     roleFilter(role) &&
     matches([
@@ -165,9 +165,11 @@ export function AdminPage() {
       users.data?.filter((user) => user.roleId === role.id).length ?? 0,
     ]),
   ).length
+
   const branchMatches = branches.data?.filter((branch) =>
     matches([branch.code, branch.name, branch.isDeleted ? "Deleted" : "Active", branch.createdAt]),
   ).length
+
   const warehouseMatches = warehouses.data?.filter((warehouse) =>
     matches([
       warehouse.name,
@@ -187,10 +189,13 @@ export function AdminPage() {
     can("APPROVALS.VIEW") && { id: "approvals", label: "Approvals" },
     can("PRODUCT_SYNC.VIEW") && { id: "product-sync", label: "Product sync" },
   ].filter((section) => section !== false)
+
   const chosen = sections.find((section) => section.id === searchParams.get("section")) ?? sections[0]
+
   // While searching, stay on the chosen tab if it has matches; otherwise show the first tab that has some.
   const active =
     search && !chosen?.count ? (sections.find((section) => section.count) ?? chosen) : chosen
+
   // Changing tab keeps the search but sends the grids back to page 1.
   const openSection = (id: string) =>
     setSearchParams((params) => {
@@ -212,7 +217,6 @@ export function AdminPage() {
           <SearchInput placeholder="Search users, roles, branches and warehouses…" />
         )}
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
@@ -241,7 +245,6 @@ export function AdminPage() {
           <WarehouseDialog trigger={<CreateButton label="New warehouse" />} />
         )}
       </div>
-
       <div className="space-y-4">
         {/* Section tabs: one frosted row, wrapping when the screen is too narrow. */}
         <nav className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-xl border border-foreground/10 bg-card/60 p-1 shadow-xs">
@@ -275,7 +278,6 @@ export function AdminPage() {
             </button>
           ))}
         </nav>
-
         <div className="min-w-0">
           {active?.id === "users" && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -332,7 +334,6 @@ export function AdminPage() {
               }
             />
           )}
-
           {active?.id === "roles" && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Select value={managedBy ?? "all"} onValueChange={(value) => setFilters({ managedBy: value === "all" ? null : value })}>
@@ -376,7 +377,6 @@ export function AdminPage() {
               }
             />
           )}
-
           {active?.id === "branches" && <BranchesCard />}
           {active?.id === "warehouses" && <WarehousesCard />}
           {active?.id === "settings" && <SettingsCard />}

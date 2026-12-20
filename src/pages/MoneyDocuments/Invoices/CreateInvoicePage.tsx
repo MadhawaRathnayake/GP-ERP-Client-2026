@@ -40,13 +40,22 @@ import {
   type QuotationLine,
 } from "./types"
 
+// A saved line as a form line: its price is the saved unit price, and no special price.
+const toLine = (item: SavedLine) => ({
+  productId: item.productId,
+  sku: item.product.sku,
+  description: item.description,
+  price: item.unitPrice,
+  quantity: String(item.quantity),
+  specialPrice: "",
+  discount: item.discountType === "none" ? "" : String(item.discountValue),
+  discountType: item.discountType === "fixed" ? ("fixed" as const) : ("percentage" as const),
+})
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -65,15 +74,12 @@ const schema = z
   .refine((values) => values.paymentMethod !== "", { path: ["paymentMethod"], message: "Choose the payment method" })
 
 type InvoiceValues = z.infer<typeof schema>
-
 // The customer, sales manager and delivery location of an invoice made from a quotation. The server takes them from the
 // quotation, so the form shows them read-only.
 type Header = Pick<Quotation, "customerId" | "salesManagerId" | "salesManager" | "deliveryLocation"> & {
   customer: Pick<Quotation["customer"], "code" | "name" | "houseNumber" | "street" | "city" | "district" | "phones" | "email">
 }
-
 type DirectHeader = Omit<NewDirectInvoice, keyof InvoiceFields>
-
 type SavedLine = Pick<QuotationItem, "productId" | "product" | "description" | "unitPrice" | "quantity" | "discountType" | "discountValue">
 
 interface InvoiceFormProps {
@@ -92,21 +98,10 @@ interface InvoiceFormProps {
   onSubmit: (fields: InvoiceFields, header: DirectHeader) => Promise<unknown>
 }
 
-// A saved line as a form line: its price is the saved unit price, and no special price.
-const toLine = (item: SavedLine) => ({
-  productId: item.productId,
-  sku: item.product.sku,
-  description: item.description,
-  price: item.unitPrice,
-  quantity: String(item.quantity),
-  specialPrice: "",
-  discount: item.discountType === "none" ? "" : String(item.discountValue),
-  discountType: item.discountType === "fixed" ? ("fixed" as const) : ("percentage" as const),
-})
-
 export function CreateInvoicePage() {
   const can = useCan()
   const [searchParams] = useSearchParams()
+
   const quotationId = searchParams.get("quotationId")
 
   return (
@@ -131,8 +126,11 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
   const createInvoice = useCreateInvoice()
 
   if (quotation.isPending) return <PageLoader />
+
   if (quotation.isError) return <QueryError error={quotation.error} />
+
   const { status, isDeleted, quotationNumber } = quotation.data
+
   // The server refuses the others too; say why instead of showing a form that can't be saved.
   if ((status !== "paymentConfirmed" && status !== "creditConfirmed") || isDeleted) {
     return (
@@ -143,6 +141,7 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
       </p>
     )
   }
+
   return (
     <InvoiceForm
       title={`Create invoice for quotation ${quotationNumber}`}
@@ -166,10 +165,13 @@ function CreateDirect() {
   const createInvoice = useCreateDirectInvoice()
 
   if (salesManagers.isPending) return <PageLoader />
+
   if (salesManagers.isError) return <QueryError error={salesManagers.error} />
+
   if (salesManagers.data.length === 0) {
     return <SetupNeeded blocks="create an invoice without a quotation" list="Sales manager on quotations" />
   }
+
   return (
     <InvoiceForm
       title="Create invoice"
@@ -231,13 +233,18 @@ export function InvoiceForm({
     { label: "Products", done: lineValues.length > 0 },
     { label: "Payment method", done: paymentMethod !== "" },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   const hasErrors = Object.keys(form.formState.errors).length > 0
+
   // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
   const changed = totalsCheck.changed
+
   const saveDisabled = pending || (invoice !== undefined && !form.formState.isDirty)
 
   const quotedLine = (productId: string) => quoted?.items.find((line) => line.productId === productId)
+
   // The VAT rates the server will use (GP-ERP-Server docs/plans/document-amounts.md D8): a quoted product keeps the
   // quotation's rate; any other follows the quotation's method, or without a quotation the company's.
   const rateOf = (line: { productId: string }) => {
@@ -247,6 +254,7 @@ export function InvoiceForm({
     const vatMethod = quoted?.vatMethod ?? settings.vatMethod
     return vatRateFor({ vatRate: settings.vatRate, vatMethod }, productsById.get(line.productId)?.vatRate)
   }
+
   const preview = settings ? previewAmounts(lineValues, rateOf) : null
 
   // Selects and the lines table can't take focus, so react-hook-form can't scroll to them: show the first error instead.
@@ -323,7 +331,6 @@ export function InvoiceForm({
             ))}
           </ol>
         </div>
-
         <InvoiceSheet form={form} header={header} salesManagers={salesManagers}>
           <LinesEditor
             preview={preview}
@@ -334,7 +341,6 @@ export function InvoiceForm({
             highlight={next === "Products"}
           />
         </InvoiceSheet>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {hasErrors && <p className="text-sm text-destructive">Fill in the fields marked in red above.</p>}
@@ -344,7 +350,6 @@ export function InvoiceForm({
           </Button>
         </div>
       </form>
-
       {changed && (
         <TotalsChangedDialog
           figures={changed.figures}
@@ -379,9 +384,12 @@ function InvoiceSheet({
   const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
   const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
   const customerId = useWatch({ control: form.control, name: "customerId" })
+
   // Only the cached row says whether the customer is commissioned.
   const cached = customers.data?.find((item) => item.id === customerId)
+
   const customer = cached ?? header?.customer
+
   const address = customer
     ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
     : ""
@@ -391,13 +399,11 @@ function InvoiceSheet({
       <div aria-hidden className={cn(backCardClass, "bg-primary")}>
         <div className={backCardFadeClass} />
       </div>
-
       <Card className={glassCardClass}>
         <div className={glassEdgeClass} />
         <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
           <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
           <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
-
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <SheetRow label="Date of Invoice" boxed>
               <span className="text-muted-foreground">Set when finalized</span>
@@ -406,7 +412,6 @@ function InvoiceSheet({
               <span className="text-muted-foreground">Given when saved</span>
             </SheetRow>
           </div>
-
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <div className="space-y-0.5 leading-relaxed rounded-md border border-foreground/60 p-3">
               <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
@@ -452,7 +457,6 @@ function InvoiceSheet({
               />
             )}
           </div>
-
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <SheetRow label="Date of Delivery" required boxed>
               <FormField
@@ -470,7 +474,6 @@ function InvoiceSheet({
             </SheetRow>
             <SheetRow label="Place of Supply" boxed>Buthgamuwa Road, Mahaniyara Junction</SheetRow>
           </div>
-
           <div className="space-y-3 rounded-md border border-foreground/60 p-3">
             <p className="font-medium">Additional Information</p>
             <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
@@ -581,9 +584,7 @@ function InvoiceSheet({
               </SheetRow>
             </div>
           </div>
-
           {children}
-
           <FormField
             control={form.control}
             name="notes"
@@ -639,6 +640,7 @@ function CustomerContact({
   address: string
 }) {
   if (!customer) return null
+
   return (
     <div className="space-y-0.5 leading-relaxed">
       {commissioned && (

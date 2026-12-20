@@ -2,7 +2,6 @@ import { CopyIcon, EllipsisIcon, ImageIcon, PencilIcon, RotateCcwIcon, Trash2Ico
 import { useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton, Empty } from "@/components/DetailCard"
@@ -26,16 +25,34 @@ import { useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { useWarehouses } from "@/pages/Admin/api"
 import { useCategories } from "@/pages/Categories/api"
-
 import { AdjustStockButton } from "./AdjustStockButton"
 import { useDeleteProduct, useProduct, useStockMovements, useUpdateProduct } from "./api"
 import { ProductUnits } from "./ProductUnits"
 import { stockMovementKindLabels, type Product, type StockMovement, type StockMovementKind } from "./types"
 
-const trackingLabels = { quantity: "Quantity (counted only)", serial: "Serial number (every unit)" }
+// 120 → "10 years", 18 → "18 months"
+function formatWarranty(months: number) {
+  if (months === 0) return "None"
+  if (months % 12 === 0) return `${months / 12} ${months === 12 ? "year" : "years"}`
+  return `${months} ${months === 1 ? "month" : "months"}`
+}
 
+const trackingLabels = { quantity: "Quantity (counted only)", serial: "Serial number (every unit)" }
 // The same frosted button as the supplier and customer pages' header.
 const glass = "h-10 rounded-xl border border-foreground/10 bg-card/60 px-3 shadow-xs hover:bg-card"
+
+// Which figure balanceAfter is (server stock.service.ts, shownFigure): on hand when the movement changed it, else
+// available, else reserved. These kinds leave on hand alone; the others change it (old imports had no warehouse yet).
+const balanceOf: Partial<Record<StockMovementKind, string>> = {
+  committed: "available",
+  released: "available",
+  reserved: "available",
+  unreserved: "available",
+  reservedForInvoice: "reserved",
+  unreservedForInvoice: "reserved",
+}
+
+const balanceLabel = (movement: StockMovement) => balanceOf[movement.kind] ?? (movement.warehouseId === null ? "available" : "on hand")
 
 export function ProductPage() {
   const { id = "" } = useParams()
@@ -60,10 +77,14 @@ export function ProductPage() {
   }
 
   const category = categories.data?.find((item) => item.id === product.categoryId)
+
   // The server refuses deleting a product that still holds stock; the dialog says so before anyone tries.
   const onHand = product.stockOnHand.reduce((sum, level) => sum + level.onHand, 0)
+
   const holdsStock = onHand > 0 || product.stockInTransit > 0
+
   const canDelete = !product.isDeleted && can("PRODUCTS.DELETE")
+
   const canRestore = product.isDeleted && can("PRODUCTS.EDIT")
 
   return (
@@ -72,7 +93,6 @@ export function ProductPage() {
         <BackButton to="/products" label="Products" />
         {can("PRODUCTS.ADJUST_STOCK") && !product.isDeleted && <AdjustStockButton product={product} />}
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +157,6 @@ export function ProductPage() {
           )}
         </div>
       </div>
-
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-8">
           <Section title="Product">
@@ -152,7 +171,6 @@ export function ProductPage() {
             <Row label="Manufacturer">{product.manufacturer}</Row>
             <Row label="Country of origin">{product.countryOfOrigin}</Row>
           </Section>
-
           <Section title="Pricing">
             <Row label="Price" copy={String(product.price)}>
               <span className="tabular-nums">{format.money(product.price)}</span>
@@ -163,12 +181,10 @@ export function ProductPage() {
             {/* Its own rate counts only when Company settings say each product has its own (quotation and invoice lines). */}
             <Row label="Own VAT rate">{product.vatRate === null || product.vatRate === undefined ? "None (the company's rate)" : `${product.vatRate}%`}</Row>
           </Section>
-
           <Section title="Warranty and tracking">
             <Row label="Warranty">{formatWarranty(product.warrantyMonths)}</Row>
             <Row label="Tracking">{trackingLabels[product.trackingType]}</Row>
           </Section>
-
           <Section title="Website and documents">
             <Row label="Slug" copy={product.slug}>
               {product.slug && <span className="font-mono">{product.slug}</span>}
@@ -182,7 +198,6 @@ export function ProductPage() {
             </Row>
             <Row label="Additional info">{product.additionalInfo && <span className="whitespace-pre-line">{product.additionalInfo}</span>}</Row>
           </Section>
-
           <p className="text-xs leading-relaxed text-muted-foreground">
             Product ID <span className="font-mono">{product.id}</span>
             {can("PRODUCT_SYNC.VIEW") && (
@@ -199,7 +214,6 @@ export function ProductPage() {
             {product.modifiedAt ? `Last changed ${format.dateTime(product.modifiedAt)}` : "Not changed since"}
           </p>
         </div>
-
         <div className="space-y-6">
           {product.imageUrl ? (
             <img src={product.imageUrl} alt={product.title} className="aspect-square w-full rounded-xl border bg-white object-contain p-2" />
@@ -211,10 +225,8 @@ export function ProductPage() {
           <ProductStock product={product} />
         </div>
       </div>
-
       {product.trackingType === "serial" && <ProductUnits product={product} />}
       <StockMovements product={product} />
-
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
@@ -243,7 +255,7 @@ export function ProductPage() {
   )
 }
 
-// Section and Row as on the supplier and customer pages (`SupplierPage.tsx`, `CustomerPage.tsx`).
+// Section and Row as `components/DetailRows.tsx`, but a value may wrap (break-words).
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -257,6 +269,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 // into emails and other systems.
 function Row({ label, copy, children }: { label: string; copy?: string | null; children: ReactNode }) {
   const empty = children === null || children === undefined || children === false || children === ""
+
   return (
     <div className="grid gap-1 py-2.5 text-sm sm:grid-cols-[10rem_1fr] sm:gap-4">
       <dt className="text-muted-foreground">{label}</dt>
@@ -283,9 +296,9 @@ function Row({ label, copy, children }: { label: string; copy?: string | null; c
   )
 }
 
-// The warehouse's name, from the cached warehouses list.
 function useWarehouseNames() {
   const { data: warehouses } = useWarehouses()
+
   return (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
 }
 
@@ -302,7 +315,6 @@ function ProductStock({ product }: { product: Product }) {
       .filter((level) => level.reserved > 0)
       .map((level): [string, number] => [`Reserved on transfers from ${warehouseName(level.warehouseId)}`, -level.reserved]),
   ]
-
   return (
     <section>
       <h2 className="mb-1.5 text-sm font-semibold">Stock</h2>
@@ -371,18 +383,6 @@ function StockMovements({ product }: { product: Product }) {
   )
 }
 
-// Which figure balanceAfter is (server stock.service.ts, shownFigure): on hand when the movement changed it, else
-// available, else reserved. These kinds leave on hand alone; the others change it (old imports had no warehouse yet).
-const balanceOf: Partial<Record<StockMovementKind, string>> = {
-  committed: "available",
-  released: "available",
-  reserved: "available",
-  unreserved: "available",
-  reservedForInvoice: "reserved",
-  unreservedForInvoice: "reserved",
-}
-const balanceLabel = (movement: StockMovement) => balanceOf[movement.kind] ?? (movement.warehouseId === null ? "available" : "on hand")
-
 // The document that moved the stock: a link to its invoice or GRN, else its number (a stock adjustment's).
 function MovementSource({ movement }: { movement: StockMovement }) {
   if (movement.invoiceId !== null) {
@@ -392,6 +392,7 @@ function MovementSource({ movement }: { movement: StockMovement }) {
       </DocumentLink>
     )
   }
+
   if (movement.goodsReceivedNoteId !== null) {
     return (
       <DocumentLink permission="GOODS_RECEIVED_NOTES.VIEW" to={`/goods-received-notes/${movement.goodsReceivedNoteId}`}>
@@ -399,12 +400,6 @@ function MovementSource({ movement }: { movement: StockMovement }) {
       </DocumentLink>
     )
   }
-  return movement.reference ? <span className="font-mono">{movement.reference}</span> : "—"
-}
 
-// 120 → "10 years", 18 → "18 months"
-function formatWarranty(months: number) {
-  if (months === 0) return "None"
-  if (months % 12 === 0) return `${months / 12} ${months === 12 ? "year" : "years"}`
-  return `${months} ${months === 1 ? "month" : "months"}`
+  return movement.reference ? <span className="font-mono">{movement.reference}</span> : "—"
 }

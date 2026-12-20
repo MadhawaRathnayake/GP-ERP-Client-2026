@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
@@ -13,7 +12,6 @@ import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useRepairReceivedNoteCount, useRepairReceivedNoteSearch, useRepairReceivedNotes } from "./api"
 import { customerNameOf, statusLabels, type RepairReceivedNoteStatus, type RepairReceivedNoteSummary } from "./types"
 
@@ -24,10 +22,6 @@ const statusColours: Record<RepairReceivedNoteStatus, string> = {
   repairCompleted: "text-status-done",
   issued: "text-status-done",
   cancelled: "text-muted-foreground",
-}
-
-export function RepairReceivedNoteStatusLabel({ status }: { status: RepairReceivedNoteStatus }) {
-  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }
 
 const columnHelper = createColumnHelper<GridFeatures, RepairReceivedNoteSummary>()
@@ -107,12 +101,10 @@ export function RepairReceivedNotesPage() {
         {can("REPAIR_RECEIVED_NOTES.CREATE") && <TopBarButton tone="main" to="/repair-received-notes/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={notes.data?.length} total={count.data} label="repair received notes" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Repair received notes</h1>
         <p className="text-sm text-muted-foreground">Items customers bring in for repair. Confirm one, then create its repair.</p>
       </div>
-
       <DataGrid
         columns={columns}
         query={notes}
@@ -124,4 +116,8 @@ export function RepairReceivedNotesPage() {
       />
     </div>
   )
+}
+
+export function RepairReceivedNoteStatusLabel({ status }: { status: RepairReceivedNoteStatus }) {
+  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }

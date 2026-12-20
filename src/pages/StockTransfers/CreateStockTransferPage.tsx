@@ -4,7 +4,6 @@ import { useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
@@ -22,9 +21,39 @@ import type { Invoice } from "@/pages/MoneyDocuments/Invoices/types"
 import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import type { ProductRow } from "@/pages/Products/types"
-
 import { useCreateStockTransfer } from "./api"
 import type { NewStockTransfer, StockTransfer } from "./types"
+
+function linesOfTransfer(transfer: StockTransfer): Line[] {
+  return transfer.items.map((item) => ({
+    productId: item.productId,
+    sku: item.product.sku,
+    title: item.product.title,
+    invoiceId: item.invoiceId,
+    invoiceNumber: item.invoice?.invoiceNumber ?? null,
+    quantity: String(item.quantity),
+  }))
+}
+
+// One line per product of the invoice (its lines added up), each moving everything the invoice sold of it.
+function linesOfInvoice(invoice: Invoice): Line[] {
+  const lines = new Map<string, Line>()
+
+  for (const item of invoice.items) {
+    const line = lines.get(item.productId)
+    const quantity = Number(line?.quantity ?? 0) + item.quantity
+    lines.set(item.productId, {
+      productId: item.productId,
+      sku: item.product.sku,
+      title: item.product.title,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      quantity: String(quantity),
+    })
+  }
+
+  return [...lines.values()]
+}
 
 const warehouseField = z.number().nullable().refine((id): boolean => id !== null, "Choose the warehouse")
 
@@ -56,17 +85,32 @@ const schema = z
 type StockTransferValues = z.infer<typeof schema>
 type Line = StockTransferValues["lines"][number]
 
+interface StockTransferFormProps {
+  title: string
+  submitLabel: string
+  back: { to: string; label: string }
+  pending: boolean
+  // Edit passes the saved transfer; create from a delivery note passes its invoice; plain create starts empty.
+  transfer?: StockTransfer
+  invoice?: Invoice
+  onSubmit: (transfer: NewStockTransfer) => void
+}
+
 // Opened plain from the list, or with ?invoiceId= from a delivery note whose goods are in another warehouse: then the
 // lines are that invoice's products, moving its committed stock (warehouses plan, decision 10).
 export function CreateStockTransferPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
   const invoiceId = searchParams.get("invoiceId")
+
   const createTransfer = useCreateStockTransfer()
+
   const save = (transfer: NewStockTransfer) =>
     createTransfer.mutate(transfer, { onSuccess: (created) => navigate(`/stock-transfers/${created.id}`, { replace: true }) })
 
   if (invoiceId) return <CreateForInvoice invoiceId={invoiceId} pending={createTransfer.isPending} onSubmit={save} />
+
   return (
     <StockTransferForm
       title="Create stock transfer"
@@ -80,6 +124,7 @@ export function CreateStockTransferPage() {
 
 function CreateForInvoice({ invoiceId, pending, onSubmit }: { invoiceId: string; pending: boolean; onSubmit: (transfer: NewStockTransfer) => void }) {
   const invoice = useInvoice(invoiceId)
+
   const back = { to: "/stock-transfers", label: "Stock transfers" }
 
   if (invoice.isPending || invoice.isError) {
@@ -92,8 +137,10 @@ function CreateForInvoice({ invoiceId, pending, onSubmit }: { invoiceId: string;
       </div>
     )
   }
+
   // The server refuses the others too; say why instead of showing a form that can't be saved.
   const movable = invoice.data.status === "finalized" && invoice.data.deliveryNote?.status === "draft"
+
   if (!movable) {
     return (
       <div className="space-y-4">
@@ -106,6 +153,7 @@ function CreateForInvoice({ invoiceId, pending, onSubmit }: { invoiceId: string;
       </div>
     )
   }
+
   return (
     <StockTransferForm
       title={`Move the goods of ${invoice.data.invoiceNumber}`}
@@ -118,22 +166,10 @@ function CreateForInvoice({ invoiceId, pending, onSubmit }: { invoiceId: string;
   )
 }
 
-interface StockTransferFormProps {
-  title: string
-  submitLabel: string
-  back: { to: string; label: string }
-  pending: boolean
-  // Edit passes the saved transfer; create from a delivery note passes its invoice; plain create starts empty.
-  transfer?: StockTransfer
-  invoice?: Invoice
-  onSubmit: (transfer: NewStockTransfer) => void
-}
-
 // Shared by the create and edit pages. The date and "prepared by" aren't asked: they're when and by whom it's made.
 export function StockTransferForm({ title, submitLabel, back, pending, transfer, invoice, onSubmit }: StockTransferFormProps) {
   const products = useProducts()
   const [pickerOpen, setPickerOpen] = useState(false)
-
   const form = useForm<StockTransferValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -148,8 +184,8 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const fromWarehouseId = useWatch({ control: form.control, name: "fromWarehouseId" })
   const fromName = useWarehouseName(fromWarehouseId)
-
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
+
   // What the line can take from the source as stock is now: its free stock (on hand − reserved on transfers). A
   // pending transfer being edited already holds its own lines' stock there, so that counts as free for it. The server
   // checks again when saving, against available stock too.
@@ -161,6 +197,7 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
         : 0
     return (level ? level.onHand - level.reserved : 0) + held
   }
+
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   // A product appears once (and once more per invoice); change its quantity instead of adding it again.
@@ -193,7 +230,6 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
           disabled={pending || (transfer?.status === "pending" && !form.formState.isDirty)}
         />
       </TopBarActions>
-
       <form id="stock-transfer-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <Card className="gap-0 divide-y py-0 shadow-card">
@@ -249,7 +285,6 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
               )}
             />
           </FormSection>
-
           <section className="space-y-4 p-5">
             <div className="flex items-start gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-2/15 text-chart-2">
@@ -334,33 +369,4 @@ export function StockTransferForm({ title, submitLabel, back, pending, transfer,
       </form>
     </Form>
   )
-}
-
-function linesOfTransfer(transfer: StockTransfer): Line[] {
-  return transfer.items.map((item) => ({
-    productId: item.productId,
-    sku: item.product.sku,
-    title: item.product.title,
-    invoiceId: item.invoiceId,
-    invoiceNumber: item.invoice?.invoiceNumber ?? null,
-    quantity: String(item.quantity),
-  }))
-}
-
-// One line per product of the invoice (its lines added up), each moving everything the invoice sold of it.
-function linesOfInvoice(invoice: Invoice): Line[] {
-  const lines = new Map<string, Line>()
-  for (const item of invoice.items) {
-    const line = lines.get(item.productId)
-    const quantity = Number(line?.quantity ?? 0) + item.quantity
-    lines.set(item.productId, {
-      productId: item.productId,
-      sku: item.product.sku,
-      title: item.product.title,
-      invoiceId: invoice.id,
-      invoiceNumber: invoice.invoiceNumber,
-      quantity: String(quantity),
-    })
-  }
-  return [...lines.values()]
 }

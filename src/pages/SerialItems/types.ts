@@ -1,5 +1,5 @@
 // Mirrors SerialItemStatus in GP-ERP-Server/prisma/schema.prisma: in stock, sold on a finalized invoice, used as a
-// repair part (set by the repairs module, not built yet), taken out by a stock adjustment, or on a sent stock transfer
+// repair part, taken out by a stock adjustment, or on a sent stock transfer
 // (in no warehouse until it is received). Replaced: a sold unit taken back under warranty, its replacement issued
 // (pages/WarrantyInvoices); it can't be claimed again.
 export type SerialItemStatus = "inStock" | "sold" | "usedForRepair" | "removed" | "inTransit" | "replaced"

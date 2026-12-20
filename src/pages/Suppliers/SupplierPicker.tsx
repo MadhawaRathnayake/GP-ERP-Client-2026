@@ -1,12 +1,10 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon } from "lucide-react"
 import { useMemo, useState, type ComponentProps } from "react"
-
 import type { GridFeatures } from "@/components/DataGrid"
 import { PickerDialog, PickerField } from "@/components/PickerDialog"
 import { Button } from "@/components/ui/button"
 import { countryName } from "@/app/countries"
-
 import { useSuppliers } from "./api"
 import type { SupplierRow } from "./types"
 
@@ -45,6 +43,7 @@ export function SupplierPicker({ value, onChange, saved, ...fieldProps }: Suppli
   const suppliers = useSuppliers()
   const [open, setOpen] = useState(false)
   const active = useMemo(() => suppliers.data?.filter((supplier) => !supplier.isDeleted), [suppliers.data])
+
   const chosen = suppliers.data?.find((supplier) => supplier.id === value) ?? (saved?.id === value ? saved : undefined)
 
   return (

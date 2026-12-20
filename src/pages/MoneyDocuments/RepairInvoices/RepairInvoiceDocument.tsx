@@ -1,8 +1,6 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { invoiceNumberOf, paymentMethodLabels, type InvoiceCustomer } from "@/pages/MoneyDocuments/Invoices/types"
 import { warrantyLabel } from "@/pages/Products/types"
-
 import { amountInWords, ssclNote, supplier, type RepairInvoice } from "./types"
 
 // The printed repair invoice: the tax invoice's layout (pages/Invoices/InvoiceDocument.tsx, the old system's
@@ -10,7 +8,6 @@ import { amountInWords, ssclNote, supplier, type RepairInvoice } from "./types"
 // before paying (plan D22, no separate quotation). The old service invoice printed the repair received note's items
 // under a header of their own, then the service charge; this prints those items, then the spare parts as lines (each
 // with its units' serials and warranty, no discounts), then the service charge, and the totals of both.
-
 Font.register({
   family: "TimesNewRoman",
   fonts: [{ src: "/fonts/times-new-roman.ttf" }, { src: "/fonts/times-new-roman-bold.ttf", fontWeight: "bold" }],
@@ -31,6 +28,7 @@ const bankAccounts = [
   "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
   "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
 ]
+
 const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
 
 // 1234.5 → "1,234.50"
@@ -39,12 +37,14 @@ const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(
 // "2026-11-04" → "11/04/2026"
 const formatDay = (day: string) => {
   const [year, month, date] = day.split("-")
+
   return `${month}/${date}/${year}`
 }
 
 // The old address was one line, with the country's name added; the page passes "" for the company's own country (useAddressCountry).
 function documentAddress(customer: InvoiceCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
+
   return [address, countryName].filter(Boolean).join(", ")
 }
 
@@ -63,6 +63,7 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
   // The parts and the service charge take the VAT rate from the settings when it's saved, so they share one.
   const vatRate = invoice.serviceTaxRate ?? items[0]?.taxRate ?? 0
   const purchaserTin = customer.tinNumber || customer.vatNumber?.split("-")[0] || "N/A"
+
   const modeOfPayment = invoice.paymentMethod
     ? `${paymentMethodLabels[invoice.paymentMethod]}${invoice.paymentDetails ? ` (${invoice.paymentDetails})` : ""}`
     : ""
@@ -85,11 +86,9 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             <Image src="/invoice-logo.png" />
           </View>
         </View>
-
         <View style={styles.taxInvoiceHeaderContainer}>
           <Text style={styles.taxInvoiceTitle}>{invoice.status === "draft" ? "DRAFT INVOICE" : "TAX INVOICE"}</Text>
         </View>
-
         <View style={styles.topRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -102,7 +101,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             </Text>
           </View>
         </View>
-
         <View style={styles.supplierPurchaserRow}>
           <View style={styles.box}>
             <Text style={styles.boxLabel}>
@@ -126,7 +124,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             <Text style={styles.boxValue}>{customer.email ?? ""}</Text>
           </View>
         </View>
-
         <View style={styles.deliverySupplyRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -139,7 +136,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             </Text>
           </View>
         </View>
-
         <View style={styles.additionalInfo}>
           <Text>Additional Information: </Text>
           <Text style={styles.value}>* Customer Code: {customer.code}</Text>
@@ -149,7 +145,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
           {note.requesterName && <Text style={styles.value}>* Brought in by: {note.requesterName}</Text>}
           <Text style={styles.value}>{ssclNote}</Text>
         </View>
-
         {/* The items the customer brought in. */}
         <View style={styles.table}>
           <View style={styles.tableHeader}>
@@ -171,7 +166,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             </View>
           ))}
         </View>
-
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <View style={[styles.headerCell, styles.col1]}>
@@ -190,7 +184,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
               <Text style={{ textAlign: "center" }}>Amount Excluding VAT (Rs.)</Text>
             </View>
           </View>
-
           {items.map((item, index) => {
             const serials = repair.units.filter((unit) => unit.productId === item.productId).map((unit) => unit.serialNumber)
             return (
@@ -214,7 +207,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
               </View>
             )
           })}
-
           <View style={styles.tableRow} wrap={false}>
             <Text style={[styles.tableCell, styles.col1]}>{items.length + 1}</Text>
             <Text style={[styles.tableCell, styles.col2, { width: "35%" }]}>Service Charge</Text>
@@ -222,14 +214,12 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             <Text style={[styles.tableCell, styles.col4, { width: "20%", textAlign: "right" }]}>{formatNumber(invoice.serviceCharge ?? 0)}</Text>
             <Text style={[styles.tableCell, styles.col7, { width: "25%", textAlign: "right" }]}>{formatNumber(invoice.serviceCharge ?? 0)}</Text>
           </View>
-
           <View>
             {summaryRow("Total Value of Supply", invoice.subtotal)}
             {summaryRow(`VAT Amount (Total Value of Supply @ ${vatRate}%)`, invoice.taxTotal)}
             {summaryRow("Total Amount including VAT", invoice.grandTotal, true)}
           </View>
         </View>
-
         <View style={styles.bottomFields}>
           <Text style={styles.bottomField}>
             Total Amount in words: <Text style={{ fontWeight: "bold" }}>{amountInWords(invoice.grandTotal)}</Text>
@@ -238,7 +228,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             Mode of Payment: <Text style={{ fontWeight: "bold" }}>{modeOfPayment}</Text>
           </Text>
         </View>
-
         <View style={styles.notes}>
           <View wrap={false}>
             <Text style={styles.h2}>Terms and Conditions: Payment</Text>
@@ -261,7 +250,6 @@ export function RepairInvoiceDocument({ invoice, invoiceDate, countryName }: Rep
             </Text>
           </View>
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>

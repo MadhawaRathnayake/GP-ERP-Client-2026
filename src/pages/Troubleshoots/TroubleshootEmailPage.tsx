@@ -3,7 +3,6 @@ import { MailIcon, PaperclipIcon, SendIcon, TriangleAlertIcon } from "lucide-rea
 import { useForm } from "react-hook-form"
 import { useNavigate, useParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { FormSection, RequiredMark } from "@/components/FormSection"
 import { PageLoader } from "@/components/PageLoader"
@@ -14,7 +13,6 @@ import { Card } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-
 import { useEmailDraft, useSendEmail, useTroubleshoot } from "./api"
 import { allows, isEmail, splitEmails, type EmailDraft, type Troubleshoot } from "./types"
 
@@ -36,17 +34,28 @@ const schema = z.object({
 
 type EmailValues = z.infer<typeof schema>
 
+interface EmailFormProps {
+  troubleshoot: Troubleshoot
+  draft: EmailDraft
+  back: { to: string; label: string }
+}
+
 // The Send Email page (old replacementEmailPage.js): the replacement email to the customer, as the server would send
 // it, to check and change before sending. The acceptance letter and the After Sales signature are added by the server.
 export function TroubleshootEmailPage() {
   const { id = "" } = useParams()
   const can = useCan()
   const troubleshoot = useTroubleshoot(id)
+
   const allowed = troubleshoot.data !== undefined && allows("sendEmail", troubleshoot.data.status)
+
   // Sent once; again only by someone who may resend it (plan D28).
   const alreadySent = troubleshoot.data?.emailSentAt != null && !can("TROUBLESHOOTS.RESEND_EMAIL")
+
   const canSend = allowed && !alreadySent
+
   const draft = useEmailDraft(id, canSend)
+
   const back = { to: `/troubleshoots/${id}`, label: "Troubleshoot" }
 
   if (troubleshoot.isPending || troubleshoot.isError || !canSend || draft.isPending || draft.isError) {
@@ -76,16 +85,11 @@ export function TroubleshootEmailPage() {
   return <EmailForm troubleshoot={troubleshoot.data} draft={draft.data} back={back} />
 }
 
-interface EmailFormProps {
-  troubleshoot: Troubleshoot
-  draft: EmailDraft
-  back: { to: string; label: string }
-}
-
 // Mounts once the draft has loaded, so the form starts with it.
 function EmailForm({ troubleshoot, draft, back }: EmailFormProps) {
   const navigate = useNavigate()
   const send = useSendEmail()
+
   const form = useForm<EmailValues>({
     resolver: zodResolver(schema),
     defaultValues: { to: draft.to ?? "", cc: draft.cc.join("\n"), subject: draft.subject, body: draft.body },
@@ -110,7 +114,6 @@ function EmailForm({ troubleshoot, draft, back }: EmailFormProps) {
           disabled={send.isPending || !draft.configured}
         />
       </TopBarActions>
-
       <form id="troubleshoot-email-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">Replacement email for {troubleshoot.troubleshootNumber}</h1>
         {!draft.configured && (
@@ -163,7 +166,6 @@ function EmailForm({ troubleshoot, draft, back }: EmailFormProps) {
               )}
             />
           </FormSection>
-
           <FormSection title="Message" description="Plain text: a blank line starts a new paragraph. The After Sales signature is added when it is sent." icon={SendIcon} tone="violet">
             <FormField
               control={form.control}

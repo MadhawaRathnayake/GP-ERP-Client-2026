@@ -32,12 +32,9 @@ import { useCreateQuotation, useSalesManagers } from "./api"
 import { hasSpecialPrice, type NewQuotation, type Quotation, type SalesManager } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -60,8 +57,6 @@ const schema = z
     message: "Can't be before the date",
   })
 
-type QuotationValues = z.infer<typeof schema>
-
 // The details a quotation may have besides the required ones, each added from "Add more".
 const extras = {
   validUntil: { label: "Valid until", hint: "" },
@@ -69,6 +64,8 @@ const extras = {
   terms: { label: "Terms", hint: "Printed on the quotation" },
   notes: { label: "Notes", hint: "Only the team sees these" },
 }
+
+type QuotationValues = z.infer<typeof schema>
 type Extra = keyof typeof extras
 
 interface QuotationFormProps {
@@ -123,7 +120,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
   const customers = useCustomers()
   const products = useProducts()
   const totalsCheck = useTotalsCheck<QuotationValues>()
-
   const form = useForm<QuotationValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -165,11 +161,14 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
         ),
       ),
   )
+
   const managerOptions = [
     ...salesManagers,
     ...(quotation && !salesManagers.some((manager) => manager.id === quotation.salesManagerId) ? [quotation.salesManager] : []),
   ]
+
   const customer = customers.data?.find((item) => item.id === customerId)
+
   const address = customer
     ? [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
     : ""
@@ -180,12 +179,16 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
     { label: "Sales manager", done: salesManagerId !== "" },
     { label: "Products", done: lineValues.length > 0 },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   // Set when the server's figures differed from the form's: nothing was saved, and a dialog shows them.
   const changed = totalsCheck.changed
+
   const saveDisabled = pending || (quotation !== undefined && !form.formState.isDirty)
 
   const rateOf = (line: { productId: string }) => (settings ? vatRateFor(settings, productsById.get(line.productId)?.vatRate) : 0n)
+
   const preview = settings ? previewAmounts(lineValues, rateOf) : null
 
   // Blank optional fields are saved as null. A blank or zero discount is no discount.
@@ -227,6 +230,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
     setVisibleExtras((current) => new Set(current).add(key))
     if (key === "validUntil") form.setValue("expires", true, { shouldDirty: true })
   }
+
   // Removing one clears it, so nothing hidden is saved.
   const removeExtra = (key: Extra) => {
     setVisibleExtras((current) => {
@@ -254,7 +258,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
           disabled={saveDisabled}
         />
       </TopBarActions>
-
       <form id="quotation-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -303,13 +306,11 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
             )}
           />
         </div>
-
         {/* Laid out like the printed quotation, so it reads as the document being made. */}
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -390,7 +391,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                   </dl>
                 </div>
               </div>
-
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">Bill To</p>
                 <FormField
@@ -436,7 +436,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                   )}
                 />
               </div>
-
               <LinesEditor
                 preview={preview}
                 productsById={productsById}
@@ -445,7 +444,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                 wholeSpecialPrice
                 highlight={next === "Products"}
               />
-
               {(visibleExtras.has("deliveryLocation") || visibleExtras.has("terms") || visibleExtras.has("notes")) && (
                 <div className="grid gap-4 border-t pt-6 sm:grid-cols-2">
                   {(["deliveryLocation", "terms", "notes"] as const)
@@ -475,7 +473,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                     ))}
                 </div>
               )}
-
               {visibleExtras.size < Object.keys(extras).length && (
                 <div className="flex flex-wrap items-center gap-2 border-t pt-5">
                   <span className="mr-1 text-sm text-muted-foreground">Add more:</span>
@@ -492,7 +489,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
             </div>
           </Card>
         </div>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
@@ -501,7 +497,6 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
           </Button>
         </div>
       </form>
-
       {changed && (
         <TotalsChangedDialog
           figures={changed.figures}
@@ -527,4 +522,3 @@ function RemoveExtra({ label, onClick }: { label: string; onClick: () => void })
     </Button>
   )
 }
-

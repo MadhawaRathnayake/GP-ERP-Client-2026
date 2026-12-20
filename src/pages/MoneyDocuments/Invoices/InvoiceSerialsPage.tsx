@@ -1,10 +1,8 @@
 import { useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useInvoice, useReleaseInvoiceSerial, useScanInvoiceSerial } from "./api"
 import { InvoiceUnitsScanner } from "./InvoiceUnitsScanner"
 import { invoiceNumberOf } from "./types"
@@ -18,6 +16,7 @@ export function InvoiceSerialsPage() {
   const release = useReleaseInvoiceSerial()
 
   if (isPending) return <PageLoader />
+
   if (isError) return <QueryError error={error} />
 
   return (

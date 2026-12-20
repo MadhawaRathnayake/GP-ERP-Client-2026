@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
@@ -11,14 +10,13 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-
 import { useCustomers } from "./api"
 import type { CustomerRow, CustomerType } from "./types"
 
-const columnHelper = createColumnHelper<GridFeatures, CustomerRow>()
-
 // Set by the system from invoices: active = invoiced in the last 6 months, dormant = nothing for over 18 months.
 const activity = (customer: CustomerRow) => (customer.isDormant ? "Dormant" : customer.isActive ? "Active" : "Inactive")
+
+const columnHelper = createColumnHelper<GridFeatures, CustomerRow>()
 
 // Each accessor column is searchable on the values it joins, so the search box finds a customer by name, code, phone,
 // email, city or district.
@@ -105,11 +103,10 @@ const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
 export function CustomersPage() {
   const can = useCan()
-  const customers = useCustomers()
-  const rows = customers.data
-
   // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
   const [searchParams, setSearchParams] = useSearchParams()
+  const customers = useCustomers()
+  const rows = customers.data
   const type = searchParams.get("type") as CustomerType | null
   const status = searchParams.get("status")
   const district = searchParams.get("district")
@@ -126,11 +123,11 @@ export function CustomersPage() {
       },
       { replace: true },
     )
-
   const districts = useMemo(
     () => [...new Set(rows?.map((customer) => customer.district).filter((name): name is string => !!name))].sort(),
     [rows],
   )
+
   // Everything but the type, so each type tab can count what it would show.
   const matchesOthers = useMemo(
     () => (customer: CustomerRow) =>
@@ -139,10 +136,12 @@ export function CustomersPage() {
       (!commissioned || customer.isCommissioned),
     [status, district, commissioned],
   )
+
   const rowFilter = useMemo(
     () => (customer: CustomerRow) => (!type || customer.type === type) && matchesOthers(customer),
     [type, matchesOthers],
   )
+
   const typeCount = (value: CustomerType | undefined) =>
     rows?.filter((customer) => (!value || customer.type === value) && matchesOthers(customer)).length
 
@@ -151,7 +150,6 @@ export function CustomersPage() {
       <TopBarActions>
         <SearchInput placeholder="Search name, code, phone, city…" />
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
@@ -168,7 +166,6 @@ export function CustomersPage() {
           </Button>
         )}
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Customer type">
           {types.map((option) => (
@@ -191,7 +188,6 @@ export function CustomersPage() {
             </button>
           ))}
         </nav>
-
         <Select value={status ?? "all"} onValueChange={(value) => setFilter("status", value === "all" ? undefined : value)}>
           <SelectTrigger className={cn(glass, "h-10")} aria-label="Status">
             <span className="text-muted-foreground">Status:</span>
@@ -204,7 +200,6 @@ export function CustomersPage() {
             <SelectItem value="Dormant">Dormant</SelectItem>
           </SelectContent>
         </Select>
-
         <Select
           value={district ?? "all"}
           onValueChange={(value) => setFilter("district", value === "all" ? undefined : value)}
@@ -222,7 +217,6 @@ export function CustomersPage() {
             ))}
           </SelectContent>
         </Select>
-
         {/* Same frosted box on and off; only the tick changes. */}
         <label className={cn(glass, "flex h-10 cursor-pointer items-center gap-2 px-3 text-sm")}>
           <Checkbox
@@ -232,7 +226,6 @@ export function CustomersPage() {
           Commissioned only
         </label>
       </div>
-
       <DataGrid
         columns={columns}
         query={customers}

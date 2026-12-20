@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test"
-
 import { api, expectToast } from "../super-admin/helpers.ts"
 import { procurementState } from "./helpers.ts"
 
@@ -19,13 +18,11 @@ test.describe("Procurement Team: suppliers", () => {
     await page.getByLabel("City").fill("Kandy")
     await page.getByLabel("Country").click()
     await page.getByRole("option", { name: "Sri Lanka" }).click()
-    await page.getByRole("button", { name: "Create", exact: true }).click()
+    await page.getByRole("button", { name: "Create supplier", exact: true }).click()
     await expectToast(page, `Created supplier "${name}"`)
     await expect(page).toHaveURL(/\/suppliers\/SUP\d+$/)
-
     // No Delete for the Procurement Team (SUPPLIERS.DELETE is the manager's).
     await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0)
-
     await page.goto(`${new URL(page.url()).pathname}/edit`)
     await page.getByLabel("Phones").fill("+94812345679")
     await page.getByRole("button", { name: "Save changes", exact: true }).first().click()
@@ -33,7 +30,6 @@ test.describe("Procurement Team: suppliers", () => {
     const id = page.url().match(/SUP\d+/)![0]
     expect((await api(page).get<{ phones: string[] }>(`/suppliers/${id}`)).phones).toEqual(["+94812345679"])
   })
-
   test("refuses a supplier with a wrong email or phone", async ({ page }) => {
     const base = { code: `AP-X${String(Date.now()).slice(-6)}`, name: `Wrong Details ${String(Date.now()).slice(-6)}`, country: "LKA" }
     expect((await api(page).post("/suppliers", { ...base, phones: ["+94812345678"], email: "not-an-email" })).status()).toBe(400)

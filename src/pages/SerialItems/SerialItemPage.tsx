@@ -1,7 +1,6 @@
 import { PencilIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -22,16 +21,15 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useWarehouseName } from "@/pages/Admin/api"
-
 import { useSerialItem, useUpdateSerialItem } from "./api"
 import { SerialItemStatusLabel } from "./SerialItemsPage"
 import { serialItemStatusLabels, type SerialItem } from "./types"
 
 // One unit: what it is, where it is now, and everything that happened to it.
 export function SerialItemPage() {
-  const { id = "" } = useParams()
   const can = useCan()
   const format = useFormat()
+  const { id = "" } = useParams()
   const { data: item, isPending, isError, error } = useSerialItem(Number(id))
   const warehouseName = useWarehouseName(item?.warehouseId)
 
@@ -92,7 +90,6 @@ export function SerialItemPage() {
         ))}
       </dl>
       {can("SERIAL_ITEMS.EDIT") && <EditUnitButton item={item} />}
-
       <h2 className="pt-4 text-lg font-semibold">History</h2>
       <ol className="max-w-3xl space-y-3 border-l pl-4">
         {item.movements.map((movement) => (
@@ -131,12 +128,14 @@ function EditUnitButton({ item }: { item: SerialItem }) {
   const [serialNumber, setSerialNumber] = useState(item.serialNumber)
   const [palletNumber, setPalletNumber] = useState(item.palletNumber ?? "")
   const [accessories, setAccessories] = useState(item.accessories.map((accessory) => accessory.serialNumber))
+
   const changeOpen = (next: boolean) => {
     setSerialNumber(item.serialNumber)
     setPalletNumber(item.palletNumber ?? "")
     setAccessories(item.accessories.map((accessory) => accessory.serialNumber))
     setOpen(next)
   }
+
   const blank = serialNumber.trim() === "" || accessories.some((serial) => serial.trim() === "")
 
   return (

@@ -1,6 +1,5 @@
 import { AlertTriangleIcon } from "lucide-react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { SearchInput } from "@/components/SearchInput"
@@ -10,19 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useWarehouses } from "@/pages/Admin/api"
-
 import { useSerialItems, useStockCheck } from "./api"
 import { serialItemStatusLabels, type SerialItemStatus } from "./types"
 
 const ALL = "all"
-
-export function SerialItemStatusLabel({ status }: { status: SerialItemStatus }) {
-  return (
-    <span className={cn(status === "inStock" && "text-primary", status === "removed" && "text-muted-foreground")}>
-      {serialItemStatusLabels[status]}
-    </span>
-  )
-}
 
 // Find a unit by its serial, an accessory serial or its pallet. Searched on the server (there are too many units to
 // load), showing the newest 50 matches.
@@ -31,15 +21,23 @@ export function SerialItemsPage() {
   const format = useFormat()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+
   const search = searchParams.get("q") ?? ""
+
   const productId = searchParams.get("productId") ?? undefined
+
   const status = (searchParams.get("status") as SerialItemStatus | null) ?? undefined
+
   const warehouseId = Number(searchParams.get("warehouse")) || undefined
+
   const items = useSerialItems({ search, productId, status, warehouseId })
+
   const warehouses = useWarehouses()
+
+  const stockCheck = useStockCheck(can("SERIAL_ITEMS.VIEW"))
+
   const warehouseName = (id: number | null) =>
     id === null ? "—" : (warehouses.data?.find((warehouse) => warehouse.id === id)?.name ?? "…")
-  const stockCheck = useStockCheck(can("SERIAL_ITEMS.VIEW"))
 
   const setParam = (key: string, value: string | undefined) =>
     setSearchParams(
@@ -59,7 +57,6 @@ export function SerialItemsPage() {
         <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Serial numbers</h1>
         <SearchInput placeholder="Serial, accessory serial or pallet…" />
       </TopBarActions>
-
       {(stockCheck.data?.length ?? 0) > 0 && (
         <details className="rounded-md border p-3">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
@@ -100,7 +97,6 @@ export function SerialItemsPage() {
           </p>
         </details>
       )}
-
       <div className="flex flex-wrap items-center gap-2">
         <Select value={status ?? ALL} onValueChange={(value) => setParam("status", value === ALL ? undefined : value)}>
           <SelectTrigger className="w-40">
@@ -146,7 +142,6 @@ export function SerialItemsPage() {
           </span>
         )}
       </div>
-
       {items.isError ? (
         <QueryError error={items.error} />
       ) : (
@@ -202,5 +197,13 @@ export function SerialItemsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+export function SerialItemStatusLabel({ status }: { status: SerialItemStatus }) {
+  return (
+    <span className={cn(status === "inStock" && "text-primary", status === "removed" && "text-muted-foreground")}>
+      {serialItemStatusLabels[status]}
+    </span>
   )
 }

@@ -1,7 +1,6 @@
 import { PackageCheckIcon, SendIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -11,36 +10,32 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useWarehouseName } from "@/pages/Admin/api"
-
 import { useSendShipment, useStockTransfer } from "./api"
 import { inTransit, toSend, type BatchInput, type StockTransfer, type StockTransferItem } from "./types"
 
-// Sending a shipment, on the warehouse's phone (Zebra TC21) or a computer: how many of each line go now. Transfers move
-// quantities, not serial numbers. Nothing is saved until Send; then the goods leave the source warehouse and are in
-// transit until the destination receives them.
-export function StockTransferShipmentPage() {
-  const { id = "" } = useParams()
-  const navigate = useNavigate()
-  const transfer = useStockTransfer(id)
-  const send = useSendShipment()
+const draftKey = (mode: Mode, transferId: number) => `gp-erp.stock-transfer-${mode}.${transferId}`
 
-  if (transfer.isPending) return <PageLoader />
-  if (transfer.isError) return <QueryError error={transfer.error} />
-  return (
-    <TransferBatchForm
-      mode="send"
-      transfer={transfer.data}
-      pending={send.isPending}
-      onSave={(batch, saved) =>
-        send.mutate(batch, {
-          onSuccess: () => {
-            saved()
-            navigate(`/stock-transfers/${id}`, { replace: true })
-          },
-        })
-      }
-    />
-  )
+function readDraft(key: string): BatchDraft {
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved) {
+      const draft = JSON.parse(saved) as Partial<BatchDraft>
+      return { counts: draft.counts ?? {}, remarks: draft.remarks ?? "" }
+    }
+  } catch {
+    // Unreadable or unavailable: start empty.
+  }
+
+  return { counts: {}, remarks: "" }
+}
+
+function writeDraft(key: string, draft: BatchDraft | null) {
+  try {
+    if (draft) localStorage.setItem(key, JSON.stringify(draft))
+    else localStorage.removeItem(key)
+  } catch {
+    // Not kept; nothing else to do.
+  }
 }
 
 type Mode = "send" | "receive"
@@ -62,28 +57,34 @@ interface BatchDraft {
   remarks: string
 }
 
-const draftKey = (mode: Mode, transferId: number) => `gp-erp.stock-transfer-${mode}.${transferId}`
+// Sending a shipment, on the warehouse's phone (Zebra TC21) or a computer: how many of each line go now. Transfers move
+// quantities, not serial numbers. Nothing is saved until Send; then the goods leave the source warehouse and are in
+// transit until the destination receives them.
+export function StockTransferShipmentPage() {
+  const { id = "" } = useParams()
+  const navigate = useNavigate()
+  const transfer = useStockTransfer(id)
+  const send = useSendShipment()
 
-function readDraft(key: string): BatchDraft {
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved) {
-      const draft = JSON.parse(saved) as Partial<BatchDraft>
-      return { counts: draft.counts ?? {}, remarks: draft.remarks ?? "" }
-    }
-  } catch {
-    // Unreadable or unavailable: start empty.
-  }
-  return { counts: {}, remarks: "" }
-}
+  if (transfer.isPending) return <PageLoader />
 
-function writeDraft(key: string, draft: BatchDraft | null) {
-  try {
-    if (draft) localStorage.setItem(key, JSON.stringify(draft))
-    else localStorage.removeItem(key)
-  } catch {
-    // Not kept; nothing else to do.
-  }
+  if (transfer.isError) return <QueryError error={transfer.error} />
+
+  return (
+    <TransferBatchForm
+      mode="send"
+      transfer={transfer.data}
+      pending={send.isPending}
+      onSave={(batch, saved) =>
+        send.mutate(batch, {
+          onSuccess: () => {
+            saved()
+            navigate(`/stock-transfers/${id}`, { replace: true })
+          },
+        })
+      }
+    />
+  )
 }
 
 // A shipment (send) or a receipt (receive): both list the lines with something left to move, take a count of each, and
@@ -91,23 +92,34 @@ function writeDraft(key: string, draft: BatchDraft | null) {
 export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferBatchFormProps) {
   const from = useWarehouseName(transfer.fromWarehouseId) ?? "…"
   const to = useWarehouseName(transfer.toWarehouseId) ?? "…"
+
   const key = draftKey(mode, transfer.id)
+
   const [counts, setCounts] = useState(() => readDraft(key).counts)
+
   const [remarks, setRemarks] = useState(() => readDraft(key).remarks)
+
   useEffect(() => writeDraft(key, { counts, remarks }), [key, counts, remarks])
+
   const [confirming, setConfirming] = useState(false)
 
   const leftOf = mode === "send" ? toSend : inTransit
+
   const lines = transfer.items.filter((item) => leftOf(item) > 0)
+
   const back = { to: `/stock-transfers/${transfer.id}`, label: transfer.stockTransferNumber }
 
   const countOf = (item: StockTransferItem) => counts[item.id] ?? ""
+
   // How many of the line move now: the typed count (0 if not a number).
   const quantityOf = (item: StockTransferItem) => (/^\d+$/.test(countOf(item)) ? Number(countOf(item)) : 0)
+
   const setCount = (item: StockTransferItem, count: string) => setCounts((all) => ({ ...all, [item.id]: count }))
 
   const tooMany = lines.filter((item) => quantityOf(item) > leftOf(item))
+
   const chosen = lines.filter((item) => quantityOf(item) > 0)
+
   const units = chosen.reduce((sum, item) => sum + quantityOf(item), 0)
 
   const save = () =>
@@ -142,6 +154,7 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
           example: "e.g. One box slightly damaged",
           confirm: `Receive: puts ${units} unit(s) into ${to}'s stock. This can't be undone.`,
         }
+
   const SaveIcon = words.icon
 
   return (
@@ -153,7 +166,6 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
         <h1 className="text-xl font-semibold">{words.title}</h1>
         <p className="text-sm text-muted-foreground">{words.route}</p>
       </div>
-
       {lines.length === 0 ? (
         <p className="text-sm text-muted-foreground">{words.none}</p>
       ) : (
@@ -191,12 +203,10 @@ export function TransferBatchForm({ mode, transfer, pending, onSave }: TransferB
               )
             })}
           </div>
-
           <div className="space-y-1.5">
             <Label htmlFor="batch-remarks">Remarks</Label>
             <Input id="batch-remarks" value={remarks} maxLength={2000} onChange={(event) => setRemarks(event.target.value)} placeholder={words.example} />
           </div>
-
           {tooMany.length > 0 && (
             <p className="text-sm text-destructive">
               More than is {words.left}: {tooMany.map((item) => item.product.sku).join(", ")}

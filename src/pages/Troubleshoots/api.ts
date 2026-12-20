@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-
 import type { EmailDraft, NewTroubleshoot, SendEmail, Troubleshoot, TroubleshootSummary, TroubleshootUpdate } from "./types"
 
 // The list's window: the troubleshoots made in the last 3 months and every older one still open (in progress,
@@ -123,6 +121,7 @@ export function useTroubleshoot(id: string) {
 
 export function useCreateTroubleshoot() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createTroubleshoot,
     onSuccess: (troubleshoot) => {
@@ -137,6 +136,7 @@ export function useCreateTroubleshoot() {
 
 export function useUpdateTroubleshoot() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateTroubleshoot,
     onSuccess: (troubleshoot) => {
@@ -152,6 +152,7 @@ export function useUpdateTroubleshoot() {
 
 export function useDeleteTroubleshoot() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteTroubleshoot,
     onSuccess: (_, id) => {
@@ -167,6 +168,7 @@ export function useDeleteTroubleshoot() {
 
 export function useConfirmReplacement() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: confirmReplacement,
     onSuccess: (troubleshoot) => {
@@ -182,6 +184,7 @@ export function useConfirmReplacement() {
 
 export function useSetFee() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: setFee,
     onSuccess: (troubleshoot) => {
@@ -197,6 +200,7 @@ export function useSetFee() {
 
 export function useCancelTroubleshoot() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: cancelTroubleshoot,
     onSuccess: (troubleshoot) => {
@@ -218,6 +222,7 @@ export function useEmailDraft(id: string, enabled: boolean) {
 
 export function useSendEmail() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: sendEmail,
     onSuccess: (troubleshoot) => {

@@ -1,6 +1,4 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
-
 import type { DeliveryNote } from "./types"
 
 // The printed delivery note, ported point for point from the old system's PDF (GP-System-Client/src/components/
@@ -10,7 +8,6 @@ import type { DeliveryNote } from "./types"
 // (the old react-pdf ignored both for the built-in Helvetica, so the old PDFs have neither); "Order Date" is the
 // invoice's date; Dispatch Date and Delivery Method aren't built yet, so they print empty; a unit's accessories print as
 // "(<accessory> Serial: <serial>)", which is the old "(WiFi Stick Serial: …)" for an inverter's WiFi stick.
-
 // Company details, as hard-coded in the old system.
 const sender = {
   address: "184, Buthgamuwa Road",
@@ -41,6 +38,7 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
   const verifier = note.itemVerifier?.name ?? note.oldItemVerifierName ?? ""
   const issuer = note.itemIssuer?.name ?? note.oldItemIssuerName ?? ""
   const serialsOf = (productId: string) => invoice.serialPicks.filter((pick) => pick.productId === productId)
+
   const hasSerials = invoice.items.some((item) => serialsOf(item.productId).length > 0)
 
   // What a line shows about its product: the line's name, the product's title when it differs, and the SKU.
@@ -59,7 +57,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
               {/* The old letterhead logo, from public/. */}
               <Image src="/document-logo.png" />
             </View>
-
             <View style={styles.sender}>
               <Text>{sender.address}</Text>
               <Text>{sender.city}</Text>
@@ -67,7 +64,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
               <Text>info@gundapower.com / www.gundapower.com</Text>
             </View>
           </View>
-
           <View style={{ marginLeft: "auto", minWidth: 225 }}>
             <Text style={{ marginBottom: 5, fontSize: 13 }}>Delivery Note - {copy} Copy</Text>
             <View style={styles.row}>
@@ -96,9 +92,7 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
           </View>
         </View>
-
         <View style={styles.fixedHeader} fixed></View>
-
         <View style={styles.billingAndDelivery}>
           <View>
             <Text style={{ fontSize: 9, marginTop: -15, marginBottom: 5 }}>Bill To: </Text>
@@ -109,7 +103,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
               <Text>{customer.email ?? ""}</Text>
             </View>
           </View>
-
           <View>
             <Text style={{ fontSize: 9, marginTop: -15, marginBottom: 5 }}>Deliver To: </Text>
             <View style={styles.customerInfo}>
@@ -119,7 +112,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
           </View>
         </View>
-
         <View style={styles.table}>
           <Text
             style={{
@@ -142,7 +134,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             <Text style={[styles.headerCell, styles.col4]}>Received</Text>
             <Text style={[styles.headerCell, styles.col5, { borderRightWidth: 0 }]}>Remarks</Text>
           </View>
-
           {invoice.items.map((item, index) => (
             <View style={styles.tableRow} wrap={false} key={item.lineNo}>
               <Text style={[styles.tableCell, styles.col1]}>{index + 1}</Text>
@@ -157,7 +148,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
           ))}
         </View>
-
         <View style={styles.signatureSection}>
           <View style={styles.signatureTableLeft}>
             <View style={styles.signatureGridRow}>
@@ -181,7 +171,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
               <Text style={[styles.signatureGridCell, styles.signatureGridColSignLast]}> </Text>
             </View>
           </View>
-
           <View style={styles.signatureTableRight}>
             <View style={styles.signatureReceiverRow}>
               <Text style={styles.signatureReceiverLabel}>Receiver&apos;s Name</Text>
@@ -201,14 +190,12 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
           </View>
         </View>
-
         <View style={styles.terms}>
           <Text style={{ textAlign: "center", fontSize: 10, marginBottom: 2 }}>Terms &amp; Conditions</Text>
           <Text style={{ fontSize: 9 }}>
             Upon receiving the goods, any product damages or shortages should be reported immediately to Gunda Power (Pvt) Ltd.
           </Text>
         </View>
-
         {hasSerials && (
           <>
             <Text style={styles.serialTitle}>Serial Numbers ({note.deliveryNoteNumber})</Text>
@@ -249,7 +236,6 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
           </>
         )}
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>

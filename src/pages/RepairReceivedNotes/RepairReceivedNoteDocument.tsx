@@ -1,8 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { formatDateTime } from "@/pages/InternalRequisitions/types"
 import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-
 import type { RepairReceivedNote } from "./types"
 
 // The printed repair received note the customer gets for their item: the old system's layout
@@ -27,13 +25,11 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
     ...(note.oldInvoiceNumber ? [["Invoice No", note.oldInvoiceNumber] as [string, string]] : []),
   ]
   const observations = note.initialObservations?.split("\n").filter((line) => line.trim()) ?? []
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.infoHeader}>
           <View style={styles.header}>
-            {/* The letterhead logo, from public/. */}
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
               {company.map((line) => (
@@ -41,7 +37,6 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
               ))}
             </View>
           </View>
-
           <View style={styles.info}>
             <Text style={styles.title}>REPAIR RECEIVED NOTE</Text>
             {infoRows.map(([label, value]) => (
@@ -70,7 +65,6 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
             )}
           </View>
         </View>
-
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <Text style={[styles.headerCell, styles.col1]}>#</Text>
@@ -91,7 +85,6 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
             </View>
           ))}
         </View>
-
         {observations.length > 0 && (
           <View style={styles.observations}>
             <Text style={styles.sectionHeader}>Initial Observations</Text>
@@ -100,21 +93,18 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
             ))}
           </View>
         )}
-
         <Text style={[styles.sectionHeader, { marginTop: 20 }]}>Terms & Conditions</Text>
         <View style={styles.conditions}>
           <Text>* Items are accepted for repair under standard service terms.</Text>
           <Text>* The company is not liable for any data loss during repairs.</Text>
           <Text>* Unclaimed items after 30 days from completion date may be subjected to disposal.</Text>
         </View>
-
         <View style={styles.footer}>
           <Text style={{ marginBottom: 5 }}>Received By:</Text>
           <Text style={styles.signatureItem}>Name: ______________________</Text>
           <Text style={styles.signatureItem}>Signature: ___________________</Text>
           <Text style={styles.signatureItem}>Date: _____/_____/____________</Text>
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>

@@ -32,16 +32,36 @@ import { canCreateRepair, customerNameOf } from "@/pages/RepairReceivedNotes/typ
 import { useCreateRepair, useRepairTechnicians } from "./api"
 import { repairTypeOptions, type Repair, type RepairFields } from "./types"
 
+// The kind of item whose name (or its brand, the first word) is in an item's model, if any.
+function guessKind(items: NoteInfo["items"]) {
+  const text = items.map((item) => item.model.toLowerCase()).join(" ")
+  return Object.keys(repairTypeOptions).find((name) => text.includes(name.toLowerCase()) || text.includes(name.split(" ")[0]!.toLowerCase())) ?? ""
+}
+
+function valuesOf(repair: Repair): RepairValues {
+  return {
+    reportDate: repair.reportDate,
+    technicianId: repair.technicianId,
+    errorDescription: repair.errorDescription ?? "",
+    repairTypes: repair.repairTypes,
+    serviceCharge: repair.serviceCharge === null ? "" : String(repair.serviceCharge),
+    parts: repair.parts.map((part) => ({
+      productId: part.productId,
+      sku: part.product.sku,
+      title: part.product.title,
+      scanned: part.units.length,
+      warehouseId: part.warehouseId,
+      quantity: String(part.quantity),
+    })),
+  }
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
-
 // Where spare parts usually come from (plan §5.3); the technician can pick another warehouse per part.
 const PARTS_WAREHOUSE = "Replacement"
 
@@ -80,14 +100,30 @@ export interface NoteInfo {
   initialObservations: string | null
 }
 
+interface RepairFormProps {
+  title: string
+  submitLabel: string
+  back: { to: string; label: string }
+  pending: boolean
+  note: NoteInfo
+  repair?: Repair
+  suggested?: { technicianId: string; errorDescription: string }
+  onSubmit: (fields: RepairFields) => void
+}
+
 // Opened from a repair received note confirmed for repair (?repairReceivedNoteId=), by its Create repair button.
 export function CreateRepairPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
   const noteId = searchParams.get("repairReceivedNoteId") ?? ""
+
   const note = useRepairReceivedNote(noteId)
+
   const technicians = useRepairTechnicians()
+
   const createRepair = useCreateRepair()
+
   const back = noteId
     ? { to: `/repair-received-notes/${noteId}`, label: note.data?.repairReceivedNoteNumber ?? "Repair received note" }
     : { to: "/repairs", label: "Repairs" }
@@ -128,6 +164,7 @@ export function CreateRepairPage() {
   }
 
   const saved = note.data
+
   return (
     <RepairForm
       title={`Create repair for ${saved.repairReceivedNoteNumber}`}
@@ -144,30 +181,24 @@ export function CreateRepairPage() {
   )
 }
 
-interface RepairFormProps {
-  title: string
-  submitLabel: string
-  back: { to: string; label: string }
-  pending: boolean
-  note: NoteInfo
-  // Edit passes the saved repair; create starts from the suggestions.
-  repair?: Repair
-  suggested?: { technicianId: string; errorDescription: string }
-  onSubmit: (fields: RepairFields) => void
-}
-
 // Shared by the create and edit pages. Saving holds the parts for the repair (committed: still on hand, no longer for
 // sale); completing the repair takes them out of their warehouses.
 export function RepairForm({ title, submitLabel, back, pending, note, repair, suggested, onSubmit }: RepairFormProps) {
   const { data: me } = useMe()
   const can = useCan()
+
   // A non-GP item repaired for no charge needs REPAIRS.NO_CHARGE (the server checks it too, plan D27); keeping a charge
   // that is already 0 isn't making it free.
   const mayChargeNothing = !note.isNonGp || can("REPAIRS.NO_CHARGE") || repair?.serviceCharge === 0
+
   const { data: settings } = useSettings()
+
   const technicians = useRepairTechnicians()
+
   const products = useProducts()
+
   const { data: warehouses } = useWarehouses()
+
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const form = useForm<RepairValues>({
@@ -184,22 +215,28 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
           parts: [],
         },
   })
+
   const parts = useFieldArray({ control: form.control, name: "parts" })
+
   const partValues = useWatch({ control: form.control, name: "parts" })
 
   // A technician making the repair does it themselves; otherwise the one who took the item in, if still a technician.
   const isTechnician = (id: string | undefined) => id !== undefined && technicians.data?.some((technician) => technician.id === id)
+
   const firstTechnician = isTechnician(me?.id) ? me!.id : isTechnician(suggested?.technicianId) ? suggested!.technicianId : null
+
   useEffect(() => {
     if (!repair && firstTechnician && !form.getValues("technicianId")) form.setValue("technicianId", firstTechnician)
   }, [repair, firstTechnician, form])
 
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
+
   // What a warehouse can give now: on hand − reserved on transfers. The server checks again when saving.
   const freeIn = (productId: string, warehouseId: number | null) => {
     const level = productsById.get(productId)?.stockOnHand.find((each) => each.warehouseId === warehouseId)
     return level ? level.onHand - level.reserved : 0
   }
+
   const partsWarehouseId = warehouses?.find((warehouse) => !warehouse.isDeleted && warehouse.name === PARTS_WAREHOUSE)?.id ?? null
 
   // A product appears once; change its quantity instead of adding it again.
@@ -226,12 +263,16 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
 
   // The required details, in the order the form asks for them; the first one missing is highlighted.
   const reportDate = useWatch({ control: form.control, name: "reportDate" })
+
   const technicianId = useWatch({ control: form.control, name: "technicianId" })
+
   const steps = [
     { label: "Report date", done: reportDate !== "" },
     { label: "Technician", done: technicianId !== "" },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   const saveDisabled = pending || (repair !== undefined && !form.formState.isDirty)
 
   return (
@@ -241,7 +282,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
         <TopBarButton tone="main" type="submit" form="repair-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
-
       <form id="repair-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -265,12 +305,10 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
             ))}
           </ol>
         </div>
-
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -352,8 +390,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
                   </div>
                 </div>
               </div>
-
-              {/* The items received, as the note lists them. */}
               <div className="space-y-2">
                 <p className="font-semibold">Product Details</p>
                 <div className="overflow-x-auto">
@@ -383,8 +419,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
                   </p>
                 )}
               </div>
-
-              {/* What was found and what was done. */}
               <div className="space-y-5">
                 <p className="font-semibold">Diagnosis &amp; Action</p>
                 <FormField
@@ -412,7 +446,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
                   )}
                 />
               </div>
-
               {/* Held for this repair when saved (no longer for sale), taken out of their warehouse when it is completed. */}
               <div>
                 <p className="mb-1 font-semibold">Spare Parts</p>
@@ -516,7 +549,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
                 </button>
                 <ProductPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} addedIds={partValues.map((part) => part.productId)} onAdd={addPart} />
               </div>
-
               {/* The charge at the foot, as on the printed report. */}
               <FormField
                 control={form.control}
@@ -548,7 +580,6 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
             </div>
           </Card>
         </div>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex justify-end">
           <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
@@ -565,8 +596,11 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
 function RepairTypesPicker({ value, onChange, items }: { value: string[]; onChange: (types: string[]) => void; items: NoteInfo["items"] }) {
   const [kind, setKind] = useState(() => guessKind(items))
   const [other, setOther] = useState("")
+
   const has = (type: string) => value.some((each) => each.toLowerCase() === type.toLowerCase())
+
   const toggle = (type: string) => onChange(has(type) ? value.filter((each) => each.toLowerCase() !== type.toLowerCase()) : [...value, type])
+
   const addOther = () => {
     const type = other.trim().slice(0, 100)
     if (type && !has(type)) onChange([...value, type])
@@ -639,28 +673,4 @@ function RepairTypesPicker({ value, onChange, items }: { value: string[]; onChan
       </div>
     </div>
   )
-}
-
-// The kind of item whose name (or its brand, the first word) is in an item's model, if any.
-function guessKind(items: NoteInfo["items"]) {
-  const text = items.map((item) => item.model.toLowerCase()).join(" ")
-  return Object.keys(repairTypeOptions).find((name) => text.includes(name.toLowerCase()) || text.includes(name.split(" ")[0]!.toLowerCase())) ?? ""
-}
-
-function valuesOf(repair: Repair): RepairValues {
-  return {
-    reportDate: repair.reportDate,
-    technicianId: repair.technicianId,
-    errorDescription: repair.errorDescription ?? "",
-    repairTypes: repair.repairTypes,
-    serviceCharge: repair.serviceCharge === null ? "" : String(repair.serviceCharge),
-    parts: repair.parts.map((part) => ({
-      productId: part.productId,
-      sku: part.product.sku,
-      title: part.product.title,
-      scanned: part.units.length,
-      warehouseId: part.warehouseId,
-      quantity: String(part.quantity),
-    })),
-  }
 }

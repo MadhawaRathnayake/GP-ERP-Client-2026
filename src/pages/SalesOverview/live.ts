@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query"
-
 import type { LiveHandler } from "@/app/liveEvents"
 
 // The sales overview shows one page from the server, so a change to any quotation, invoice or delivery note reloads the
@@ -9,12 +8,14 @@ const BATCH_MS = 500
 
 export function liveSalesOrders(queryClient: QueryClient): LiveHandler {
   let timer: ReturnType<typeof setTimeout> | undefined
+
   const refresh = () => {
     timer ??= setTimeout(() => {
       timer = undefined
       void queryClient.invalidateQueries({ queryKey: ["sales-orders"] })
     }, BATCH_MS)
   }
+
   return {
     events: { quotation: refresh, invoice: refresh, deliveryNote: refresh },
     reload: () => queryClient.invalidateQueries({ queryKey: ["sales-orders"] }),

@@ -26,13 +26,17 @@ import { useSuppliers } from "@/pages/Suppliers/api"
 import { useAddDelivery, useCreateGoodsReceivedNote, useOrderReceipt } from "./api"
 import type { DeliveryFields, OrderReceipt } from "./types"
 
+// "purchase order GPPO-0001" or "international IR GPIR-0003": what the goods are received against.
+function orderLabel(receipt: Pick<OrderReceipt, "purchaseOrder" | "internalRequisitionNumber">) {
+  return receipt.purchaseOrder
+    ? `purchase order ${receipt.purchaseOrder.purchaseOrderNumber}`
+    : `international IR ${receipt.internalRequisitionNumber}`
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -64,16 +68,20 @@ const schema = z.object({
 
 type DeliveryValues = z.infer<typeof schema>
 
-// "purchase order GPPO-0001" or "international IR GPIR-0003": what the goods are received against.
-function orderLabel(receipt: Pick<OrderReceipt, "purchaseOrder" | "internalRequisitionNumber">) {
-  return receipt.purchaseOrder
-    ? `purchase order ${receipt.purchaseOrder.purchaseOrderNumber}`
-    : `international IR ${receipt.internalRequisitionNumber}`
+interface DeliveryFormProps {
+  title: string
+  pending: boolean
+  // The order's lines, with what is still outstanding.
+  receipt: OrderReceipt
+  // Shown above the submit button.
+  note: string
+  onSubmit: (fields: DeliveryFields) => Promise<unknown>
 }
 
 // Records a delivery (e.g. one container) of an order: the first one makes the order's GRN, later ones are added to it.
 export function CreateGoodsReceivedNotePage() {
   const [searchParams] = useSearchParams()
+
   const requisitionId = searchParams.get("internalRequisitionId")
 
   return (
@@ -100,13 +108,18 @@ function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: st
   const addDelivery = useAddDelivery()
 
   if (receipt.isPending) return <PageLoader />
+
   if (receipt.isError) return <QueryError error={receipt.error} />
+
   // The server refuses it too; say why instead of showing a form that can't be saved.
   if (receipt.data.blockedReason) return <p className="text-sm text-muted-foreground">{receipt.data.blockedReason}.</p>
 
   const existing = receipt.data.goodsReceivedNote
+
   const open = (id: number) => navigate(`/goods-received-notes/${id}`, { replace: true })
+
   const hasSerialLines = receipt.data.lines.some((line) => line.product.trackingType === "serial")
+
   return (
     <DeliveryForm
       title={`Record a delivery of ${orderLabel(receipt.data)}${existing ? ` on ${existing.grnNumber}` : ""}`}
@@ -127,16 +140,6 @@ function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: st
   )
 }
 
-interface DeliveryFormProps {
-  title: string
-  pending: boolean
-  // The order's lines, with what is still outstanding.
-  receipt: OrderReceipt
-  // Shown above the submit button.
-  note: string
-  onSubmit: (fields: DeliveryFields) => Promise<unknown>
-}
-
 // Laid out like the printed GRN. One line per order line, as the old form had: what came this time, at most what is
 // still outstanding, 0 for what didn't come. "Prepared by" isn't asked: it's who saves it.
 function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormProps) {
@@ -144,6 +147,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
   const { data: settings } = useSettings()
   const addressCountry = useAddressCountry()
   const suppliers = useSuppliers()
+
   const form = useForm<DeliveryValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -156,12 +160,15 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
       lines: receipt.lines.map((line) => ({ productId: line.productId, quantity: "0", remarks: "", outstanding: line.outstandingQuantity })),
     },
   })
+
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const warehouseId = useWatch({ control: form.control, name: "warehouseId" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
 
   const supplier = suppliers.data?.find((row) => row.id === receipt.supplier.id)
+
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
+
   const receivedNow = lineValues.reduce((total, line) => total + (Number(line.quantity) || 0), 0)
 
   // The required details, in the order the form asks for them; the first one missing is highlighted.
@@ -169,6 +176,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
     { label: "Warehouse", done: warehouseId !== null },
     { label: "Quantities received", done: receivedNow > 0 },
   ]
+
   const next = steps.find((step) => !step.done)?.label
 
   const receiveEverything = () =>
@@ -192,7 +200,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
         <TopBarButton tone="main" type="submit" form="delivery-form" icon={SaveIcon} label={pending ? "Saving…" : "Record delivery"} disabled={pending} />
       </TopBarActions>
-
       <form id="delivery-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -216,12 +223,10 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
             ))}
           </ol>
         </div>
-
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -282,7 +287,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                   </dl>
                 </div>
               </div>
-
               {/* Supplier on the left, the receiver and warehouse on the right, as on the printed GRN. */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-0.5 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
@@ -326,7 +330,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                   )}
                 />
               </div>
-
               <div>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold">Products received</p>
@@ -418,7 +421,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                   </p>
                 )}
               </div>
-
               <FormField
                 control={form.control}
                 name="remarks"
@@ -435,7 +437,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
             </div>
           </Card>
         </div>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           <p className="text-sm text-muted-foreground">{note}</p>

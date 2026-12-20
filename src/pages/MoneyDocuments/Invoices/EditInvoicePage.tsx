@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useInvoice, useUpdateInvoice } from "./api"
 import { InvoiceForm } from "./CreateInvoicePage"
 

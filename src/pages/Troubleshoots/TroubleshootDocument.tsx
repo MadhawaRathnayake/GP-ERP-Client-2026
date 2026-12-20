@@ -1,5 +1,4 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { localDay, type Troubleshoot } from "./types"
 
 // The troubleshooting procedures form (TS form) sent to the manufacturer: the old system's trsfPDF.js. Each value is
@@ -9,53 +8,45 @@ import { localDay, type Troubleshoot } from "./types"
 // a page of its own.
 export function TroubleshootDocument({ troubleshoot: ts }: { troubleshoot: Troubleshoot }) {
   const cells = ts.batteryCellVoltages
+
   return (
     <Document title={`${ts.troubleshootNumber} troubleshooting procedures`}>
       <Page size="A4" style={styles.page}>
         <View style={styles.sheet}>
           <Image src="/after-sales/ts-form-1.png" style={styles.background} />
           <Text style={[styles.number, { top: 72, left: 190 }]}>/ Troubleshoot Number ({ts.troubleshootNumber})</Text>
-
           <At top={123} left={60}>{localDay(ts.reportedAt)}</At>
           <At top={123} left={183}>{ts.installationDate}</At>
           <At top={123} left={280} width={110} center>{ts.installerName}</At>
           <At top={123} left={427} width={130}>{ts.distributorName}</At>
-
           <At top={167} left={30} width={120}>{ts.model}</At>
           <At top={167} left={160}>{ts.serialNumber}</At>
           <At top={167} left={295}>{ts.oldInvoiceNumber ?? (ts.isNonGp ? "Non-GP" : "")}</At>
           <At top={167} left={420} width={150} center>{ts.errorDisplay ?? ts.errorCode}</At>
-
           <At top={204} left={60}>{ts.country}</At>
           <At top={204} left={190}>{ts.city}</At>
           <At top={204} left={320}>{ts.softwareVersion}</At>
           <At top={204} left={465}>{ts.gridStandard}</At>
-
           <At top={240} left={149}>{ts.errorCode}</At>
           <At top={240} left={405} width={165}>{ts.errorMessage}</At>
-
           {ts.ledPower && <Tick top={253} left={240} />}
           {ts.ledOperation && <Tick top={271} left={240} />}
           {ts.ledAlarm && <Tick top={290} left={240} />}
           {ts.displayOn === true && <Tick top={272} left={464} />}
           {ts.displayOn === false && <Tick top={272} left={511} />}
-
           <At top={311} left={235}>{ts.acVoltageL1}</At>
           <At top={328} left={235}>{ts.acVoltageL2}</At>
           <At top={346} left={235}>{ts.acVoltageL3}</At>
           <At top={363} left={235}>{ts.acVoltageNPe}</At>
-
           {ts.gridPhase === "single" && <Tick top={308} left={468} />}
           {ts.gridPhase === "three" && <Tick top={308} left={543} />}
           {ts.gridSystem === "TT" && <Tick top={326} left={468} />}
           {ts.gridSystem === "TN" && <Tick top={326} left={543} />}
           {ts.gridSystem === "IT" && <Tick top={342} left={468} />}
-
           <At top={380} left={235}>{ts.pvVoltageDc1}</At>
           <At top={397} left={235}>{ts.pvVoltageDc2}</At>
           <At top={414} left={235}>{ts.pvVoltageDc3}</At>
           <At top={432} left={235}>{ts.pvVoltageDc4}</At>
-
           {/* The form has no battery box: printed in the empty space under the table, only when measured. */}
           {(ts.batteryVoltage || cells.length > 0) && (
             <View style={styles.battery}>
@@ -84,7 +75,6 @@ export function TroubleshootDocument({ troubleshoot: ts }: { troubleshoot: Troub
           )}
         </View>
       </Page>
-
       <Page size="A4" style={styles.page}>
         <View style={styles.sheet}>
           <Image src="/after-sales/ts-form-2.png" style={styles.background} />

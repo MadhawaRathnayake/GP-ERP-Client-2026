@@ -1,14 +1,11 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { invoiceNumberOf, paymentMethodLabels, type InvoiceCustomer } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { lineWarrantyWords, type WarrantyInvoice } from "./types"
 
 // The printed warranty invoice: the tax invoice's layout (pages/Invoices/InvoiceDocument.tsx, as the repair invoice's),
 // so customers get the same document, the proof of what left the company (plan D5). A draft prints as DRAFT INVOICE.
 // It prints the faulty unit being replaced, then the replacement products at 0.00 (each with its warranty and, once
 // scanned, its units' serials), then the fee when there is one, and the totals.
-
 Font.register({
   family: "TimesNewRoman",
   fonts: [{ src: "/fonts/times-new-roman.ttf" }, { src: "/fonts/times-new-roman-bold.ttf", fontWeight: "bold" }],
@@ -41,6 +38,7 @@ const bankAccounts = [
   "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
   "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
 ]
+
 const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
 
 // 1234.5 → "1,234.50"
@@ -109,7 +107,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
   const modeOfPayment = invoice.paymentMethod
     ? `${paymentMethodLabels[invoice.paymentMethod]}${invoice.paymentDetails ? ` (${invoice.paymentDetails})` : ""}`
     : ""
-
   const summaryRow = (label: string, value: number, bold = false) => (
     <View style={styles.tableRow} wrap={false}>
       <Text style={[styles.tableCell, styles.col5, { textAlign: "left", width: "75%" }]}>{label}</Text>
@@ -128,11 +125,9 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             <Image src="/invoice-logo.png" />
           </View>
         </View>
-
         <View style={styles.taxInvoiceHeaderContainer}>
           <Text style={styles.taxInvoiceTitle}>{invoice.status === "draft" ? "DRAFT INVOICE" : "TAX INVOICE"}</Text>
         </View>
-
         <View style={styles.topRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -145,7 +140,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             </Text>
           </View>
         </View>
-
         <View style={styles.supplierPurchaserRow}>
           <View style={styles.box}>
             <Text style={styles.boxLabel}>
@@ -169,7 +163,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             <Text style={styles.boxValue}>{customer.email ?? ""}</Text>
           </View>
         </View>
-
         <View style={styles.deliverySupplyRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -182,7 +175,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             </Text>
           </View>
         </View>
-
         <View style={styles.additionalInfo}>
           <Text>Additional Information: </Text>
           <Text style={styles.value}>* Customer Code: {customer.code}</Text>
@@ -190,7 +182,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
           <Text style={styles.value}>* Troubleshoot Ref.: {claim.troubleshootNumber}</Text>
           <Text style={styles.value}>{ssclNote}</Text>
         </View>
-
         {/* The unit taken back. */}
         <View style={styles.table}>
           <View style={styles.tableHeader}>
@@ -210,7 +201,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             <Text style={[styles.tableCell, { width: "25%" }]}>{invoice.oldInvoiceNumber ?? "-"}</Text>
           </View>
         </View>
-
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <View style={[styles.headerCell, styles.col1]}>
@@ -229,7 +219,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
               <Text style={{ textAlign: "center" }}>Amount Excluding VAT (Rs.)</Text>
             </View>
           </View>
-
           {items.map((item, index) => {
             const serials = invoice.serialPicks.filter((pick) => pick.productId === item.productId).map((pick) => pick.serialItem.serialNumber)
             const warranty = lineWarrantyWords(item)
@@ -254,7 +243,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
               </View>
             )
           })}
-
           {invoice.serviceCharge !== null && (
             <View style={styles.tableRow} wrap={false}>
               <Text style={[styles.tableCell, styles.col1]}>{items.length + 1}</Text>
@@ -264,14 +252,12 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
               <Text style={[styles.tableCell, styles.col7, { width: "25%", textAlign: "right" }]}>{formatNumber(invoice.serviceCharge)}</Text>
             </View>
           )}
-
           <View>
             {summaryRow("Total Value of Supply", invoice.subtotal)}
             {summaryRow(`VAT Amount (Total Value of Supply @ ${vatRate}%)`, invoice.taxTotal)}
             {summaryRow("Total Amount including VAT", invoice.grandTotal, true)}
           </View>
         </View>
-
         <View style={styles.bottomFields}>
           <Text style={styles.bottomField}>
             Total Amount in words: <Text style={{ fontWeight: "bold" }}>{amountInWords(invoice.grandTotal)}</Text>
@@ -280,7 +266,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             Mode of Payment: <Text style={{ fontWeight: "bold" }}>{modeOfPayment}</Text>
           </Text>
         </View>
-
         <View style={styles.notes}>
           <View wrap={false}>
             <Text style={styles.h2}>Terms and Conditions: Payment</Text>
@@ -303,7 +288,6 @@ export function WarrantyInvoiceDocument({ invoice, invoiceDate, countryName }: W
             </Text>
           </View>
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>

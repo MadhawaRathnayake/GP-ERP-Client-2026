@@ -124,7 +124,6 @@ export interface NewWarehouse {
 
 // `isDeleted: false` restores a deleted warehouse.
 export type WarehouseUpdate = Partial<NewWarehouse & { isDeleted: boolean }> & { id: number }
-
 // users = the users picked one by one; roles = every active user with one of the picked roles.
 export type UserDropdownSource = "users" | "roles"
 

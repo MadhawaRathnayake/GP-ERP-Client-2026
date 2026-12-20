@@ -29,7 +29,6 @@ export interface Supplier {
 export const supplierRowFields = ["id", "code", "name", "email", "phones", "city", "country", "isDeleted"] as const satisfies readonly (keyof Supplier)[]
 
 export type SupplierRow = Pick<Supplier, (typeof supplierRowFields)[number]>
-
 // On create, phones defaults to [] and the other optional fields to null.
 export type NewSupplier = Pick<Supplier, "code" | "name" | "country"> &
   Partial<
@@ -38,5 +37,4 @@ export type NewSupplier = Pick<Supplier, "code" | "name" | "country"> &
       "phones" | "email" | "houseNumber" | "street" | "city" | "district" | "province" | "vatNumber" | "tinNumber" | "pvNumber"
     >
   >
-
 export type SupplierUpdate = Partial<NewSupplier & { isDeleted: boolean }> & { id: string }

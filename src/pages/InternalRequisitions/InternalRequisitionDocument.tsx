@@ -1,6 +1,4 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
-
 import { formatDateTime, supplierAddress, supplierTelephone, type InternalRequisition } from "./types"
 
 // The printed internal requisition, ported point for point from the old system's (GP-System-Client/src/components/
@@ -14,7 +12,6 @@ import { formatDateTime, supplierAddress, supplierTelephone, type InternalRequis
 // - No MOQ column: minimum stock was removed. Its width went to Description, so the rows still fill the table.
 // Layout differences of the new react-pdf are made up for where marked (the header row wider than 100%, the fixed
 // footer). Checked against the old file (one- and two-page IRs): every text item at the same place, font and size.
-
 // The old formatDate: "10 Nov 26".
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", {
@@ -31,7 +28,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        {/* Info Header */}
         <View style={styles.infoHeader}>
           <View style={styles.header}>
             {/* The old letterhead logo, from public/. */}
@@ -54,7 +50,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
               </View>
             </View>
           </View>
-
           <View>
             <Text style={styles.title}>INTERNAL REQUISITION</Text>
             <View style={styles.row}>
@@ -79,8 +74,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
             </View>
           </View>
         </View>
-
-        {/* Main Table */}
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <Text style={[styles.headerCell, styles.col1]}>#</Text>
@@ -89,7 +82,6 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
             <Text style={[styles.headerCell, styles.col4]}>Order Qty</Text>
             <Text style={[styles.headerCell, styles.col5]}>Available Qty</Text>
           </View>
-
           {requisition.items.map((item, idx) => (
             <View style={styles.tableRow} wrap={false} key={item.id}>
               <Text style={[styles.tableCell, styles.col1]}>{idx + 1}</Text>
@@ -100,27 +92,19 @@ export function InternalRequisitionDocument({ requisition, countryName }: { requ
             </View>
           ))}
         </View>
-
         <Text style={{ fontSize: 8, marginTop: 5 }}>
           Created by: {createdBy} on {formatDateTime(requisition.createdAt)}
         </Text>
-
-        {/* Footer */}
         {/* `fixed` in the old file, but the old react-pdf printed this in-flow text once, where it falls (the last page);
             this one would repeat it on every page, so it isn't fixed here. */}
         <Text style={styles.footer}>
           This is a system generated document. Signature is not required.
         </Text>
-
-        {/* Page Number */}
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>
   )
 }
-
-// The PDF on the page and a download button. Loaded on its own (React.lazy), so the PDF library is only fetched when
-// an IR is opened.
 
 // Same names and values as the old irPdfGenerator.js styles, without fontWeight (the old react-pdf ignored it for the
 // built-in Helvetica, so the old PDFs have no bold text) and textOverflow (not a style here).

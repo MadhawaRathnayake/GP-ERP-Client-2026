@@ -4,7 +4,6 @@ import { useMemo } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
@@ -23,7 +22,6 @@ import { useProducts } from "@/pages/Products/api"
 import { lineAmounts } from "@/pages/MoneyDocuments/lineForm"
 import { useRepair } from "@/pages/Repairs/api"
 import { canInvoice } from "@/pages/Repairs/types"
-
 import { useCreateRepairInvoice } from "./api"
 import type { RepairInvoiceFields } from "./types"
 
@@ -55,20 +53,39 @@ export interface JobInfo {
   items: { model: string; serialNumber: string | null }[]
 }
 
+interface RepairInvoiceFormProps {
+  title: string
+  submitLabel: string
+  back: { to: string; label: string }
+  pending: boolean
+  job: JobInfo
+  initial: RepairInvoiceValues
+  // Edit saves only when something changed.
+  isEdit?: boolean
+  onSubmit: (fields: RepairInvoiceFields) => void
+}
+
 // Opened from a completed repair (?repairId=), by its Create invoice button. The repair page is where the button is,
 // so the user can also view repairs.
 export function CreateRepairInvoicePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
   const repairId = searchParams.get("repairId") ?? ""
+
   const repair = useRepair(repairId)
+
   const products = useProducts()
+
   const { data: settings } = useSettings()
+
   const createInvoice = useCreateRepairInvoice()
+
   const back = repairId ? { to: `/repairs/${repairId}`, label: repair.data?.repairNumber ?? "Repair" } : { to: "/repair-invoices", label: "Repair invoices" }
 
   // Say why before showing a form the server would refuse.
   const live = repair.data?.invoices.find((invoice) => !isCancelled(invoice.status))
+
   const blocked = (() => {
     if (!repairId) return <p className="text-sm text-muted-foreground">A repair invoice is made from its repair: open the completed repair and use Create invoice.</p>
     if (repair.isPending) return <PageLoader />
@@ -100,8 +117,11 @@ export function CreateRepairInvoicePage() {
   }
 
   const saved = repair.data
+
   const note = saved.repairReceivedNote
+
   const priceOf = (productId: string) => products.data?.find((product) => product.id === productId)?.price ?? 0
+
   return (
     <RepairInvoiceForm
       title={`Create invoice for repair ${saved.repairNumber}`}
@@ -140,32 +160,28 @@ export function CreateRepairInvoicePage() {
   )
 }
 
-interface RepairInvoiceFormProps {
-  title: string
-  submitLabel: string
-  back: { to: string; label: string }
-  pending: boolean
-  job: JobInfo
-  initial: RepairInvoiceValues
-  // Edit saves only when something changed.
-  isEdit?: boolean
-  onSubmit: (fields: RepairInvoiceFields) => void
-}
-
 // Shared by the create and edit pages. Saves a draft: its PDF is the customer's price, and it is finalized once paid.
 // The totals here are a preview; the server works out the saved ones.
 export function RepairInvoiceForm({ title, submitLabel, back, pending, job, initial, isEdit = false, onSubmit }: RepairInvoiceFormProps) {
   const format = useFormat()
   const can = useCan()
+
   // Without it the prices are the server's to keep (the product's, the repair's charge), so they aren't sent: a stale
   // product price in this browser can't then be refused as a change (plan D27).
   const mayChangePrices = can("REPAIR_INVOICES.CHANGE_PRICES")
+
   const { data: settings } = useSettings()
+
   const vatRate = settings?.vatRate ?? 0
+
   const form = useForm<RepairInvoiceValues>({ resolver: zodResolver(schema), defaultValues: initial })
+
   const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
+
   const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
+
   const lines = useWatch({ control: form.control, name: "lines" })
+
   const serviceCharge = useWatch({ control: form.control, name: "serviceCharge" })
 
   // A part is a line with no discount; the service charge is one more, of quantity 1 (the server's sums, the same way).
@@ -174,7 +190,9 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
       lineAmounts({ price: Number(price) || 0, quantity: String(quantity), specialPrice: "", discount: "", discountType: "fixed" }, vatRate)
     return { parts: lines.map((each) => line(each.unitPrice, each.quantity)), service: line(serviceCharge, 1) }
   }, [lines, serviceCharge, vatRate])
+
   const all = [...amounts.parts, amounts.service]
+
   const sum = (pick: (line: ReturnType<typeof lineAmounts>) => number) => all.reduce((total, line) => total + pick(line), 0)
 
   const submit = (values: RepairInvoiceValues) =>
@@ -205,7 +223,6 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
           disabled={pending || (isEdit && !form.formState.isDirty)}
         />
       </TopBarActions>
-
       <form id="repair-invoice-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <Card className="gap-0 divide-y py-0 shadow-card">
@@ -227,7 +244,6 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
               </ul>
             </div>
           </FormSection>
-
           <FormSection
             title="Customer"
             description={job.isNonGp ? "Bought elsewhere: pick the customer who pays, or create them first." : "Who pays: the item's owner by default."}
@@ -258,7 +274,6 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
               </div>
             )}
           </FormSection>
-
           <FormSection title="Payment" description="It is invoiced once paid." icon={BanknoteIcon} tone="teal">
             <FormField
               control={form.control}
@@ -332,7 +347,6 @@ export function RepairInvoiceForm({ title, submitLabel, back, pending, job, init
               )}
             />
           </FormSection>
-
           <section className="space-y-4 p-5">
             <div className="flex items-start gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-3/18 text-chart-3">

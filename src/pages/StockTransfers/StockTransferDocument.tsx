@@ -1,8 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { formatDateTime } from "@/pages/InternalRequisitions/types"
 import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-
 import { statusLabels, type StockTransfer } from "./types"
 
 // The printed stock transfer, which travels with the goods. New (the old system had none), so it follows the printed
@@ -18,6 +16,7 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
     ["Branch", branch],
     ["Status", statusLabels[transfer.status]],
   ]
+
   const moves = [
     ...transfer.shipments.map((shipment) => `Shipment ${shipment.shipmentNo}: ${formatDateTime(shipment.createdAt)}${shipment.creator ? ` by ${shipment.creator.name}` : ""}`),
     ...transfer.receipts.map((receipt) => `Receipt ${receipt.receiptNo}: ${formatDateTime(receipt.createdAt)}${receipt.creator ? ` by ${receipt.creator.name}` : ""}`),
@@ -36,7 +35,6 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
               ))}
             </View>
           </View>
-
           <View>
             <Text style={styles.title}>STOCK TRANSFER</Text>
             {infoRows.map(([label, value]) => (
@@ -47,7 +45,6 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
             ))}
           </View>
         </View>
-
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <Text style={[styles.headerCell, styles.col1]}>Item Code</Text>
@@ -56,7 +53,6 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
             <Text style={[styles.headerCell, styles.col3]}>Sent</Text>
             <Text style={[styles.headerCell, styles.col3]}>Received</Text>
           </View>
-
           {transfer.items.map((item) => (
             <View style={styles.tableRow} wrap={false} key={item.id}>
               <Text style={[styles.tableCell, styles.col1, { textAlign: "left" }]}>{item.product.sku}</Text>
@@ -70,18 +66,15 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
             </View>
           ))}
         </View>
-
         {transfer.remarks && <Text style={styles.note}>Remarks: {transfer.remarks}</Text>}
         <Text style={styles.note}>
           Created by: {transfer.creator?.name} on {formatDateTime(transfer.createdAt)}
         </Text>
         {moves.length > 0 && <Text style={{ fontSize: 8 }}>{moves.join("   ")}</Text>}
-
         <View style={styles.signatures}>
           <Text style={styles.signature}>Sent by ({from})</Text>
           <Text style={styles.signature}>Received by ({to})</Text>
         </View>
-
         <Text style={styles.footer}>This is a system generated document.</Text>
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>

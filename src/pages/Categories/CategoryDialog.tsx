@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,7 +15,6 @@ import {
 } from "@/components/ui/dialog"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-
 import { useCreateCategory, useUpdateCategory } from "./api"
 import type { Category } from "./types"
 
@@ -33,7 +31,6 @@ interface CategoryDialogProps {
   trigger: ReactNode
 }
 
-// Create or edit a category in a pop-up.
 export function CategoryDialog({ category, trigger }: CategoryDialogProps) {
   const [open, setOpen] = useState(false)
   const createCategory = useCreateCategory()

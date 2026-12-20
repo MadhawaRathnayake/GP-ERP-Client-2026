@@ -3,13 +3,11 @@ import { CheckIcon } from "lucide-react"
 import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-
 import { useRoles, useUpdateUserDropdown, useUserDropdowns, useUsers } from "./api"
 import type { Role, User, UserDropdown } from "./types"
 
@@ -19,12 +17,12 @@ const schema = z.object({
   roleIds: z.array(z.string()),
 })
 
-type DropdownValues = z.infer<typeof schema>
-
 const sources = [
   { value: "users", label: "Pick people" },
   { value: "roles", label: "Pick roles" },
 ] as const
+
+type DropdownValues = z.infer<typeof schema>
 
 // Shown on the admin screen with DROPDOWNS.VIEW; saving needs DROPDOWNS.EDIT.
 export function DropdownsCard() {
@@ -39,9 +37,11 @@ export function DropdownsCard() {
       </p>
     )
   }
+
   if (dropdowns.isPending || users.isPending || roles.isPending) {
     return <p className="text-sm text-muted-foreground">Loading dropdowns…</p>
   }
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -67,19 +67,25 @@ function DropdownForm({ dropdown, users, roles }: { dropdown: UserDropdown; user
   const [source, userIds, roleIds] = useWatch({ control: form.control, name: ["source", "userIds", "roleIds"] })
 
   const activeUsers = users.filter((user) => !user.isDeleted)
+
   const offered =
     source === "users"
       ? activeUsers.filter((user) => userIds.includes(user.id))
       : activeUsers.filter((user) => roleIds.includes(user.roleId))
+
   const search = filter.trim().toLowerCase()
+
   const options =
     source === "users"
       ? activeUsers
           .filter((user) => !search || `${user.name} ${user.roleName}`.toLowerCase().includes(search))
           .map((user) => ({ id: user.id, label: user.name, note: user.roleName }))
       : roles.map((role) => ({ id: role.id, label: role.name, note: undefined }))
+
   const picked = source === "users" ? userIds : roleIds
+
   const field = source === "users" ? "userIds" : "roleIds"
+
   const toggle = (id: string) =>
     form.setValue(field, picked.includes(id) ? picked.filter((one) => one !== id) : [...picked, id], {
       shouldDirty: true,
@@ -127,7 +133,6 @@ function DropdownForm({ dropdown, users, roles }: { dropdown: UserDropdown; user
               ))}
             </div>
           </div>
-
           <div className="space-y-3 border-t px-5 py-4">
             {source === "users" && (
               <Input
@@ -163,7 +168,6 @@ function DropdownForm({ dropdown, users, roles }: { dropdown: UserDropdown; user
             </div>
           </div>
         </fieldset>
-
         {canEdit && form.formState.isDirty && (
           <div className="flex items-center justify-end gap-2 border-t px-5 py-3">
             <Button type="button" variant="ghost" onClick={() => form.reset()} disabled={updateDropdown.isPending}>

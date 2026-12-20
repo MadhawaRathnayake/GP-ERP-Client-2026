@@ -16,7 +16,9 @@ export const statusLabels: Record<PurchaseOrderStatus, string> = {
 }
 
 export const isCancelled = (status: PurchaseOrderStatus) => status === "cancelled" || status === "cancelledAfterApproved"
+
 export const isEditable = (status: PurchaseOrderStatus) => status === "pending" || status === "rejected"
+
 // The printed PO shows who approved it, so it's printed once approved, as in the old system.
 export const isPrintable = (status: PurchaseOrderStatus) => status === "approved" || status === "completed"
 
@@ -30,6 +32,7 @@ export const company = [
   "info@gundapower.com",
   "www.gundapower.com",
 ]
+
 export const deliverTo = ["Gunda Power (Pvt) Ltd", "184, Buthgamuwa Road", "Rajagiriya", "+94761399061"]
 
 interface Person {
@@ -111,5 +114,4 @@ export interface PurchaseOrderFields {
 
 // A pending IR is approved by this save (needs INTERNAL_REQUISITIONS.APPROVE too).
 export type NewPurchaseOrder = PurchaseOrderFields & { internalRequisitionId: number }
-
 export type PurchaseOrderUpdate = Partial<PurchaseOrderFields> & { id: number }

@@ -21,7 +21,6 @@ export type QuotationStatus =
   | "paymentConfirmed"
   | "invoiceCreated"
   | "autoCancelled"
-
 // The statuses a user can set.
 export type SettableStatus = Extract<QuotationStatus, "active" | "cancelled" | "creditConfirmed" | "paymentConfirmed">
 
@@ -30,7 +29,6 @@ export const isCancelled = (status: QuotationStatus) =>
   status === "cancelledAfterCredit" ||
   status === "cancelledAfterPayment" ||
   status === "autoCancelled"
-
 
 // percentage = % of the line subtotal; fixed = an amount off the whole line, not per unit.
 export type DiscountType = "none" | "percentage" | "fixed"

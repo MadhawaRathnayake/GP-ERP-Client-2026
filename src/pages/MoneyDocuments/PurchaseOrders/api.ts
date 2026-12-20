@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-
 import type { NewPurchaseOrder, PurchaseOrder, PurchaseOrderSummary, PurchaseOrderUpdate } from "./types"
 
 // The list's window, without lines: the purchase orders made in the last 3 months and every older one pending, or approved with goods still to arrive, so
@@ -15,37 +13,44 @@ export function fetchPurchaseOrders(): Promise<PurchaseOrderSummary[]> {
 
 export async function fetchPurchaseOrder(id: string): Promise<PurchaseOrder> {
   const { data } = await http.get<PurchaseOrder>(`/purchase-orders/${id}`)
+
   return data
 }
 
 export async function createPurchaseOrder(body: NewPurchaseOrder): Promise<PurchaseOrder> {
   const { data } = await http.post<PurchaseOrder>("/purchase-orders", body)
+
   return data
 }
 
 export async function updatePurchaseOrder({ id, ...changes }: PurchaseOrderUpdate): Promise<PurchaseOrder> {
   const { data } = await http.patch<PurchaseOrder>(`/purchase-orders/${id}`, changes)
+
   return data
 }
 
 export async function approvePurchaseOrder(id: number): Promise<PurchaseOrder> {
   const { data } = await http.post<PurchaseOrder>(`/purchase-orders/${id}/approve`)
+
   return data
 }
 
 export async function rejectPurchaseOrder({ id, reason }: { id: number; reason: string }): Promise<PurchaseOrder> {
   const { data } = await http.post<PurchaseOrder>(`/purchase-orders/${id}/reject`, { reason })
+
   return data
 }
 
 export async function cancelPurchaseOrder({ id, reason }: { id: number; reason: string }): Promise<PurchaseOrder> {
   const { data } = await http.post<PurchaseOrder>(`/purchase-orders/${id}/cancel`, { reason })
+
   return data
 }
 
 // The newest 100, to catch up on changes the live stream may have missed (./live.ts).
 export async function fetchRecentPurchaseOrders(): Promise<PurchaseOrderSummary[]> {
   const { data } = await http.get<{ data: PurchaseOrderSummary[] }>("/purchase-orders", { params: { page: 1, limit: 100 } })
+
   return data.data
 }
 
@@ -53,18 +58,21 @@ export async function fetchRecentPurchaseOrders(): Promise<PurchaseOrderSummary[
 // (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
 export async function searchPurchaseOrders(params: { q: string; limit?: number }) {
   const { data } = await http.get<{ data: PurchaseOrderSummary[]; total: number }>("/purchase-orders", { params: { limit: 250, ...params } })
+
   return data
 }
 
 // How many there are in all (not deleted), for "1,318 of 28,585 …".
 export async function fetchPurchaseOrderCount(): Promise<number> {
   const { data } = await http.get<{ total: number }>("/purchase-orders", { params: { limit: 1 } })
+
   return data.total
 }
 
 // The rows of the purchase orders a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchPurchaseOrdersByIds(ids: number[]): Promise<PurchaseOrderSummary[]> {
   const { data } = await http.get<PurchaseOrderSummary[]>("/purchase-orders/by-ids", { params: { ids: ids.join(",") } })
+
   return data
 }
 
@@ -100,6 +108,7 @@ export function usePurchaseOrder(id: string) {
 
 export function useCreatePurchaseOrder() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createPurchaseOrder,
     onSuccess: (order) => {
@@ -119,6 +128,7 @@ export function useCreatePurchaseOrder() {
 
 export function useUpdatePurchaseOrder() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updatePurchaseOrder,
     onSuccess: (order) => {
@@ -138,6 +148,7 @@ export function useUpdatePurchaseOrder() {
 
 export function useApprovePurchaseOrder() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: approvePurchaseOrder,
     onSuccess: (order) => {
@@ -157,6 +168,7 @@ export function useApprovePurchaseOrder() {
 
 export function useRejectPurchaseOrder() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: rejectPurchaseOrder,
     onSuccess: (order) => {
@@ -176,6 +188,7 @@ export function useRejectPurchaseOrder() {
 
 export function useCancelPurchaseOrder() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: cancelPurchaseOrder,
     onSuccess: (order) => {

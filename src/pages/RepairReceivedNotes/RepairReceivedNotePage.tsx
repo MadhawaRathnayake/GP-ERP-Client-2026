@@ -1,10 +1,9 @@
-import { BanIcon, HammerIcon, HistoryIcon, PencilIcon, RotateCcwIcon, WrenchIcon } from "lucide-react"
+import { BanIcon, HammerIcon, PencilIcon, RotateCcwIcon, WrenchIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
-import { DetailCard, DetailSkeleton } from "@/components/DetailCard"
+import { DetailSkeleton } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
 import { LifecycleBar } from "@/components/LifecycleBar"
 import { QueryError } from "@/components/StatusView"
@@ -14,11 +13,11 @@ import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ReasonButton } from "@/components/ReasonButton"
 import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
-
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { useCancelRepairReceivedNote, useConfirmRepair, useRepairReceivedNote, useReopenRepairReceivedNote } from "./api"
+import { JobHistoryCard } from "./JobHistoryCard"
 import {
   canCreateRepair,
   customerNameOf,
@@ -26,20 +25,22 @@ import {
   isConfirmable,
   isEditable,
   isReopenable,
-  jobActionLabels,
   jobLifecycle,
   statusLabels,
-  type RepairJobEvent,
   type RepairReceivedNote,
 } from "./types"
 
+// Same colours as the status pill.
+function statusBand(status: RepairReceivedNote["status"]) {
+  if (status === "cancelled") return "bg-destructive"
+  if (status === "received") return "bg-status-open"
+  return "bg-status-confirmed"
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -75,14 +76,20 @@ export function RepairReceivedNotePage() {
   }
 
   const { status, repairReceivedNoteNumber: number } = note
+
   const customerName = customerNameOf(note)
+
   // Today in the company's timezone, as YYYY-MM-DD like a warranty end.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone })
+
   const inWarranty = note.items.filter((item) => item.serialItem?.warrantyEndsAt && item.serialItem.warrantyEndsAt >= today).length
+
   const customerAddress = note.customer
     ? [note.customer.houseNumber, note.customer.street, note.customer.city, note.customer.district].filter(Boolean).join(", ")
     : ""
+
   const observations = note.initialObservations?.split("\n").filter((line) => line.trim()) ?? []
+
   // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
   const when = (at: string, by: { name: string } | null) => `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}`
 
@@ -140,7 +147,6 @@ export function RepairReceivedNotePage() {
           }
         />
       </TopBarActions>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Repair received note {number}</h1>
         <div className="flex flex-wrap gap-2">
@@ -150,16 +156,13 @@ export function RepairReceivedNotePage() {
           </StatusPill>
         </div>
       </div>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={jobLifecycle({ ...note, receivedBy: note.receivedBy.name })} label={statusLabels[status]} />
       </Card>
-
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand(status))}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -241,7 +244,6 @@ export function RepairReceivedNotePage() {
                 )}
               </div>
             </div>
-
             {/* The printed note's items, with each unit's warranty besides. Only this table scrolls sideways on a phone. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[48rem] border-y text-xs">
@@ -294,7 +296,6 @@ export function RepairReceivedNotePage() {
                 </tbody>
               </table>
             </div>
-
             <div className="space-y-1 text-xs">
               <p className="font-semibold">Initial Observations</p>
               {observations.length > 0 ? (
@@ -306,7 +307,6 @@ export function RepairReceivedNotePage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed note leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -327,35 +327,8 @@ export function RepairReceivedNotePage() {
           {status === "cancelled" && <Info label="Reason the job was cancelled">{note.cancelReason}</Info>}
         </dl>
       </Card>
-
       <JobHistoryCard events={note.events} />
     </div>
-  )
-}
-
-// The repair job's history (plan D20), newest first: each step, who and when, and why for reopening and cancelling.
-// Shown on the note's page and its repair's page.
-export function JobHistoryCard({ events }: { events: RepairJobEvent[] }) {
-  const format = useFormat()
-  return (
-    <DetailCard title="History" icon={HistoryIcon} tone="amber" single>
-      {events.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
-      ) : (
-        <ol className="space-y-3">
-          {events.toReversed().map((event) => (
-            <li key={event.id} className="text-sm">
-              <p className="font-medium">{jobActionLabels[event.action]}</p>
-              <p className="text-xs text-muted-foreground">
-                {format.dateTime(event.createdAt)}
-                {event.creator && ` by ${event.creator.name}`}
-              </p>
-              {event.reason && <p className="mt-0.5 whitespace-pre-line">{event.reason}</p>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </DetailCard>
   )
 }
 
@@ -370,6 +343,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
 
 function Phones({ phones }: { phones: string[] }) {
   if (phones.length === 0) return null
+
   return (
     <p>
       {phones.map((phone, index) => (
@@ -386,6 +360,7 @@ function Phones({ phones }: { phones: string[] }) {
 
 function Email({ email }: { email: string | null }) {
   if (!email) return null
+
   return (
     <p>
       <a href={`mailto:${email}`} className="text-primary hover:underline">
@@ -393,11 +368,4 @@ function Email({ email }: { email: string | null }) {
       </a>
     </p>
   )
-}
-
-// Same colours as the status pill.
-function statusBand(status: RepairReceivedNote["status"]) {
-  if (status === "cancelled") return "bg-destructive"
-  if (status === "received") return "bg-status-open"
-  return "bg-status-confirmed"
 }

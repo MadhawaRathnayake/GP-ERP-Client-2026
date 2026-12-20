@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { http } from "@/lib/http"
-
 import type { Accessory, AccessoryUpdate, NewAccessory, ProductAccessory } from "./types"
 
 // Not paginated. Includes deleted ones, so they can be restored and old serials still show their name.
@@ -49,6 +47,7 @@ export function useAccessories(enabled = true) {
 
 export function useCreateAccessory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createAccessory,
     onSuccess: (accessory) => {
@@ -63,6 +62,7 @@ export function useCreateAccessory() {
 
 export function useUpdateAccessory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateAccessory,
     onSuccess: (accessory) => {
@@ -77,6 +77,7 @@ export function useUpdateAccessory() {
 
 export function useDeleteAccessory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteAccessory,
     onSuccess: () => {
@@ -99,6 +100,7 @@ export function useProductAccessories(productId: string, enabled = true) {
 
 export function useSetProductAccessories() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: setProductAccessories,
     onSuccess: (_, { productId }) => {

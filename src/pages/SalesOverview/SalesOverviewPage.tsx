@@ -1,6 +1,5 @@
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { Empty } from "@/components/DetailCard"
@@ -13,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { isCancelled as isInvoiceCancelled } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useSalesOrders } from "./api"
 import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type SalesOrderSummary } from "./types"
 
@@ -24,9 +22,13 @@ const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 export function SalesOverviewPage() {
   const format = useFormat()
   const list = useListParams()
+
   const sort = list.choice("sort", sortLabels, "order")
+
   const show = list.choice("show", showLabels, "all")
+
   const branch = useBranchFilter()
+
   const orders = useSalesOrders({
     q: list.search,
     sort,
@@ -130,14 +132,12 @@ export function SalesOverviewPage() {
       <TopBarActions>
         <SearchInput placeholder="Number, customer, date, amount…" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Sales overview</h1>
         <p className="text-sm text-muted-foreground">
           Every sale from quotation to delivery, one line each, with where it is now.
         </p>
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Show">
           {Object.entries(showLabels).map(([value, label]) => (
@@ -172,7 +172,6 @@ export function SalesOverviewPage() {
         </Select>
         <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
-
       <PagedList
         query={orders}
         params={list}

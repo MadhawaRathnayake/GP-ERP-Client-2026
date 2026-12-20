@@ -1,12 +1,10 @@
 import { useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { InvoiceUnitsScanner } from "@/pages/MoneyDocuments/Invoices/InvoiceUnitsScanner"
 import { invoiceNumberOf } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useReleaseWarrantyInvoiceSerial, useScanWarrantyInvoiceSerial, useWarrantyInvoice } from "./api"
 
 // The warehouse scans the replacement units on its phone (Zebra TC21), as on a sales invoice.
@@ -17,9 +15,11 @@ export function WarrantyInvoiceSerialsPage() {
   const release = useReleaseWarrantyInvoiceSerial()
 
   if (isPending) return <PageLoader />
+
   if (isError) return <QueryError error={error} />
 
   const number = invoiceNumberOf(invoice)
+
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <TopBarActions>

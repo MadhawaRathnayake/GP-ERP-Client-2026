@@ -1,7 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -12,7 +11,6 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoicesPage"
 import { invoiceNumberOf, statusLabels } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useWarrantyInvoiceCount, useWarrantyInvoiceSearch, useWarrantyInvoices } from "./api"
 import type { WarrantyInvoiceSummary } from "./types"
 
@@ -26,7 +24,6 @@ export function WarrantyInvoicesPage() {
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useWarrantyInvoiceSearch(advanced.query, { limit: advanced.limit })
-
   // The faulty unit's model and serial are a searchable column, so a serial typed in the box finds its claim's invoice.
   const columns = useMemo(
     () =>
@@ -88,12 +85,10 @@ export function WarrantyInvoicesPage() {
         <BranchFilter filter={branch} />
         <ListWindowInfo loaded={invoices.data?.length} total={count.data} label="warranty invoices" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Warranty invoices</h1>
         <p className="text-sm text-muted-foreground">Replacement units issued for confirmed warranty claims, and any fee.</p>
       </div>
-
       <DataGrid
         columns={columns}
         query={invoices}

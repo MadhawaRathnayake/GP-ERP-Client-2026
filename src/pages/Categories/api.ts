@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { http } from "@/lib/http"
-
 import type { Category, CategoryUpdate, NewCategory } from "./types"
 
 // Not paginated. Includes deleted categories, so they can be restored and old products still show their name.
@@ -32,6 +30,7 @@ export function useCategories() {
 
 export function useCreateCategory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createCategory,
     onSuccess: (category) => {
@@ -46,6 +45,7 @@ export function useCreateCategory() {
 
 export function useUpdateCategory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateCategory,
     onSuccess: (category) => {
@@ -60,6 +60,7 @@ export function useUpdateCategory() {
 
 export function useDeleteCategory() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteCategory,
     onSuccess: () => {

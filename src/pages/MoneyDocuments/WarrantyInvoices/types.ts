@@ -139,7 +139,6 @@ export type WarrantyInvoiceUpdate = Partial<WarrantyInvoiceFields> & { id: numbe
 // ─── The replacement unit's warranty (D24) ───
 // The server decides (lineWarranty, warrantyEnd in warranty-invoices.rules.ts); these mirror it so the form can say,
 // before saving, which choices can be had and when each would end. Dates are "YYYY-MM-DD" days in the company's timezone.
-
 export const warrantyChoiceLabels: Record<WarrantyChoice, string> = {
   rest: "Rest of the original warranty",
   full: "A new full warranty",
@@ -160,6 +159,7 @@ export interface WarrantyFacts {
 }
 
 /** Why `choice` can't be had, in words; null when it can. Other and none also need a reason, asked for by the form. */
+
 export function unavailableBecause(choice: WarrantyChoice, facts: WarrantyFacts, formatDate: (day: string) => string): string | null {
   if (choice === "rest") {
     if (facts.faultyEndsAt === null) return "No Gunda Power sale with a warranty for this unit"
@@ -171,6 +171,7 @@ export function unavailableBecause(choice: WarrantyChoice, facts: WarrantyFacts,
 }
 
 /** When the new unit's warranty would end if finalized today; null for none (and other without months). */
+
 export function warrantyEndPreview(warranty: LineWarranty, facts: WarrantyFacts): string | null {
   switch (warranty.choice) {
     case "rest":
@@ -188,6 +189,7 @@ export function warrantyEndPreview(warranty: LineWarranty, facts: WarrantyFacts)
  * The day `months` later; a day the month doesn't have becomes its last (31 Jan + 1 month → 28/29 Feb), as the server's
  * addMonths.
  */
+
 export function addMonths(day: string, months: number): string {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number]
   const target = new Date(Date.UTC(year, month - 1 + months, 1))
@@ -197,6 +199,7 @@ export function addMonths(day: string, months: number): string {
 }
 
 /** Whole months from `from` to `to` (0 when `to` is earlier). */
+
 export function monthsBetween(from: string, to: string): number {
   if (to <= from) return 0
   const [fromYear, fromMonth] = from.split("-").map(Number) as [number, number]
@@ -206,6 +209,7 @@ export function monthsBetween(from: string, to: string): number {
 }
 
 /** A saved line's warranty in words, for the page and the PDF: "A new full warranty of 10 years", "6 months (reason)". */
+
 export function lineWarrantyWords(line: Pick<InvoiceItem, "warrantyChoice" | "warrantyMonths" | "warrantyReason">): string {
   switch (line.warrantyChoice) {
     case "rest":
@@ -225,6 +229,7 @@ export function lineWarrantyWords(line: Pick<InvoiceItem, "warrantyChoice" | "wa
 export const dayIn = (iso: string, timeZone: string | undefined) => new Date(iso).toLocaleDateString("en-CA", { timeZone })
 
 /** "4 years 9 months", "1 year", "3 months"; "less than a month" for 0. */
+
 export function durationWords(months: number): string {
   if (months <= 0) return "less than a month"
   const years = Math.floor(months / 12)
@@ -237,6 +242,7 @@ export function durationWords(months: number): string {
  * The rest choice's sum (D24): the faulty unit's warranty, how much of it is used and how much is left today, in whole
  * months. Left is the total less used, so the two add up to the warranty (the exact end date is shown beside them).
  */
+
 export function restOfWarranty(soldOn: string, endsAt: string, today: string) {
   const total = monthsBetween(soldOn, endsAt)
   const used = Math.min(monthsBetween(soldOn, today), total)

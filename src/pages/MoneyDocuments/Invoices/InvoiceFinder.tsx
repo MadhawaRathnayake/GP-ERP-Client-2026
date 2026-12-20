@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { CheckIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useState, type FormEvent, type ReactNode } from "react"
-
 import { useFormat, useSettings } from "@/app/settings"
 import { StatusPill } from "@/components/StatusPill"
 import { Button } from "@/components/ui/button"
@@ -10,7 +9,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-
 import { findInvoices, useInvoiceFinder } from "./api"
 import { typeLabels, type FoundInvoice, type FoundInvoiceLine, type FoundUnit, type InvoiceFinderParams, type InvoicePick } from "./types"
 
@@ -18,11 +16,9 @@ import { typeLabels, type FoundInvoice, type FoundInvoiceLine, type FoundUnit, t
 // the old system's too). InvoiceLookup is the quick box: one exact number, usually a scanned serial. InvoiceFinderDialog
 // is Advanced search: any details together, and a card per matching invoice to pick the item from. Used by the screens
 // that take an item back (repair received notes); the server lets in their permissions (invoices.find.ts).
-
 const MIN_TEXT = 3
 
 // ─── Quick lookup ───
-
 interface InvoiceLookupProps {
   onPick: (pick: InvoicePick) => void
 }
@@ -113,7 +109,6 @@ function onlyMatchedUnit(invoice: FoundInvoice): InvoicePick | null {
 }
 
 // ─── Advanced search ───
-
 interface InvoiceFinderDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -140,6 +135,7 @@ export function InvoiceFinderDialog({ open, onOpenChange, initial, onPick }: Inv
 }
 
 const emptyFields = { number: "", customer: "", product: "", from: "", to: "", amount: "" }
+
 type Fields = typeof emptyFields
 
 function FinderBody({ initial, onPick }: { initial: InvoiceFinderParams | null; onPick: (pick: InvoicePick) => void }) {
@@ -188,7 +184,6 @@ function FinderBody({ initial, onPick }: { initial: InvoiceFinderParams | null; 
         </FinderField>
         {problem && <p className="text-sm text-destructive sm:col-span-6">{problem}</p>}
       </form>
-
       <div className="min-h-0 space-y-3 overflow-auto">
         {params === null ? null : results.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
@@ -244,10 +239,10 @@ function paramsOf(fields: Fields): InvoiceFinderParams | string {
 }
 
 // ─── An invoice's card ───
-
 function FoundInvoiceCard({ invoice, onPick }: { invoice: FoundInvoice; onPick: (pick: InvoicePick) => void }) {
   const format = useFormat()
   const branchName = useBranchName(invoice.branchId)
+
   const { deliveryNote } = invoice
 
   return (
@@ -309,8 +304,10 @@ function FoundInvoiceCard({ invoice, onPick }: { invoice: FoundInvoice; onPick: 
 function FoundLine({ line, onPick }: { line: FoundInvoiceLine; onPick: (unit: FoundUnit | null) => void }) {
   const format = useFormat()
   const { data: settings } = useSettings()
+
   // Today in the company's timezone, as YYYY-MM-DD like the warranty end.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone })
+
   const hidden = line.unitCount - line.units.length
 
   return (

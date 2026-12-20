@@ -1,12 +1,10 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon } from "lucide-react"
 import { useMemo, useState, type ComponentProps } from "react"
-
 import type { GridFeatures } from "@/components/DataGrid"
 import { PickerDialog, PickerField } from "@/components/PickerDialog"
 import { StatusPill } from "@/components/StatusPill"
 import { Button } from "@/components/ui/button"
-
 import { useCustomers } from "./api"
 import type { CustomerRow } from "./types"
 
@@ -60,6 +58,7 @@ export function CustomerPicker({ value, onChange, saved, ...fieldProps }: Custom
   const customers = useCustomers()
   const [open, setOpen] = useState(false)
   const active = useMemo(() => customers.data?.filter((customer) => !customer.isDeleted), [customers.data])
+
   const chosen = customers.data?.find((customer) => customer.id === value) ?? (saved?.id === value ? saved : undefined)
 
   return (

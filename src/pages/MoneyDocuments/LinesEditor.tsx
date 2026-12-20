@@ -1,7 +1,6 @@
 import { PackageIcon, PlusIcon, XIcon } from "lucide-react"
 import { Fragment, useState } from "react"
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
-
 import { useFormat } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
 import { Button } from "@/components/ui/button"
@@ -12,7 +11,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { warrantyLabel, type ProductRow } from "@/pages/Products/types"
-
 import { LineBreakdown } from "./LineBreakdown"
 import { fillable, newLine, plainAmount, withCommas, type FormLine } from "./lineForm"
 import { fromCents, type Preview } from "./preview"
@@ -44,6 +42,7 @@ export function LinesEditor({ preview, productsById, savedImage, quotedPrice, sh
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const [pickerOpen, setPickerOpen] = useState(false)
+
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   const addProduct = (product: ProductRow) => {

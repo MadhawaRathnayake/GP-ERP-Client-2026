@@ -3,11 +3,9 @@ import { expect, request, type Page } from "@playwright/test"
 // The Super Admin tests: docs/use-cases.md, section 1 (SA-1 … SA-14). They run against the test database only, and
 // only add or change records; nothing is deleted.
 export const superAdminState = "e2e/.auth/superAdmin.json"
-
 // The branches every later step uses (docs/use-cases.md, "Shared test set-up"), made once and reused by every run.
 export const BRANCH_A = "Kandy Branch"
 export const BRANCH_B = "Kurunegala Branch"
-
 // Real-looking names for what a test makes (branches, people), so the data left after a run reads like the company's own. Each run takes
 // the first one not used yet; once a list is used up, a number is added ("Galle Branch 2").
 const towns = ["Galle", "Matara", "Negombo", "Jaffna", "Anuradhapura", "Ratnapura", "Badulla", "Trincomalee",
@@ -17,6 +15,7 @@ const firstNames = ["Nuwan", "Kavindi", "Sahan", "Dulani", "Isuru", "Madhavi", "
   "Upeksha", "Gihan", "Hiruni", "Prasad", "Sewwandi", "Yasith", "Dilini", "Mahesh", "Tharushi", "Kalana", "Piumi"]
 const surnames = ["Wijeratne", "Ranasinghe", "Kodikara", "Abeywickrama", "Munasinghe", "Ariyaratne", "Seneviratne",
   "Jayasuriya", "Dharmasena", "Wanigasekara", "Atapattu", "Gamage", "Hewage", "Premadasa", "Illangakoon"]
+
 const people = surnames.flatMap((surname) => firstNames.map((first) => `${first} ${surname}`))
 
 function firstUnused(candidates: string[], taken: string[]) {
@@ -120,7 +119,9 @@ export async function openAdmin(page: Page, section: string) {
 // Picks an option in a labelled shadcn Select. Branch options start with their code ("02 Kandy Branch").
 export async function choose(page: Page, label: string, option: string) {
   const escaped = option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  await page.getByLabel(label).click()
+  // In a dialog, its own field: the Admin page has Role and Branch filters with the same labels behind it.
+  const dialog = page.getByRole("dialog")
+  await ((await dialog.count()) ? dialog : page).getByLabel(label).click()
   await page.getByRole("option", { name: new RegExp(`^(\\d+ )?${escaped}$`) }).click()
 }
 

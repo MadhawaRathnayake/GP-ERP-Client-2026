@@ -1,6 +1,4 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
-
 import { type DocumentCustomer, type Quotation } from "./types"
 
 // The printed quotation, ported point for point from the old system's PDF (GP-System-Client/src/components/
@@ -11,8 +9,6 @@ import { type DocumentCustomer, type Quotation } from "./types"
 // old hard-coded "Suntree DC & AC cables" warranty line. A service quotation prints the old service layout: the
 // received-items table (# / SKU / Model / Category / Serial Number) and a Service Charge / VAT / Total summary. The items
 // come from the repair received note, and the Repairs module isn't built yet, so for now only the table's header prints.
-
-
 // Company details, as hard-coded in the old system (the quotation page shows them too).
 const sender = {
   address: "184, Buthgamuwa Road",
@@ -51,8 +47,8 @@ const bankAccounts = [
   "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
   "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
 ]
-const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
 
+const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
 
 // 1234.5 → "1,234.50"
 const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
@@ -60,12 +56,14 @@ const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(
 // "2026-11-04" → "11/04/2026"
 const formatDate = (day: string) => {
   const [year, month, date] = day.split("-")
+
   return `${month}/${date}/${year}`
 }
 
 // The old address was one line, with the country's name added; the page passes "" for the company's own country (useAddressCountry).
 function documentAddress(customer: DocumentCustomer, countryName: string) {
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
+
   return [address, countryName].filter(Boolean).join(", ")
 }
 
@@ -77,12 +75,18 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
   const { customer, items } = quotation
   const isVatApplicable = quotation.quotationDate >= VAT_FROM
   const vatNumber = (isVatApplicable && customer.vatNumber) || "-"
+
   const hasDiscounts = items.some((item) => item.discountType !== "none")
+
   const descCol = hasDiscounts ? styles.qCol2 : styles.qCol2Wide
+
   const amountCol = hasDiscounts ? styles.qCol8 : styles.qCol8Wide
+
   const summaryLabelWidth = hasDiscounts ? "74%" : "66%"
+
   // The old Subtotal is the lines after their discounts, before VAT.
   const afterDiscounts = quotation.subtotal - quotation.discountTotal
+
   // Lines can have different rates (a product's own rate), so every rate on the quotation is named.
   const vatRate = [...new Set(items.map((item) => item.taxRate))].join("% / ")
 
@@ -104,8 +108,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
           {/* The old letterhead logo, from public/ (PNG: the PDF can't draw the app's WebP logo). */}
           <Image src="/document-logo.png" />
         </View>
-
-        {/* Sender & Receiver Info */}
         <View style={styles.infoHeader}>
           <View>
             <View style={styles.sender}>
@@ -116,7 +118,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               <Text>{sender.tel}</Text>
               <Text>{sender.web}</Text>
             </View>
-
             <View>
               <Text style={{ fontSize: 9, marginTop: 15, marginBottom: 5 }}>Bill To:</Text>
               <View style={styles.customerInfo}>
@@ -130,8 +131,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               </View>
             </View>
           </View>
-
-          {/* Quotation Info */}
           <View style={{ marginTop: -40 }}>
             <Text style={{ marginBottom: 5, fontSize: 15 }}>QUOTATION</Text>
             <View style={styles.row}>
@@ -156,8 +155,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
             </View>
           </View>
         </View>
-
-        {/* Main Part */}
         <View style={styles.table}>
           <View style={[styles.tableHeader, styles.quoteTable]}>
             <Text style={[styles.headerCell, styles.qCol1]}>#</Text>
@@ -168,7 +165,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
             {hasDiscounts && <Text style={[styles.headerCell, styles.qCol7]}>Total Discount (LKR)</Text>}
             <Text style={[styles.headerCell, amountCol, { borderRightWidth: 0 }]}>Amount (LKR)</Text>
           </View>
-
           {items.map((item, index) => {
             const imageSrc = drawableImage(item.product.imageUrl)
             return (
@@ -197,7 +193,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               </View>
             )
           })}
-
           {items.length > 0 &&
             (isVatApplicable ? (
               <View>
@@ -218,8 +213,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               </View>
             ))}
         </View>
-
-        {/* Conditions & Notes */}
         <View style={styles.notes}>
           <View>
             <View wrap={false}>
@@ -231,7 +224,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
                 </Text>
               ))}
             </View>
-
             <View wrap={false}>
               <Text style={[styles.h2, { marginTop: 10 }]}>Terms and Conditions: Payment</Text>
               {paymentTerms.map((line) => (
@@ -240,7 +232,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
                 </Text>
               ))}
             </View>
-
             <View wrap={false}>
               <Text style={[styles.h2, { marginTop: 10 }]}>Banking Information</Text>
               {bankAccounts.map((line) => (
@@ -250,7 +241,6 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
               ))}
               <Text>{lastBankAccount}</Text>
             </View>
-
             <View wrap={false}>
               <Text style={[styles.notesText, { marginTop: 10 }]}>
                 * Stock will be reserved on a *first-come, first-served basis* upon receipt of the *full payment*.
@@ -266,15 +256,11 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
             required.
           </Text>
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>
   )
 }
-
-// The PDF on the page and a download button. Loaded on its own (React.lazy), so the PDF library is only fetched when
-// a quotation is opened.
 
 // Same names and values as the old pdfGenerator.js styles (only the ones the quotation uses), without its fontWeight:
 // the old react-pdf (v1) ignored it for the built-in Helvetica, so the old PDFs have no bold text, and the current

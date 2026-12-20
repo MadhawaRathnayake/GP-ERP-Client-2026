@@ -94,7 +94,7 @@ They then appear in the role editor automatically. Super Admin has them at once;
 - **Top bar buttons or search:** use the `top-bar-actions` skill.
 - **Data from the API:** use the `add-feature-data` skill. Never call axios from a page.
 - **Full-page form:** copy `src/pages/Customers/CreateCustomerPage.tsx` (the glass-card form, "Create/edit forms" in `AGENTS.md`).
-- **Pop-up form:** copy `src/pages/Admin/CreateRole.tsx`.
+- **Pop-up form:** copy `src/pages/Admin/CreateRoleDialog.tsx`.
 - **Edit page:** copy `src/pages/Admin/EditRolePage.tsx`.
 - **Detail page:** copy `src/pages/Customers/CustomerPage.tsx` (see "Detail page" below).
 

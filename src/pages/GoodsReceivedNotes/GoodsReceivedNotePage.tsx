@@ -1,7 +1,6 @@
 import { ScanBarcodeIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -15,19 +14,22 @@ import { useAddressCountry } from "@/app/countries"
 import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-
 import { useGoodsReceivedNote, useOrderReceipt } from "./api"
 import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
 import { CreateGoodsReceivedNoteButton } from "./OrderReceiptSection"
 import type { GoodsReceivedNoteStatus } from "./types"
 
+// Same colours as the status label.
+function statusBand(status: GoodsReceivedNoteStatus) {
+  if (status === "completed") return "bg-status-done"
+  if (status === "finalizedWithoutSerials") return "bg-muted-foreground"
+  return "bg-status-open"
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -56,6 +58,7 @@ export function GoodsReceivedNotePage() {
   }
 
   const { status, grnNumber: number, internalRequisition: requisition, supplier } = note
+
   const link = (permitted: boolean, to: string, label: string) =>
     permitted ? (
       <Link to={to} className="text-primary hover:underline">
@@ -64,15 +67,21 @@ export function GoodsReceivedNotePage() {
     ) : (
       label
     )
+
   const serialsMissing = note.items.reduce((total, item) => total + item.serialsMissing, 0)
+
   const canAddSerials = can("GOODS_RECEIVED_NOTES.ADD_SERIALS") && serialsMissing > 0
+
   const warehouseName = (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
+
   // As the PDF: a line's remarks from every delivery.
   const remarks = (productId: string) =>
     note.deliveries
       .flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks))
       .join("; ")
+
   const lastDelivery = note.deliveries.at(-1)
+
   const invoices = note.deliveries.flatMap((delivery) => (delivery.supplierInvoiceNumber ? [delivery.supplierInvoiceNumber] : []))
 
   // As the printed GRN, which leaves out the rows it has no value for.
@@ -107,17 +116,14 @@ export function GoodsReceivedNotePage() {
           }
         />
       </TopBarActions>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Goods received note {number}</h1>
         <GoodsReceivedNoteStatusLabel status={status} />
       </div>
-
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand(status))}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -146,7 +152,6 @@ export function GoodsReceivedNotePage() {
                 </dl>
               </div>
             </div>
-
             {/* As on the printed GRN: the supplier on the left, the receiver on the right. */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -176,7 +181,6 @@ export function GoodsReceivedNotePage() {
                 </div>
               </div>
             </div>
-
             {/* The printed GRN's lines, with what the team needs besides: outstanding and serial numbers. Only this table
                 scrolls sideways on a phone. */}
             <div className="overflow-x-auto">
@@ -241,7 +245,6 @@ export function GoodsReceivedNotePage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed GRN leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -255,7 +258,6 @@ export function GoodsReceivedNotePage() {
           </Info>
         </dl>
       </Card>
-
       <Card className="gap-3 p-5 text-sm shadow-card">
         <h2 className="text-base font-semibold">Deliveries</h2>
         <ol className="divide-y">
@@ -296,11 +298,4 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
     </div>
   )
-}
-
-// Same colours as the status label.
-function statusBand(status: GoodsReceivedNoteStatus) {
-  if (status === "completed") return "bg-status-done"
-  if (status === "finalizedWithoutSerials") return "bg-muted-foreground"
-  return "bg-status-open"
 }

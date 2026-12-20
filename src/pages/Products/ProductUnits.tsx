@@ -1,7 +1,6 @@
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,7 +18,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAccessories, useProductAccessories, useSetProductAccessories } from "@/pages/Accessories/api"
 import type { ProductAccessory } from "@/pages/Accessories/types"
 import { useSerialItems, useStockCheck } from "@/pages/SerialItems/api"
-
 import type { Product } from "./types"
 
 // A serial-tracked product's units in stock and what comes with each unit. Stock is counted; a unit is the record of
@@ -28,8 +26,11 @@ export function ProductUnits({ product }: { product: Product }) {
   const can = useCan()
   const inStock = useSerialItems({ productId: product.id, status: "inStock", limit: 1 }, can("SERIAL_ITEMS.VIEW"))
   const accessories = useProductAccessories(product.id)
+
   const unitsInStock = inStock.data?.total
+
   const stockCheck = useStockCheck(can("SERIAL_ITEMS.VIEW"), product.id)
+
   const withoutSerial = stockCheck.data?.[0]?.withoutSerial ?? 0
 
   return (
@@ -69,13 +70,18 @@ function ProductAccessoriesDialog({ productId, saved }: { productId: string; sav
   const accessories = useAccessories()
   const setAccessories = useSetProductAccessories()
   const [open, setOpen] = useState(false)
+
   const initial = () => saved.map((item) => ({ accessoryId: item.accessoryId, quantity: String(item.quantity) }))
+
   const [rows, setRows] = useState(initial)
+
   const changeOpen = (next: boolean) => {
     setRows(initial())
     setOpen(next)
   }
+
   const active = accessories.data?.filter((accessory) => !accessory.isDeleted) ?? []
+
   const valid =
     rows.every((row) => row.accessoryId && /^[1-9]\d?$/.test(row.quantity)) &&
     new Set(rows.map((row) => row.accessoryId)).size === rows.length

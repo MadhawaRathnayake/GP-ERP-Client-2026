@@ -4,7 +4,6 @@ import { type ReactNode, useRef, useState } from "react"
 import { useForm, useFormContext, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
-
 import { useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -18,7 +17,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { useCategories } from "@/pages/Categories/api"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
-
 import { useCreateProduct, useUploadProductImage } from "./api"
 import type { NewProduct, Product, TrackingType } from "./types"
 
@@ -66,9 +64,7 @@ function partsWithValues(values: ProductValues) {
 }
 
 const wholeNumber = z.string().regex(/^\d+$/, "Enter a whole number")
-
 const optionalAmount = z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter an amount, e.g. 1250.50")
-
 const webAddress = z.union([z.literal(""), z.url("Enter a full address, e.g. https://…")])
 
 const schema = z.object({
@@ -111,7 +107,6 @@ const trackingChangeWarnings: Record<TrackingType, string> = {
 
 const blueBackCardClass =
   "absolute inset-x-0 top-0 h-14 rounded-2xl bg-linear-to-r from-primary/90 via-primary/60 to-primary/30 shadow-md shadow-primary/20"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
 
@@ -171,17 +166,17 @@ export function CreateProductPage() {
 
 export function ProductForm({ title, submitLabel, back, pending, product, onSubmit }: ProductFormProps) {
   const isEditing = product !== undefined
-
   const form = useForm<ProductValues>({
     resolver: zodResolver(schema),
     defaultValues: toFormValues(product),
   })
   const [shownParts, setShownParts] = useState(() => new Set(partsWithValues(form.getValues())))
-
   const uploadImage = useUploadProductImage()
 
   const hiddenParts = optionalPartNames.filter((part) => !shownParts.has(part))
+
   const saveLabel = pending ? "Saving…" : submitLabel
+
   const cannotSave = pending || uploadImage.isPending || (isEditing && !form.formState.isDirty)
 
   const showPart = (part: OptionalPart) => setShownParts((parts) => new Set(parts).add(part))
@@ -201,13 +196,10 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
       <TopBarActions>
         <BackButton to={back.to} label={back.label} />
       </TopBarActions>
-
       <form id="product-form" onSubmit={form.handleSubmit(saveProduct)} className="mx-auto max-w-4xl space-y-5">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-
         <div className="relative pt-3">
           <div aria-hidden className={blueBackCardClass} />
-
           <Card className={glassCardClass}>
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent" />
             <div className="relative flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -224,7 +216,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
                   <ImageField uploading={uploadImage.isPending} onUpload={uploadProductImage} />
                 </Part>
               </div>
-
               <Part title="Stock and price" divided>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <TrackingField savedTracking={product?.trackingType} />
@@ -240,7 +231,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
                   <TextField name="cost" label="Cost" placeholder="0.00" keyboard="decimal" />
                 </div>
               </Part>
-
               {shownParts.has("details") && (
                 <Part title="Details" divided onRemove={() => removePart("details")}>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -256,7 +246,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
                   />
                 </Part>
               )}
-
               {hiddenParts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 border-t pt-5">
                   <span className="mr-1 text-muted-foreground">Add more:</span>
@@ -278,7 +267,6 @@ export function ProductForm({ title, submitLabel, back, pending, product, onSubm
             </div>
           </Card>
         </div>
-
         <div className="flex justify-end">
           <Button type="submit" variant="strong" className="h-10 px-4" disabled={cannotSave}>
             <SaveIcon />

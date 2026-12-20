@@ -1,13 +1,10 @@
 import { z } from "zod"
-
 import type { ProductRow } from "@/pages/Products/types"
 
 // A product line as a form edits it: the quotation and invoice forms (with LinesEditor.tsx), and the line checks the
 // other documents' forms reuse.
-
 // The look of every value the user fills in or changes on a document form, so those places stand out.
 export const fillable = "border-primary/30 bg-primary/5 dark:bg-primary/10"
-
 export const optionalAmount = z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter an amount, e.g. 1250.50")
 
 // Half-up to 2 decimals, like the server's calculation version 1.
@@ -57,6 +54,7 @@ export const lineSchema = z
 export type FormLine = z.infer<typeof lineSchema>
 
 /** A new line for a product picked in ProductPickerDialog: one unit at the product's price. */
+
 export function newLine(product: ProductRow): FormLine {
   return {
     productId: product.id,
@@ -71,6 +69,7 @@ export function newLine(product: ProductRow): FormLine {
 }
 
 /** A form line as the server takes it. A blank or zero discount is no discount. */
+
 export function toItemInput(line: FormLine) {
   const discountValue = Number(line.discount) || 0
   return {

@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query"
-
 import type { Product, ProductRow, StockLevel } from "./types"
 
 // Live stock: the newest stock heard of per product, from GET /stock and the stream in app/liveStock.ts. It's applied

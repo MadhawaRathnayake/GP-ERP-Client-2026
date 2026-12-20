@@ -6,7 +6,6 @@ import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/
 // A procurement order: an internal requisition with its purchase order (local only) and GRN, read from
 // GET /procurement-orders. Its id and number are the requisition's. The server works out the stage and the steps; the
 // wording is here.
-
 export type ProcurementStage =
   | "requisitionPending"
   | "requisitionRejected"

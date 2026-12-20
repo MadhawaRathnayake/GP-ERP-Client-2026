@@ -1,6 +1,5 @@
 import { AlertTriangleIcon, RefreshCwIcon, SearchCheckIcon } from "lucide-react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
@@ -24,7 +23,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SEARCH_DELAY_MS, useDebounced, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { useUsers } from "@/pages/Admin/api"
-
 import { useCheckContentful, useSyncAllChanges, useSyncChange, useSyncChanges, useSyncSummary } from "./api"
 import {
   AUTO_SYNC_HOURS,
@@ -35,11 +33,15 @@ import {
   type SyncFieldValue,
 } from "./types"
 
-const tabLabels = { pending: "Pending", history: "History" }
-
-const kindTones: Record<SyncChangeKind, PillTone> = { create: "good", update: "info", delete: "bad" }
+function autoSyncIn(createdAt: string) {
+  const hoursLeft = Math.ceil(AUTO_SYNC_HOURS - (Date.now() - new Date(createdAt).getTime()) / 3_600_000)
+  return hoursLeft > 0 ? `syncs automatically in ${hoursLeft}h` : "syncs automatically soon"
+}
 
 const showValue = (value: SyncFieldValue) => (value === null ? "—" : typeof value === "boolean" ? (value ? "Yes" : "No") : value)
+
+const tabLabels = { pending: "Pending", history: "History" }
+const kindTones: Record<SyncChangeKind, PillTone> = { create: "good", update: "info", delete: "bad" }
 
 // Products come one way from Contentful. Each change found there waits here until someone syncs it, or it syncs
 // itself after 24 hours unless a blocking warning stops it. A section of the Admin page: its SKU search is `?sku=`, as
@@ -49,16 +51,22 @@ export function ProductSyncCard() {
   const list = useListParams(20)
   const [searchParams] = useSearchParams()
   const sku = useDebounced((searchParams.get("sku") ?? "").trim(), SEARCH_DELAY_MS)
+
   const tab = list.choice("tab", tabLabels, "pending")
+
   const summary = useSyncSummary()
+
   const changes = useSyncChanges({
     status: tab === "pending" ? "pending" : undefined,
     sku,
     page: list.page,
     limit: list.limit,
   })
+
   const checkContentful = useCheckContentful()
+
   const syncAll = useSyncAllChanges()
+
   const syncable = summary.data ? summary.data.pending - summary.data.blocked : 0
 
   return (
@@ -66,7 +74,6 @@ export function ProductSyncCard() {
       <TopBarActions>
         <SearchInput placeholder="Search product changes by SKU…" param="sku" />
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
@@ -126,7 +133,6 @@ export function ProductSyncCard() {
           )}
         </div>
       </div>
-
       {changes.isPending ? (
         <PageLoader />
       ) : changes.isError ? (
@@ -160,7 +166,9 @@ function SyncChangeCard({ change }: { change: SyncChange }) {
   const can = useCan()
   const format = useFormat()
   const syncChange = useSyncChange()
+
   const blockingWarning = change.warnings.find((warning) => warning.blocking)
+
   const isPending = change.status === "pending"
 
   return (
@@ -180,7 +188,6 @@ function SyncChangeCard({ change }: { change: SyncChange }) {
         )}
         {!isPending && <SyncedBy change={change} />}
       </div>
-
       {change.changes.length > 0 && (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
@@ -203,7 +210,6 @@ function SyncChangeCard({ change }: { change: SyncChange }) {
           </Table>
         </div>
       )}
-
       {change.warnings.map((warning) => (
         <p
           key={warning.code}
@@ -213,9 +219,7 @@ function SyncChangeCard({ change }: { change: SyncChange }) {
           {warning.blocking ? `Can't be synced: ${warning.message}` : warning.message}
         </p>
       ))}
-
       {change.error && <p className="text-sm text-destructive">Automatic sync failed: {change.error}</p>}
-
       {isPending && can("PRODUCT_SYNC.SYNC") && (
         // A disabled button gets no hover, so the reason sits on its wrapper.
         <span title={blockingWarning?.message} className="inline-block">
@@ -234,7 +238,9 @@ function SyncedBy({ change }: { change: SyncChange }) {
   const format = useFormat()
   // User names are only readable with USERS.VIEW; without it the id is shown.
   const users = useUsers(can("USERS.VIEW"))
+
   const userName = users.data?.find((user) => user.id === change.modifiedBy)?.name ?? change.modifiedBy
+
   const text =
     change.status === "superseded"
       ? "Replaced by a newer change"
@@ -248,9 +254,4 @@ function SyncedBy({ change }: { change: SyncChange }) {
       {change.syncedAt && ` ${format.dateTime(change.syncedAt)}`}
     </span>
   )
-}
-
-function autoSyncIn(createdAt: string) {
-  const hoursLeft = Math.ceil(AUTO_SYNC_HOURS - (Date.now() - new Date(createdAt).getTime()) / 3_600_000)
-  return hoursLeft > 0 ? `syncs automatically in ${hoursLeft}h` : "syncs automatically soon"
 }

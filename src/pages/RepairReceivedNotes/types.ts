@@ -18,10 +18,14 @@ export const statusLabels: Record<RepairReceivedNoteStatus, string> = {
 
 // What the server lets happen in each status (repair-received-notes.rules.ts).
 export const isEditable = (status: RepairReceivedNoteStatus) => status === "received"
+
 export const isConfirmable = (status: RepairReceivedNoteStatus) => status === "received"
+
 export const canCreateRepair = (status: RepairReceivedNoteStatus) => status === "repairConfirmed"
+
 // An issued job's invoice is cancelled first; the server also refuses a job whose repair has a draft invoice.
 export const isCancellable = (status: RepairReceivedNoteStatus) => status !== "cancelled" && status !== "issued"
+
 export const isReopenable = (status: RepairReceivedNoteStatus) => status === "cancelled"
 
 // One step of a repair job's history (oldest first). repairReopened: a completed repair back in progress; reopened: a
@@ -98,7 +102,6 @@ export function jobLifecycle(job: JobState): LifecycleStep[] {
   // A note cancelled before the history was kept never had a repair: it went as far as its confirmation.
   const reachedStatus = job.status !== "cancelled" ? job.status : (cancelled?.fromStatus ?? (job.confirmedAt ? "repairConfirmed" : "received"))
   const reached = jobSteps.findIndex((step) => step.status === reachedStatus)
-
   const steps: LifecycleStep[] = []
   jobSteps.forEach((step, index) => {
     if (index > reached) {

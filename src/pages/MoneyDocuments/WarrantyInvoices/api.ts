@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
 import { invoiceNumberOf, type InvoiceScanRequest, type InvoiceScanResult } from "@/pages/MoneyDocuments/Invoices/types"
-
 import type { NewWarrantyInvoice, WarrantyInvoice, WarrantyInvoiceSummary, WarrantyInvoiceUpdate } from "./types"
 
 // The list's window: the warranty invoices made in the last 3 months and every older one not finalized, so the grid can
@@ -132,6 +130,7 @@ export function useWarrantyInvoice(id: string) {
 
 export function useCreateWarrantyInvoice() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createWarrantyInvoice,
     onSuccess: (invoice) => {
@@ -148,6 +147,7 @@ export function useCreateWarrantyInvoice() {
 
 export function useUpdateWarrantyInvoice() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateWarrantyInvoice,
     onSuccess: (invoice) => {
@@ -164,6 +164,7 @@ export function useUpdateWarrantyInvoice() {
 
 export function useConfirmWarrantyInvoicePayment() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: confirmWarrantyInvoicePayment,
     onSuccess: (invoice) => {
@@ -180,6 +181,7 @@ export function useConfirmWarrantyInvoicePayment() {
 
 export function useConfirmWarrantyInvoiceCredit() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: confirmWarrantyInvoiceCredit,
     onSuccess: (invoice) => {
@@ -196,6 +198,7 @@ export function useConfirmWarrantyInvoiceCredit() {
 
 export function useUndoWarrantyInvoiceConfirmation() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: undoWarrantyInvoiceConfirmation,
     onSuccess: (invoice) => {
@@ -212,6 +215,7 @@ export function useUndoWarrantyInvoiceConfirmation() {
 
 export function useFinalizeWarrantyInvoice() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: finalizeWarrantyInvoice,
     onSuccess: (invoice) => {
@@ -230,6 +234,7 @@ export function useFinalizeWarrantyInvoice() {
 
 export function useCancelWarrantyInvoice() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: cancelWarrantyInvoice,
     onSuccess: (invoice) => {
@@ -249,6 +254,7 @@ export function useCancelWarrantyInvoice() {
 // No toasts: the scan page shows each result on the phone itself.
 export function useScanWarrantyInvoiceSerial() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: scanWarrantyInvoiceSerial,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["warranty-invoices", "detail"] }),
@@ -257,6 +263,7 @@ export function useScanWarrantyInvoiceSerial() {
 
 export function useReleaseWarrantyInvoiceSerial() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: releaseWarrantyInvoiceSerial,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["warranty-invoices", "detail"] }),

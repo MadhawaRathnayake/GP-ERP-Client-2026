@@ -2,48 +2,16 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon, ImageIcon, PlusIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import type { GridFeatures } from "@/components/DataGrid"
 import { PickerDialog } from "@/components/PickerDialog"
 import { Button } from "@/components/ui/button"
 import { useWarehouses } from "@/pages/Admin/api"
 import { useCategories } from "@/pages/Categories/api"
-
 import { useProducts } from "./api"
 import { warrantyLabel, type ProductRow } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, ProductRow>()
-
-// The product image, or a placeholder when it has none.
-export function ProductThumbnail({ src, alt }: { src: string | null; alt: string }) {
-  return src ? (
-    <img src={src} alt={alt} loading="lazy" className="size-16 shrink-0 object-contain" />
-  ) : (
-    <div className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <ImageIcon className="size-6" />
-    </div>
-  )
-}
-
-// Available stock as the main figure: what can be sold, from any warehouse. Under it, what is on the shelves of each
-// warehouse, and what isn't available (committed to invoices, on transfers, in transit) (warehouses plan, decision 8).
-function StockFigures({ product, warehouseName }: { product: ProductRow; warehouseName: (id: number) => string }) {
-  const onHand = product.stockOnHand.map((level) => `${warehouseName(level.warehouseId)} ${level.onHand}`)
-  const reserved = product.stockOnHand.reduce((sum, level) => sum + level.reserved, 0)
-  const apart = [
-    product.stockCommitted > 0 && `${product.stockCommitted} committed`,
-    reserved > 0 && `${reserved} on transfers`,
-    product.stockInTransit > 0 && `${product.stockInTransit} in transit`,
-  ].filter(Boolean)
-  return (
-    <div className="whitespace-nowrap">
-      <div className="font-medium">{product.stockAvailable}</div>
-      {onHand.length > 0 && <div className="text-xs text-muted-foreground">{onHand.join(" · ")}</div>}
-      {apart.length > 0 && <div className="text-xs text-muted-foreground">{apart.join(", ")}</div>}
-    </div>
-  )
-}
 
 interface ProductPickerDialogProps {
   open: boolean
@@ -73,6 +41,7 @@ export function ProductPickerDialog({
   const [categoryId, setCategoryId] = useState("")
 
   const activeCategories = (categories.data ?? []).filter((category) => !category.isDeleted)
+
   const shown = useMemo(
     () => products.data?.filter((product) => !product.isDeleted && (!categoryId || product.categoryId === categoryId)),
     [products.data, categoryId],
@@ -173,5 +142,37 @@ export function ProductPickerDialog({
         )
       }
     />
+  )
+}
+
+export function ProductThumbnail({ src, alt }: { src: string | null; alt: string }) {
+  return src ? (
+    <img src={src} alt={alt} loading="lazy" className="size-16 shrink-0 object-contain" />
+  ) : (
+    <div className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+      <ImageIcon className="size-6" />
+    </div>
+  )
+}
+
+// Available stock as the main figure: what can be sold, from any warehouse. Under it, what is on the shelves of each
+// warehouse, and what isn't available (committed to invoices, on transfers, in transit) (warehouses plan, decision 8).
+function StockFigures({ product, warehouseName }: { product: ProductRow; warehouseName: (id: number) => string }) {
+  const onHand = product.stockOnHand.map((level) => `${warehouseName(level.warehouseId)} ${level.onHand}`)
+
+  const reserved = product.stockOnHand.reduce((sum, level) => sum + level.reserved, 0)
+
+  const apart = [
+    product.stockCommitted > 0 && `${product.stockCommitted} committed`,
+    reserved > 0 && `${reserved} on transfers`,
+    product.stockInTransit > 0 && `${product.stockInTransit} in transit`,
+  ].filter(Boolean)
+
+  return (
+    <div className="whitespace-nowrap">
+      <div className="font-medium">{product.stockAvailable}</div>
+      {onHand.length > 0 && <div className="text-xs text-muted-foreground">{onHand.join(" · ")}</div>}
+      {apart.length > 0 && <div className="text-xs text-muted-foreground">{apart.join(", ")}</div>}
+    </div>
   )
 }

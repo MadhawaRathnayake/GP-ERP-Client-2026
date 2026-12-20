@@ -10,7 +10,6 @@ import {
   ShoppingCartIcon,
 } from "lucide-react"
 import { useParams } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
 import { DocumentLink } from "@/components/DocumentLink"
@@ -24,9 +23,15 @@ import { useBranchName } from "@/pages/Admin/api"
 import { statusLabels as goodsReceivedNoteStatusLabels } from "@/pages/GoodsReceivedNotes/types"
 import { statusLabels as requisitionStatusLabels } from "@/pages/InternalRequisitions/types"
 import { isCancelled as isPurchaseOrderCancelled, statusLabels as purchaseOrderStatusLabels } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-
 import { useProcurementOrder } from "./api"
 import { stageLabels, withStepLabels, type ProcurementOrder } from "./types"
+
+// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
+function stageTone(order: ProcurementOrder): PillTone {
+  if (order.steps.some((step) => step.state === "stopped")) return "bad"
+  if (order.steps.every((step) => step.state === "done")) return "good"
+  return "info"
+}
 
 // One procurement order with everything its documents say, from the requisition to the goods received. Read only: each
 // document is changed on its own page.
@@ -48,6 +53,7 @@ export function ProcurementOrderPage() {
   }
 
   const { purchaseOrder, goodsReceivedNote, quantities } = order
+
   const when = (at: string | null, who: { name: string } | null) => at && [format.dateTime(at), who?.name].filter(Boolean).join(" · ")
 
   return (
@@ -55,7 +61,6 @@ export function ProcurementOrderPage() {
       <TopBarActions>
         <BackButton to="/purchase-overview" label="Purchase overview" />
       </TopBarActions>
-
       {/* Profile: the requisition number and supplier, then the figures checked first. */}
       <Card className="gap-0 py-0 shadow-card">
         <div className="bg-linear-to-br from-primary/15 via-chart-2/8 to-chart-5/10 p-5 sm:p-6">
@@ -86,11 +91,9 @@ export function ProcurementOrderPage() {
           <StatTile icon={CalendarClockIcon} tone="amber" label="ETA" value={order.eta ? format.date(order.eta) : "Not set"} />
         </div>
       </Card>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={withStepLabels(order.steps)} label={stageLabels[order.stage]} />
       </Card>
-
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <DetailCard title="Internal requisition" icon={ClipboardListIcon} tone="blue">
@@ -109,7 +112,6 @@ export function ProcurementOrderPage() {
               </Field>
             )}
           </DetailCard>
-
           <DetailCard title="Purchase order" icon={ShoppingCartIcon} tone="teal">
             {purchaseOrder ? (
               <>
@@ -152,7 +154,6 @@ export function ProcurementOrderPage() {
               </p>
             )}
           </DetailCard>
-
           <DetailCard title="Goods received" icon={PackageOpenIcon} tone="amber">
             {goodsReceivedNote ? (
               <>
@@ -186,10 +187,8 @@ export function ProcurementOrderPage() {
               <p className="text-muted-foreground sm:col-span-2">Nothing received yet.</p>
             )}
           </DetailCard>
-
           <LinesCard order={order} />
         </div>
-
         <div className="space-y-5">
           <DetailCard title="Approvals" icon={BadgeCheckIcon} tone="rose" single>
             {order.approvals.length > 0 ? (
@@ -223,6 +222,7 @@ export function ProcurementOrderPage() {
 // The lines goods are received against, as name and amount, with how many have arrived.
 function LinesCard({ order }: { order: ProcurementOrder }) {
   const format = useFormat()
+
   return (
     <DetailCard
       title={order.linesFrom === "purchaseOrder" ? "Products (purchase order)" : "Products (requisition)"}
@@ -246,11 +246,4 @@ function LinesCard({ order }: { order: ProcurementOrder }) {
       ))}
     </DetailCard>
   )
-}
-
-// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
-function stageTone(order: ProcurementOrder): PillTone {
-  if (order.steps.some((step) => step.state === "stopped")) return "bad"
-  if (order.steps.every((step) => step.state === "done")) return "good"
-  return "info"
 }

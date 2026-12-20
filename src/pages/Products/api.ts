@@ -1,11 +1,9 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { loadSavedList } from "@/app/browserStore"
 import { mergeRows } from "@/app/liveList"
 import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
-
 import { withLatestStock, withLatestStockList } from "./stock"
 import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel, type StockMovementPage } from "./types"
 
@@ -53,7 +51,6 @@ export async function fetchStockLevels(): Promise<StockLevel[]> {
   return data
 }
 
-// One page of a product's stock movements, newest first.
 export async function fetchStockMovements(productId: string, page: number, limit: number): Promise<StockMovementPage> {
   const { data } = await http.get<StockMovementPage>("/stock/movements", { params: { productId, page, limit } })
   return data
@@ -76,7 +73,6 @@ export async function uploadProductImage(file: File): Promise<string> {
 
 // Product responses take the newest stock already heard live (./stock.ts): a response that was on its way while stock
 // changed must not bring the old numbers back.
-
 // A saved product as the list holds it: its row fields (never cost), with the newest stock heard.
 const listRow = (product: Product): ProductRow => withLatestStock(pick(product, productRowFields))
 
@@ -99,6 +95,7 @@ export function useProduct(id: string) {
 
 export function useCreateProduct() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createProduct,
     onSuccess: (product) => {
@@ -114,6 +111,7 @@ export function useCreateProduct() {
 
 export function useUpdateProduct() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateProduct,
     onSuccess: (product) => {
@@ -129,6 +127,7 @@ export function useUpdateProduct() {
 
 export function useDeleteProduct() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteProduct,
     onSuccess: (_, id) => {
@@ -144,6 +143,7 @@ export function useDeleteProduct() {
 
 export function useAdjustStock() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: adjustStock,
     onSuccess: (product) => {

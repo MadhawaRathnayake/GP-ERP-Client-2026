@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,11 +16,11 @@ import {
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
 import { useMe } from "@/app/auth"
-
 import { useCreateUser } from "./api"
 import type { Branch, Role } from "./types"
+
+const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
 
 const profileSchema = z.object({
   name: z
@@ -39,8 +38,6 @@ const profileSchema = z.object({
 
 type ProfileValues = z.infer<typeof profileSchema>
 
-const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
-
 // `branches`: the ones a user can be put in (not deleted). `onCreated` runs after a successful save (the admin page then
 // shows the Users tab).
 export function CreateProfileDialog({
@@ -57,9 +54,12 @@ export function CreateProfileDialog({
   const [open, setOpen] = useState(false)
   const { data: me } = useMe()
   const createUser = useCreateUser()
+
   // A new user usually works where the admin does.
   const ownBranch = branches.find((branch) => branch.id === me?.branch.id)
+
   const defaults = { name: "", email: "", password: "", roleId: "", branchId: ownBranch ? String(ownBranch.id) : "" }
+
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), defaultValues: defaults })
 
   // Reset on open too: the branches may have loaded after the dialog mounted.

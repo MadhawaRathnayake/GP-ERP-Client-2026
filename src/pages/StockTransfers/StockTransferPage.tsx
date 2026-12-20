@@ -11,7 +11,6 @@ import {
   XIcon,
 } from "lucide-react"
 import { useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
@@ -24,12 +23,65 @@ import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useBranchName, useWarehouseName } from "@/pages/Admin/api"
-import { ApprovalHistory, ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ApprovalHistory } from "@/components/ApprovalHistory"
+import { ReasonButton } from "@/components/ReasonButton"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
-
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { useApproveStockTransfer, useCancelStockTransfer, useRejectStockTransfer, useStockTransfer } from "./api"
 import { canShip, inTransit, isCancellable, isEditable, statusLabels, toSend, type StockTransfer } from "./types"
+
+// The transfer's life as four steps. The server gives the status and every figure; this only words them. "current" is
+// the step reached last (LifecycleBar's meaning); a rejected or cancelled transfer stopped at the step after it.
+function lifecycle(transfer: StockTransfer): LifecycleStep[] {
+  const { status, shipments, receipts } = transfer
+
+  const approval = transfer.approvals.findLast((decision) => decision.decision === "approved")
+
+  const lastShipment = shipments.at(-1)
+
+  const lastReceipt = receipts.at(-1)
+
+  const allSent = transfer.items.every((item) => toSend(item) === 0)
+
+  const stopped = status === "rejected" || status === "cancelled"
+
+  // How far it got: 0 made, 1 approved, 2 sent (a first shipment), 3 received (a first receipt).
+  let reached = 0
+
+  if (status === "approved" || (status === "cancelled" && approval)) reached = 1
+
+  else if (status === "inTransit") reached = receipts.length > 0 ? 3 : 2
+
+  else if (status === "completed") reached = 3
+
+  const stateOf = (index: number): LifecycleStepState => {
+    if (index < reached) return "done"
+    if (index === reached) return status === "completed" || stopped ? "done" : "current"
+    return stopped && index === reached + 1 ? "stopped" : "pending"
+  }
+
+  return [
+    { key: "made", label: "Made", state: stateOf(0), at: transfer.createdAt, by: transfer.creator?.name },
+    { key: "approved", label: "Approved", state: stateOf(1), at: reached >= 1 ? approval?.createdAt : null, by: reached >= 1 ? approval?.creator?.name : null },
+    { key: "sent", label: allSent ? "Sent" : "Sending", state: stateOf(2), at: lastShipment?.createdAt, by: lastShipment?.creator?.name },
+    {
+      key: "received",
+      label: status === "inTransit" && receipts.length > 0 ? "Receiving" : "Received",
+      state: stateOf(3),
+      at: lastReceipt?.createdAt,
+      by: lastReceipt?.creator?.name,
+    },
+  ]
+}
+
+// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
+function statusTone(steps: LifecycleStep[]): PillTone {
+  if (steps.some((step) => step.state === "stopped")) return "bad"
+
+  if (steps.every((step) => step.state === "done")) return "good"
+
+  return "info"
+}
 
 export function StockTransferPage() {
   const { id = "" } = useParams()
@@ -55,10 +107,15 @@ export function StockTransferPage() {
   }
 
   const { status, stockTransferNumber: number } = transfer
+
   const total = (figure: (item: StockTransfer["items"][number]) => number) => transfer.items.reduce((sum, item) => sum + figure(item), 0)
+
   const unitsToSend = total(toSend)
+
   const unitsInTransit = total(inTransit)
+
   const steps = lifecycle(transfer)
+
   // The one main button is the next thing to do.
   const next = status === "pending" ? "approve" : canShip(status) && unitsToSend > 0 ? "send" : "receive"
 
@@ -121,7 +178,6 @@ export function StockTransferPage() {
           }
         />
       </TopBarActions>
-
       {/* Profile: the number and route, then the figures checked first. */}
       <Card className="gap-0 py-0 shadow-card">
         <div className="bg-linear-to-br from-primary/15 via-chart-2/8 to-chart-5/10 p-5 sm:p-6">
@@ -147,17 +203,14 @@ export function StockTransferPage() {
           <StatTile icon={PackageCheckIcon} tone="teal" label="Received" value={total((item) => item.receivedQuantity)} />
         </div>
       </Card>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={steps} label={statusLabels[status]} />
       </Card>
-
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <LinesCard transfer={transfer} />
           <MovesCard transfer={transfer} />
         </div>
-
         <div className="space-y-5">
           <DetailCard title="Transfer" icon={ArrowLeftRightIcon} tone="blue" single>
             <Field label="From">{from}</Field>
@@ -244,7 +297,9 @@ function LinesCard({ transfer }: { transfer: StockTransfer }) {
 // Every shipment and receipt, oldest first: when, by whom, and how many of which product.
 function MovesCard({ transfer }: { transfer: StockTransfer }) {
   const format = useFormat()
+
   const skuOf = (lineId: number) => transfer.items.find((item) => item.id === lineId)?.product.sku ?? "?"
+
   const moves = [
     ...transfer.shipments.map((shipment) => ({ ...shipment, key: `s${shipment.id}`, label: `Shipment ${shipment.shipmentNo} sent` })),
     ...transfer.receipts.map((receipt) => ({ ...receipt, key: `r${receipt.id}`, label: `Receipt ${receipt.receiptNo} received` })),
@@ -271,47 +326,4 @@ function MovesCard({ transfer }: { transfer: StockTransfer }) {
       )}
     </DetailCard>
   )
-}
-
-// The transfer's life as four steps. The server gives the status and every figure; this only words them. "current" is
-// the step reached last (LifecycleBar's meaning); a rejected or cancelled transfer stopped at the step after it.
-function lifecycle(transfer: StockTransfer): LifecycleStep[] {
-  const { status, shipments, receipts } = transfer
-  const approval = transfer.approvals.findLast((decision) => decision.decision === "approved")
-  const lastShipment = shipments.at(-1)
-  const lastReceipt = receipts.at(-1)
-  const allSent = transfer.items.every((item) => toSend(item) === 0)
-  const stopped = status === "rejected" || status === "cancelled"
-
-  // How far it got: 0 made, 1 approved, 2 sent (a first shipment), 3 received (a first receipt).
-  let reached = 0
-  if (status === "approved" || (status === "cancelled" && approval)) reached = 1
-  else if (status === "inTransit") reached = receipts.length > 0 ? 3 : 2
-  else if (status === "completed") reached = 3
-
-  const stateOf = (index: number): LifecycleStepState => {
-    if (index < reached) return "done"
-    if (index === reached) return status === "completed" || stopped ? "done" : "current"
-    return stopped && index === reached + 1 ? "stopped" : "pending"
-  }
-
-  return [
-    { key: "made", label: "Made", state: stateOf(0), at: transfer.createdAt, by: transfer.creator?.name },
-    { key: "approved", label: "Approved", state: stateOf(1), at: reached >= 1 ? approval?.createdAt : null, by: reached >= 1 ? approval?.creator?.name : null },
-    { key: "sent", label: allSent ? "Sent" : "Sending", state: stateOf(2), at: lastShipment?.createdAt, by: lastShipment?.creator?.name },
-    {
-      key: "received",
-      label: status === "inTransit" && receipts.length > 0 ? "Receiving" : "Received",
-      state: stateOf(3),
-      at: lastReceipt?.createdAt,
-      by: lastReceipt?.creator?.name,
-    },
-  ]
-}
-
-// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
-function statusTone(steps: LifecycleStep[]): PillTone {
-  if (steps.some((step) => step.state === "stopped")) return "bad"
-  if (steps.every((step) => step.state === "done")) return "good"
-  return "info"
 }

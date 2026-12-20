@@ -4,7 +4,6 @@ import { type ReactNode, useState } from "react"
 import { useForm, useFormContext, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
-
 import { COUNTRIES } from "@/app/countries"
 import { useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -19,7 +18,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
-
 import { useCreateCustomer } from "./api"
 import type { Customer, NewCustomer } from "./types"
 
@@ -126,10 +124,8 @@ const optionalParts = {
 } satisfies Record<string, { label: string; fields: TextFieldName[] }>
 
 const optionalPartNames = Object.keys(optionalParts) as OptionalPart[]
-
 const blueBackCardClass =
   "absolute inset-x-0 top-0 h-14 rounded-2xl bg-linear-to-r from-primary/90 via-primary/60 to-primary/30 shadow-md shadow-primary/20"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
 
@@ -183,9 +179,7 @@ export function CreateCustomerPage() {
 
 export function CustomerForm({ title, submitLabel, back, pending, customer, onSubmit }: CustomerFormProps) {
   const isEditing = customer !== undefined
-
   const { data: settings } = useSettings()
-
   const form = useForm<CustomerValues>({
     resolver: zodResolver(schema),
     defaultValues: toFormValues(customer, settings?.country ?? ""),
@@ -193,7 +187,9 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
   const [shownParts, setShownParts] = useState(() => new Set(partsWithValues(form.getValues())))
 
   const hiddenParts = optionalPartNames.filter((part) => !shownParts.has(part))
+
   const saveLabel = pending ? "Saving…" : submitLabel
+
   const cannotSave = pending || (isEditing && !form.formState.isDirty)
 
   const showPart = (part: OptionalPart) => setShownParts((parts) => new Set(parts).add(part))
@@ -210,16 +206,13 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
       <TopBarActions>
         <BackButton to={back.to} label={back.label} />
       </TopBarActions>
-
       <form id="customer-form" onSubmit={form.handleSubmit(saveCustomer)} className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <CommissionField />
         </div>
-
         <div className="relative pt-3">
           <div aria-hidden className={blueBackCardClass} />
-
           <Card className={glassCardClass}>
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent" />
             <div className="relative flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -241,7 +234,6 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
                   <TextField name="email" label="Email" placeholder="name@company.lk" keyboard="email" />
                 </Part>
               </div>
-
               <Part title="Address" divided>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <TextField name="houseNumber" label="House no." placeholder="42/1" />
@@ -252,7 +244,6 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
                   <CountryField />
                 </div>
               </Part>
-
               {shownParts.has("contactPerson") && (
                 <Part title="Contact person" divided onRemove={() => removePart("contactPerson")}>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -261,7 +252,6 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
                   </div>
                 </Part>
               )}
-
               {shownParts.has("tax") && (
                 <Part title="Tax numbers" divided onRemove={() => removePart("tax")}>
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -271,13 +261,11 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
                   </div>
                 </Part>
               )}
-
               {shownParts.has("notes") && (
                 <Part title="Notes" divided onRemove={() => removePart("notes")}>
                   <NotesField />
                 </Part>
               )}
-
               {hiddenParts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 border-t pt-5">
                   <span className="mr-1 text-muted-foreground">Add more:</span>
@@ -299,7 +287,6 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
             </div>
           </Card>
         </div>
-
         <div className="flex justify-end">
           <Button type="submit" variant="strong" className="h-10 px-4" disabled={cannotSave}>
             <SaveIcon />
@@ -309,13 +296,6 @@ export function CustomerForm({ title, submitLabel, back, pending, customer, onSu
       </form>
     </Form>
   )
-}
-
-interface PartProps {
-  title: string
-  divided?: boolean
-  onRemove?: () => void
-  children: ReactNode
 }
 
 function Part({ title, divided, onRemove, children }: PartProps) {
@@ -369,7 +349,9 @@ function TextField({ name, label, placeholder, required, keyboard }: TextFieldPr
 
 function PersonTitleField() {
   const isPerson = useWatch<CustomerValues, "type">({ name: "type" }) === "B2C"
+
   if (!isPerson) return null
+
   return <TextField name="title" label="Title" placeholder="Mr, Mrs, Dr" />
 }
 

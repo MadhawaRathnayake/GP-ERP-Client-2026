@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { useMe } from "@/app/auth"
 import { http } from "@/lib/http"
-
 import type {
   ApprovalRule,
   Branch,
@@ -100,6 +98,7 @@ export function useUser(id: string) {
 
 export function useCreateUser() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createUser,
     onSuccess: (user) => {
@@ -114,6 +113,7 @@ export function useCreateUser() {
 
 export function useUpdateUser() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateUser,
     onSuccess: (user) => {
@@ -139,6 +139,7 @@ export function useRole(id: string) {
 
 export function useCreateRole() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createRole,
     onSuccess: (role) => {
@@ -153,6 +154,7 @@ export function useCreateRole() {
 
 export function useUpdateRole() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateRole,
     onSuccess: (role) => {
@@ -179,6 +181,7 @@ export function useUserDropdowns() {
 
 export function useUpdateUserDropdown() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateUserDropdown,
     onSuccess: (dropdown) => {
@@ -202,6 +205,7 @@ export function useApprovalRules() {
 // Saves the screens whose setting changed.
 export function useSaveApprovalRules() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: (changes: Pick<ApprovalRule, "screen" | "isRequired">[]) => Promise.all(changes.map(updateApprovalRule)),
     onSuccess: () => {
@@ -241,6 +245,7 @@ export function useBranches() {
 
 export function useCreateBranch() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createBranch,
     onSuccess: (branch) => {
@@ -255,6 +260,7 @@ export function useCreateBranch() {
 
 export function useUpdateBranch() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateBranch,
     onSuccess: (branch) => {
@@ -272,6 +278,7 @@ export function useUpdateBranch() {
 
 export function useDeleteBranch() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteBranch,
     onSuccess: () => {
@@ -288,6 +295,7 @@ export function useDeleteBranch() {
 // so an old document still shows its branch.
 export function useBranchName(id: number | undefined) {
   const { data: branches } = useBranches()
+
   return branches?.find((branch) => branch.id === id)?.name
 }
 
@@ -315,14 +323,9 @@ export function useWarehouses() {
   return useQuery({ queryKey: ["warehouses"], queryFn: fetchWarehouses, staleTime: 30 * 60_000, gcTime: 60 * 60_000 })
 }
 
-// A warehouse's name, for a document or unit that names it by id (deleted ones included).
-export function useWarehouseName(id: number | null | undefined) {
-  const { data: warehouses } = useWarehouses()
-  return warehouses?.find((warehouse) => warehouse.id === id)?.name
-}
-
 export function useCreateWarehouse() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createWarehouse,
     onSuccess: (warehouse) => {
@@ -337,6 +340,7 @@ export function useCreateWarehouse() {
 
 export function useUpdateWarehouse() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateWarehouse,
     onSuccess: (warehouse) => {
@@ -351,6 +355,7 @@ export function useUpdateWarehouse() {
 
 export function useDeleteWarehouse() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteWarehouse,
     onSuccess: () => {
@@ -363,10 +368,18 @@ export function useDeleteWarehouse() {
   })
 }
 
+// A warehouse's name, for a document or unit that names it by id (deleted ones included).
+export function useWarehouseName(id: number | null | undefined) {
+  const { data: warehouses } = useWarehouses()
+
+  return warehouses?.find((warehouse) => warehouse.id === id)?.name
+}
+
 // Which permissions the signed-in user may give to or take from the roles they manage, as the server checks it: the
 // Super Admin any; an admin only those their own role has, and never the Super-Admin-only ones.
 export function useCanGrant() {
   const { data: me } = useMe()
+
   return (permission: Permission) =>
     me !== undefined && (me.isSuperAdmin || (!permission.superAdminOnly && me.permissions.includes(permission.key)))
 }

@@ -31,19 +31,15 @@ import { SupplierPicker } from "@/pages/Suppliers/SupplierPicker"
 import { useCreatePurchaseOrder } from "./api"
 import { company, deliverTo, type PurchaseOrder, type PurchaseOrderFields } from "./types"
 
-const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
-const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
-const glassCardClass =
-  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
-const glassEdgeClass =
-  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
-
 // The preview sums of lines.ts, with the unit price typed on the line.
 const amountsOf = (line: Pick<LineValues, "quantity" | "unitPrice" | "discount" | "discountType">, vatRate: number) =>
   lineAmounts({ ...line, price: Number(line.unitPrice) || 0, specialPrice: "" }, vatRate)
+const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
+const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
+const glassCardClass =
+  "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
+const glassEdgeClass =
+  "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
 const schema = z.object({
   supplierId: z.string().min(1, "Choose a supplier"),
@@ -95,6 +91,7 @@ interface PurchaseOrderFormProps {
 export function CreatePurchaseOrderPage() {
   const can = useCan()
   const [searchParams] = useSearchParams()
+
   const requisitionId = searchParams.get("internalRequisitionId")
 
   return (
@@ -122,8 +119,11 @@ function CreateFromRequisition({ requisitionId }: { requisitionId: string }) {
   const createOrder = useCreatePurchaseOrder()
 
   if (requisition.isPending) return <PageLoader />
+
   if (requisition.isError) return <QueryError error={requisition.error} />
+
   const { status, isInternational, purchaseOrder, internalRequisitionNumber: number } = requisition.data
+
   // The server refuses the others too; say why instead of showing a form that can't be saved.
   const problem = isInternational
     ? `${number} is international, so it has no purchase order: its printed IR is the document.`
@@ -134,9 +134,11 @@ function CreateFromRequisition({ requisitionId }: { requisitionId: string }) {
         : status === "pending" && !can("INTERNAL_REQUISITIONS.APPROVE")
           ? `${number} is waiting for approval, and saving its purchase order approves it, which you don't have permission to do.`
           : null
+
   if (problem) return <p className="text-sm text-muted-foreground">{problem}</p>
 
   const approves = status === "pending"
+
   return (
     <PurchaseOrderForm
       title={`Create purchase order for ${number}`}
@@ -161,7 +163,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
   const products = useProducts()
   const warehouses = useWarehouses()
   const vatRate = settings?.vatRate ?? 0
-
   const requisitionLine = (item: InternalRequisition["items"][number]): LineValues => ({
     productId: item.productId,
     sku: item.product.sku,
@@ -171,7 +172,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
     discount: "",
     discountType: "percentage",
   })
-
   const form = useForm<PurchaseOrderValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -200,15 +200,21 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
 
   // A saved PO keeps its supplier even after it's deleted, so offer it too.
   const savedSupplier = order?.supplier ?? requisition?.supplier
+
   const supplier = suppliers.data?.find((item) => item.id === supplierId)
+
   const removed = (requisition?.items ?? []).filter((item) => !lineValues.some((line) => line.productId === item.productId))
+
   const amounts = lineValues.map((line) => amountsOf(line, vatRate))
+
   const sum = (pick: (line: (typeof amounts)[number]) => number) => amounts.reduce((total, line) => total + pick(line), 0)
+
   const totals: [string, number][] = [
     ["Subtotal", sum((line) => line.subtotal)],
     ["Discount", -sum((line) => line.discount)],
     [`VAT (${vatRate}%)`, sum((line) => line.tax)],
   ]
+
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   // The required details, in the order the form asks for them; the first one missing is highlighted.
@@ -216,7 +222,9 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
     { label: "Supplier", done: supplierId !== "" },
     { label: "Prices", done: lineValues.length > 0 && lineValues.every((line) => Number(line.unitPrice) > 0) },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   const saveDisabled = pending || (order !== undefined && !form.formState.isDirty)
 
   // Each line shows the product's stock as it is now. A saved line's product may have left the list, so its image falls
@@ -226,6 +234,7 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
     const saved = order?.items.find((item) => item.productId === productId) ?? requisition?.items.find((item) => item.productId === productId)
     return { imageUrl: product?.imageUrl ?? saved?.product.imageUrl ?? null, available: product?.stockAvailable, onHand: product?.stockOnHand ?? [] }
   }
+
   const warehouseName = (id: number) => warehouses.data?.find((warehouse) => warehouse.id === id)?.name ?? "…"
 
   // A refusal is already shown by the mutation's toast.
@@ -253,7 +262,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
         <TopBarButton tone="main" type="submit" form="purchase-order-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
-
       <form id="purchase-order-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -277,12 +285,10 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
             ))}
           </ol>
         </div>
-
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -328,7 +334,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                   </dl>
                 </div>
               </div>
-
               {/* Supplier on the left, Deliver To on the right, as on the printed PO. */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
@@ -372,7 +377,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                   ))}
                 </div>
               </div>
-
               <div>
                 <div className="overflow-x-auto">
                   <Table className="min-w-[56rem]">
@@ -540,7 +544,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
                   </div>
                 )}
               </div>
-
               {/* Comments (printed) on the left, the preview totals on the right, as on the printed PO. */}
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <FormField
@@ -571,7 +574,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
             </div>
           </Card>
         </div>
-
         {/* Not printed: for staff, like the detail page's card under the sheet. */}
         <Card className="gap-0 p-5 shadow-card">
           <FormField
@@ -589,7 +591,6 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
             )}
           />
         </Card>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {note && <p className="text-sm text-muted-foreground">{note}</p>}

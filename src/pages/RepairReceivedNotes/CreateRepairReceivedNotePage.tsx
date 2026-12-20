@@ -31,16 +31,76 @@ import type { ProductRow } from "@/pages/Products/types"
 import { useCreateRepairReceivedNote, useTechnicians } from "./api"
 import type { NewRepairReceivedNote, RepairReceivedNote } from "./types"
 
+const isBlank = (item: ItemValues) => !item.productId && !item.model.trim() && !item.serialNumber.trim() && !item.accessoriesReceived.trim()
+
+// A moment as a datetime-local input shows it: "2026-12-07T09:30", on this computer's clock.
+function localDateTime(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function emptyValues(): NoteValues {
+  return {
+    isNonGp: false,
+    customerId: "",
+    savedCustomer: null,
+    customerName: "",
+    customerPhone: "",
+    customerAddress: "",
+    customerEmail: "",
+    hasRequester: false,
+    requesterName: "",
+    requesterPhone: "",
+    requesterAddress: "",
+    requesterNote: "",
+    oldInvoiceId: null,
+    oldInvoiceNumber: null,
+    receivedAt: localDateTime(new Date()),
+    receivedById: "",
+    initialObservations: "",
+    items: [blankItem],
+  }
+}
+
+function valuesOf(note: RepairReceivedNote): NoteValues {
+  return {
+    isNonGp: note.isNonGp,
+    customerId: note.customerId ?? "",
+    savedCustomer: note.customer && { id: note.customer.id, code: note.customer.code, name: note.customer.name },
+    customerName: note.customerName ?? "",
+    customerPhone: note.customerPhone ?? "",
+    customerAddress: note.customerAddress ?? "",
+    customerEmail: note.customerEmail ?? "",
+    hasRequester: note.requesterName !== null,
+    requesterName: note.requesterName ?? "",
+    requesterPhone: note.requesterPhone ?? "",
+    requesterAddress: note.requesterAddress ?? "",
+    requesterNote: note.requesterNote ?? "",
+    oldInvoiceId: note.oldInvoiceId,
+    oldInvoiceNumber: note.oldInvoiceNumber,
+    receivedAt: localDateTime(new Date(note.receivedAt)),
+    receivedById: note.receivedById,
+    initialObservations: note.initialObservations ?? "",
+    items: note.items.map((item) => ({
+      productId: item.productId,
+      sku: item.product?.sku ?? null,
+      title: item.product?.title ?? null,
+      model: item.productId ? "" : item.model,
+      category: item.productId ? "" : (item.category ?? ""),
+      serialNumber: item.serialNumber ?? "",
+      accessoriesReceived: item.accessoriesReceived ?? "",
+      warrantyEndsAt: item.serialItem?.warrantyEndsAt ?? null,
+      fromInvoice: note.oldInvoiceId !== null && item.productId !== null,
+    })),
+  }
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
-
 // A clock a little ahead on this computer isn't a time in the future (the server allows the same).
 const CLOCK_SLACK_MS = 5 * 60_000
 
@@ -108,9 +168,6 @@ const schema = z
     })
   })
 
-type NoteValues = z.infer<typeof schema>
-type ItemValues = NoteValues["items"][number]
-
 const blankItem: ItemValues = {
   productId: null,
   sku: null,
@@ -123,10 +180,32 @@ const blankItem: ItemValues = {
   fromInvoice: false,
 }
 
+type NoteValues = z.infer<typeof schema>
+type ItemValues = NoteValues["items"][number]
+
+interface RepairReceivedNoteFormProps {
+  title: string
+  submitLabel: string
+  back: { to: string; label: string }
+  pending: boolean
+  note?: RepairReceivedNote
+  onSubmit: (note: NewRepairReceivedNote) => void
+}
+
+type TextName = "customerName" | "customerPhone" | "customerEmail" | "customerAddress" | "requesterName" | "requesterPhone" | "requesterAddress" | "requesterNote"
+
+interface ItemRowProps {
+  index: number
+  form: UseFormReturn<NoteValues>
+  onChooseProduct: () => void
+  onRemove: () => void
+}
+
 export function CreateRepairReceivedNotePage() {
   const navigate = useNavigate()
   const technicians = useTechnicians()
   const createNote = useCreateRepairReceivedNote()
+
   const back = { to: "/repair-received-notes", label: "Repair received notes" }
 
   // A note needs the technician who took the item in: say so before the form, not when saving it.
@@ -158,21 +237,12 @@ export function CreateRepairReceivedNotePage() {
   )
 }
 
-interface RepairReceivedNoteFormProps {
-  title: string
-  submitLabel: string
-  back: { to: string; label: string }
-  pending: boolean
-  // Edit passes the saved note; create starts empty.
-  note?: RepairReceivedNote
-  onSubmit: (note: NewRepairReceivedNote) => void
-}
-
 // Shared by the create and edit pages. A GP item is best found from its sale (Find the purchase): that fills the
 // customer, the invoice and the item with its serial and warranty. Bought elsewhere, the customer is typed.
 export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note, onSubmit }: RepairReceivedNoteFormProps) {
   const { data: me } = useMe()
   const technicians = useTechnicians()
+
   // The item whose product is being chosen; null while the product picker is closed.
   const [productFor, setProductFor] = useState<number | null>(null)
 
@@ -180,20 +250,32 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
     resolver: zodResolver(schema),
     defaultValues: note ? valuesOf(note) : { ...emptyValues(), receivedById: "" },
   })
+
   const items = useFieldArray({ control: form.control, name: "items" })
+
   const isNonGp = useWatch({ control: form.control, name: "isNonGp" })
+
   const oldInvoiceNumber = useWatch({ control: form.control, name: "oldInvoiceNumber" })
+
   const savedCustomer = useWatch({ control: form.control, name: "savedCustomer" })
+
   const hasRequester = useWatch({ control: form.control, name: "hasRequester" })
+
   const customerId = useWatch({ control: form.control, name: "customerId" })
+
   const customerName = useWatch({ control: form.control, name: "customerName" })
+
   const customerPhone = useWatch({ control: form.control, name: "customerPhone" })
+
   const receivedById = useWatch({ control: form.control, name: "receivedById" })
+
   const itemValues = useWatch({ control: form.control, name: "items" })
+
   const itemsError = form.formState.errors.items?.message ?? form.formState.errors.items?.root?.message
 
   // A technician making a note takes the item in themselves, unless they choose another.
   const myTechnicianId = me && technicians.data?.some((technician) => technician.id === me.id) ? me.id : null
+
   useEffect(() => {
     if (!note && myTechnicianId && !form.getValues("receivedById")) form.setValue("receivedById", myTechnicianId)
   }, [note, myTechnicianId, form])
@@ -287,12 +369,15 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
 
   // The required details, in the order the form asks for them; the first one missing is highlighted.
   const customerDone = isNonGp ? customerName.trim() !== "" && customerPhone.trim() !== "" : customerId !== ""
+
   const steps = [
     { label: "Customer", done: customerDone },
     { label: "Received by", done: receivedById !== "" },
     { label: "Item", done: itemValues.some((item) => !isBlank(item)) },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   const saveDisabled = pending || (note !== undefined && !form.formState.isDirty)
 
   // A GP sale is picked; an item bought elsewhere has its customer typed. Switching drops what belongs to the other.
@@ -308,7 +393,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
         <TopBarButton tone="main" type="submit" form="repair-received-note-form" icon={SaveIcon} label={pending ? "Saving…" : submitLabel} disabled={saveDisabled} />
       </TopBarActions>
-
       <form id="repair-received-note-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -332,7 +416,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
             ))}
           </ol>
         </div>
-
         {/* The quickest start for a GP item: its sale fills the customer, the invoice and the item. */}
         {!isNonGp && (
           <div className="space-y-2 rounded-xl border-[1.5px] border-dashed border-primary/50 bg-primary/5 p-4">
@@ -346,12 +429,10 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
             <InvoiceLookup onPick={pickFromInvoice} />
           </div>
         )}
-
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -446,7 +527,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                   </dl>
                 </div>
               </div>
-
               {/* The customer on the left, who brought it in on the right. */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
@@ -503,7 +583,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                     />
                   )}
                 </div>
-
                 <div className="space-y-3 rounded-lg border-[1.5px] border-foreground/70 p-4">
                   <p className="font-semibold">Brought In By</p>
                   {isNonGp ? (
@@ -534,7 +613,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                   )}
                 </div>
               </div>
-
               {/* The items, as the printed note lists them. */}
               <div>
                 <div className="overflow-x-auto">
@@ -589,7 +667,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                   actionLabel="Choose"
                 />
               </div>
-
               <FormField
                 control={form.control}
                 name="initialObservations"
@@ -606,7 +683,6 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
             </div>
           </Card>
         </div>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex justify-end">
           <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>
@@ -619,24 +695,33 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
   )
 }
 
-type TextName = "customerName" | "customerPhone" | "customerEmail" | "customerAddress" | "requesterName" | "requesterPhone" | "requesterAddress" | "requesterNote"
-
-// A labelled text box of the customer or brought-in-by details.
 function TextField({
   form,
+
   name,
+
   label,
+
   required,
+
   placeholder,
+
   inputMode,
 }: {
+
   form: UseFormReturn<NoteValues>
+
   name: TextName
+
   label: string
+
   required?: boolean
+
   placeholder: string
+
   inputMode?: "tel" | "email"
 }) {
+
   return (
     <FormField
       control={form.control}
@@ -655,13 +740,6 @@ function TextField({
       )}
     />
   )
-}
-
-interface ItemRowProps {
-  index: number
-  form: UseFormReturn<NoteValues>
-  onChooseProduct: () => void
-  onRemove: () => void
 }
 
 // One item: the GP product (chosen) or its model and category (typed), its serial and what came with it.
@@ -749,68 +827,4 @@ function ItemRow({ index, form, onChooseProduct, onRemove }: ItemRowProps) {
       </TableCell>
     </TableRow>
   )
-}
-
-const isBlank = (item: ItemValues) => !item.productId && !item.model.trim() && !item.serialNumber.trim() && !item.accessoriesReceived.trim()
-
-// A moment as a datetime-local input shows it: "2026-12-07T09:30", on this computer's clock.
-function localDateTime(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function emptyValues(): NoteValues {
-  return {
-    isNonGp: false,
-    customerId: "",
-    savedCustomer: null,
-    customerName: "",
-    customerPhone: "",
-    customerAddress: "",
-    customerEmail: "",
-    hasRequester: false,
-    requesterName: "",
-    requesterPhone: "",
-    requesterAddress: "",
-    requesterNote: "",
-    oldInvoiceId: null,
-    oldInvoiceNumber: null,
-    receivedAt: localDateTime(new Date()),
-    receivedById: "",
-    initialObservations: "",
-    items: [blankItem],
-  }
-}
-
-function valuesOf(note: RepairReceivedNote): NoteValues {
-  return {
-    isNonGp: note.isNonGp,
-    customerId: note.customerId ?? "",
-    savedCustomer: note.customer && { id: note.customer.id, code: note.customer.code, name: note.customer.name },
-    customerName: note.customerName ?? "",
-    customerPhone: note.customerPhone ?? "",
-    customerAddress: note.customerAddress ?? "",
-    customerEmail: note.customerEmail ?? "",
-    hasRequester: note.requesterName !== null,
-    requesterName: note.requesterName ?? "",
-    requesterPhone: note.requesterPhone ?? "",
-    requesterAddress: note.requesterAddress ?? "",
-    requesterNote: note.requesterNote ?? "",
-    oldInvoiceId: note.oldInvoiceId,
-    oldInvoiceNumber: note.oldInvoiceNumber,
-    receivedAt: localDateTime(new Date(note.receivedAt)),
-    receivedById: note.receivedById,
-    initialObservations: note.initialObservations ?? "",
-    items: note.items.map((item) => ({
-      productId: item.productId,
-      sku: item.product?.sku ?? null,
-      title: item.product?.title ?? null,
-      model: item.productId ? "" : item.model,
-      category: item.productId ? "" : (item.category ?? ""),
-      serialNumber: item.serialNumber ?? "",
-      accessoriesReceived: item.accessoriesReceived ?? "",
-      warrantyEndsAt: item.serialItem?.warrantyEndsAt ?? null,
-      fromInvoice: note.oldInvoiceId !== null && item.productId !== null,
-    })),
-  }
 }

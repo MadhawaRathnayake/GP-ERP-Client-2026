@@ -9,7 +9,6 @@ import {
   WalletIcon,
 } from "lucide-react"
 import { Link, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailCard, DetailSkeleton, Field, StatTile } from "@/components/DetailCard"
@@ -29,9 +28,17 @@ import {
   statusLabels as invoiceStatusLabels,
   typeLabels,
 } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useSalesOrder } from "./api"
 import { stageLabels, withStepLabels, type SalesOrder, type SalesOrderInvoice } from "./types"
+
+// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
+function stageTone(order: SalesOrder): PillTone {
+  if (order.steps.some((step) => step.state === "stopped")) return "bad"
+
+  if (order.steps.every((step) => step.state === "done")) return "good"
+
+  return "info"
+}
 
 // One sales order with everything its documents say, from the quotation to the delivery note. Read only: each document
 // is changed on its own page.
@@ -54,10 +61,14 @@ export function SalesOrderPage() {
   }
 
   const { quotation, deliveryNote } = order
+
   const invoice = order.invoices.find((each) => each.id === order.invoice?.id) ?? null
+
   const earlierInvoices = order.invoices.filter((each) => each !== invoice)
+
   // "Cheque number and bank", "Bank": only for the methods that have details.
   const paymentDetailsLabel = invoice?.paymentMethod ? paymentDetailsLabels[invoice.paymentMethod] : undefined
+
   const person = (who: { name: string } | null, at: string | null) =>
     at && [format.dateTime(at), who?.name].filter(Boolean).join(" · ")
 
@@ -66,7 +77,6 @@ export function SalesOrderPage() {
       <TopBarActions>
         <BackButton to="/sales-overview" label="Sales overview" />
       </TopBarActions>
-
       {/* Profile: the order number and customer, then the figures checked first. */}
       <Card className="gap-0 py-0 shadow-card">
         <div className="bg-linear-to-br from-primary/15 via-chart-2/8 to-chart-5/10 p-5 sm:p-6">
@@ -102,11 +112,9 @@ export function SalesOrderPage() {
           />
         </div>
       </Card>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={withStepLabels(order.steps)} label={stageLabels[order.stage]} />
       </Card>
-
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <DetailCard title="Quotation" icon={ReceiptTextIcon} tone="blue">
@@ -127,7 +135,6 @@ export function SalesOrderPage() {
               <p className="text-muted-foreground sm:col-span-2">No quotation: this order started with a direct invoice.</p>
             )}
           </DetailCard>
-
           <DetailCard title="Invoice" icon={FileTextIcon} tone="teal">
             {invoice ? (
               <>
@@ -164,7 +171,6 @@ export function SalesOrderPage() {
               <p className="text-muted-foreground sm:col-span-2">Not invoiced yet.</p>
             )}
           </DetailCard>
-
           <DetailCard title="Delivery note" icon={PackageCheckIcon} tone="amber">
             {deliveryNote ? (
               <>
@@ -187,10 +193,8 @@ export function SalesOrderPage() {
               </p>
             )}
           </DetailCard>
-
           <ProductsCard order={order} />
         </div>
-
         <div className="space-y-5">
           <DetailCard title="Customer and payment" icon={UserIcon} tone="rose" single>
             <Field label="Customer">
@@ -221,6 +225,7 @@ export function SalesOrderPage() {
 
 function InvoiceLink({ invoice }: { invoice: SalesOrderInvoice }) {
   const note = isInvoiceCancelled(invoice.status) ? "cancelled" : invoice.status === "draft" ? "draft" : undefined
+
   return (
     <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${invoice.id}`} note={note}>
       {invoice.number}
@@ -231,12 +236,15 @@ function InvoiceLink({ invoice }: { invoice: SalesOrderInvoice }) {
 // The current invoice's lines (else the quotation's) as name and amount, then the totals.
 function ProductsCard({ order }: { order: SalesOrder }) {
   const format = useFormat()
+
   const { totals } = order
+
   const sums: [string, number][] = [
     ["Subtotal", totals.subtotal],
     ["Discount", -totals.discountTotal],
     ["VAT", totals.taxTotal],
   ]
+
   return (
     <DetailCard title={order.linesFrom === "invoice" ? "Products (invoice)" : "Products (quotation)"} icon={PackageIcon} tone="violet" single>
       {totals.serviceCharge !== null && (
@@ -271,11 +279,4 @@ function ProductsCard({ order }: { order: SalesOrder }) {
       </div>
     </DetailCard>
   )
-}
-
-// Red once stopped, green when every step is done, blue while under way: the bar's own colours.
-function stageTone(order: SalesOrder): PillTone {
-  if (order.steps.some((step) => step.state === "stopped")) return "bad"
-  if (order.steps.every((step) => step.state === "done")) return "good"
-  return "info"
 }

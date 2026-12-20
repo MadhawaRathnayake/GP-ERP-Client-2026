@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
@@ -13,7 +12,6 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { useWarehouses } from "@/pages/Admin/api"
-
 import { useStockTransferCount, useStockTransferSearch, useStockTransfers } from "./api"
 import { statusLabels, type StockTransferStatus, type StockTransferSummary } from "./types"
 
@@ -24,10 +22,6 @@ const statusColours: Record<StockTransferStatus, string> = {
   inTransit: "text-chart-3",
   completed: "text-status-confirmed",
   cancelled: "text-muted-foreground",
-}
-
-export function StockTransferStatusLabel({ status }: { status: StockTransferStatus }) {
-  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }
 
 const columnHelper = createColumnHelper<GridFeatures, StockTransferSummary>()
@@ -41,7 +35,6 @@ export function StockTransfersPage() {
   const branch = useBranchFilter()
   const found = useStockTransferSearch(advanced.query, { limit: advanced.limit })
   const { data: warehouses } = useWarehouses()
-
   // The warehouses are searchable columns, so typing "Replacement" shows the transfers from or to it.
   const columns = useMemo(() => {
     const warehouseName = (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
@@ -93,4 +86,8 @@ export function StockTransfersPage() {
       />
     </div>
   )
+}
+
+export function StockTransferStatusLabel({ status }: { status: StockTransferStatus }) {
+  return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }

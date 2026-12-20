@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useMe, type PermissionKey } from "@/app/auth"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
@@ -13,10 +12,15 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
 import { useCanGrant, useRole, useRoles, useUpdateRole } from "./api"
 import { PermissionList } from "./PermissionList"
 import { rolesBelow, type Role } from "./types"
+
+// The system role, and a role outside the signed-in user's branch, are shown read-only; the server refuses changes.
+const readOnlyReason = (role: Role) =>
+  role.isSystem
+    ? "This is the Super Admin role: it has every permission, and nobody can change it."
+    : "You can only change the roles under your own role, so this one is read-only for you."
 
 const roleSchema = z.object({
   name: z.string().trim().min(1, "Role name is required").max(60, "Use at most 60 characters"),
@@ -59,12 +63,6 @@ export function EditRolePage() {
   )
 }
 
-// The system role, and a role outside the signed-in user's branch, are shown read-only; the server refuses changes.
-const readOnlyReason = (role: Role) =>
-  role.isSystem
-    ? "This is the Super Admin role: it has every permission, and nobody can change it."
-    : "You can only change the roles under your own role, so this one is read-only for you."
-
 // Both forms mount only once the role has loaded, so they start with its saved values.
 function RoleForm({ role, roles }: { role: Role; roles: Role[] }) {
   const { data: me } = useMe()
@@ -73,11 +71,16 @@ function RoleForm({ role, roles }: { role: Role; roles: Role[] }) {
     resolver: zodResolver(roleSchema),
     defaultValues: { name: role.name, description: role.description, parentRoleId: role.parentRoleId ?? "" },
   })
+
   const editable = role.canManage
+
   // Only the Super Admin moves a role, and never under itself or a role below it.
   const canMove = editable && me?.isSuperAdmin === true
+
   const below = rolesBelow(role.id, roles)
+
   const parents = roles.filter((other) => other.id !== role.id && !below.has(other.id))
+
   const parentName = roles.find((other) => other.id === role.parentRoleId)?.name ?? "—"
 
   const onSubmit = ({ parentRoleId, ...values }: RoleValues) => {
@@ -176,6 +179,7 @@ function PermissionsForm({ role }: { role: Role }) {
     resolver: zodResolver(permissionsSchema),
     defaultValues: { permissions: role.permissions },
   })
+
   const editable = role.canManage
 
   const onSubmit = (values: PermissionsValues) => {

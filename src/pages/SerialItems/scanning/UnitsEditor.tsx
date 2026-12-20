@@ -1,17 +1,15 @@
 import { CheckCircle2Icon, SkipForwardIcon, Trash2Icon, XCircleIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { useProductAccessories } from "@/pages/Accessories/api"
-
-import { checkSerialNumbers } from "./api"
+import { checkSerialNumbers } from "@/pages/SerialItems/api"
 import { scanFeedback } from "./scan"
 import { ScanInput } from "./ScanInput"
-import type { UnitInput } from "./types"
+import type { UnitInput } from "@/pages/SerialItems/types"
 
 interface UnitsEditorProps {
   productId: string
@@ -25,22 +23,30 @@ interface UnitsEditorProps {
 // the next scans are those accessories' serials (in the order of the product's list). The pallet number, if typed,
 // goes on every unit scanned after it. Each serial is checked with the server first: one already used is refused.
 export function UnitsEditor({ productId, units, onChange, target }: UnitsEditorProps) {
-  const productAccessories = useProductAccessories(productId)
-  // One slot per accessory serial a unit carries, e.g. [WiFi, WiFi] for "2 × WiFi module".
-  const slots = (productAccessories.data ?? []).flatMap((item) => Array.from({ length: item.quantity }, () => item.accessory))
   const [palletNumber, setPalletNumber] = useState("")
+
   // The unit waiting for its accessory scans.
   const [pending, setPending] = useState<UnitInput | null>(null)
+
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
+
   // Scans are checked one after another, in the order they were made.
   const queue = useRef(Promise.resolve())
+
   // The latest values, for scans that finish after a re-render.
   const state = useRef({ units, pending })
+
   useEffect(() => {
     state.current = { units, pending }
   }, [units, pending])
 
+  const productAccessories = useProductAccessories(productId)
+
+  // One slot per accessory serial a unit carries, e.g. [WiFi, WiFi] for "2 × WiFi module".
+  const slots = (productAccessories.data ?? []).flatMap((item) => Array.from({ length: item.quantity }, () => item.accessory))
+
   const full = target !== undefined && units.length >= target
+
   const report = (ok: boolean, text: string) => {
     scanFeedback(ok)
     setLast({ ok, text })
@@ -63,7 +69,6 @@ export function UnitsEditor({ productId, units, onChange, target }: UnitsEditorP
     ].map((serial) => serial.toUpperCase())
     if (used.includes(code.toUpperCase())) return report(false, `${code} is already scanned`)
     if (!waiting && target !== undefined && current.length >= target) return report(false, `All ${target} units are scanned`)
-
     try {
       const [check] = await checkSerialNumbers([code])
       if (check?.result === "exists") {
@@ -72,7 +77,6 @@ export function UnitsEditor({ productId, units, onChange, target }: UnitsEditorP
     } catch (error) {
       return report(false, `Could not check ${code}: ${(error as Error).message}`)
     }
-
     if (waiting) {
       const accessory = slots[waiting.accessories.length]!
       const unit = { ...waiting, accessories: [...waiting.accessories, { accessoryId: accessory.id, serialNumber: code }] }

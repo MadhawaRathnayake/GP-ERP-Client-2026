@@ -1,12 +1,10 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { useSettings } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { invoiceNumberOf } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useUpdateWarrantyInvoice, useWarrantyInvoice } from "./api"
 import { WarrantyInvoiceForm } from "./CreateWarrantyInvoicePage"
 import { dayIn } from "./types"
@@ -17,6 +15,7 @@ export function EditWarrantyInvoicePage() {
   const { data: settings } = useSettings()
   const invoice = useWarrantyInvoice(id)
   const updateInvoice = useUpdateWarrantyInvoice()
+
   const back = { to: `/warranty-invoices/${id}`, label: "Warranty invoice" }
 
   if (invoice.isPending || invoice.isError || invoice.data.status !== "draft") {
@@ -38,7 +37,9 @@ export function EditWarrantyInvoicePage() {
   }
 
   const saved = invoice.data
+
   const claim = saved.warrantyClaim
+
   return (
     <WarrantyInvoiceForm
       title={`Edit warranty invoice ${invoiceNumberOf(saved)}`}

@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
-import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scan"
-import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/SerialScanner"
+import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scanning/scan"
+import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/scanning/SerialScanner"
 import { serialProgress, serialsStillNeeded, type Invoice, type InvoiceScanRequest, type InvoiceScanResult } from "./types"
 
 interface InvoiceUnitsScannerProps {
@@ -25,16 +25,21 @@ export function InvoiceUnitsScanner({ invoice, documentName, scan, release, rele
   const [chosenWarehouseId, setChosenWarehouseId] = useState(readScanWarehouse)
 
   const products = serialProgress(invoice)
+
   const stillNeeded = serialsStillNeeded(products)
+
   const targets: ScanTarget[] = products.map((product) => ({
     productId: product.productId,
     sku: product.sku,
     description: product.description,
     room: product.quantity - product.picks.length,
   }))
+
   const isDraft = invoice.status === "draft"
+
   // Once a unit is scanned, the rest must come from the same warehouse (the server refuses others).
   const scannedIn = invoice.serialPicks.find((pick) => pick.serialItem.warehouseId !== null)?.serialItem.warehouseId ?? null
+
   const warehouseId = scannedIn ?? chosenWarehouseId
 
   const onScan = async (code: string, newSerialProductId?: string) => {
@@ -78,7 +83,6 @@ export function InvoiceUnitsScanner({ invoice, documentName, scan, release, rele
           </p>
         </>
       )}
-
       <div className="space-y-3">
         {products.map((product) => (
           <section key={product.productId} className="rounded-md border p-3">

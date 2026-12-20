@@ -1,8 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { http } from "@/lib/http"
-
 import type { SyncAllResult, SyncChange, SyncChangePage, SyncChangeStatus, SyncSummary } from "./types"
 
 export interface SyncChangeFilter {
@@ -55,6 +53,7 @@ export function useSyncChanges(filter: SyncChangeFilter) {
 
 export function useCheckContentful() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: checkContentful,
     onSuccess: ({ found }) => {
@@ -69,6 +68,7 @@ export function useCheckContentful() {
 
 export function useSyncChange() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: syncChange,
     onSuccess: (change) => {
@@ -85,6 +85,7 @@ export function useSyncChange() {
 
 export function useSyncAllChanges() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: syncAllChanges,
     onSuccess: ({ synced, failed }) => {

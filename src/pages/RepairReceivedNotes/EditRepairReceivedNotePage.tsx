@@ -12,6 +12,7 @@ export function EditRepairReceivedNotePage() {
   const navigate = useNavigate()
   const note = useRepairReceivedNote(id)
   const updateNote = useUpdateRepairReceivedNote()
+
   const back = { to: `/repair-received-notes/${id}`, label: "Repair received note" }
 
   if (note.isPending || note.isError || !isEditable(note.data.status)) {

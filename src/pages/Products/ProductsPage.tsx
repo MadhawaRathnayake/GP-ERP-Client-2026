@@ -2,19 +2,16 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { CableIcon, PlusIcon, TagsIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useCategories } from "@/pages/Categories/api"
-
 import { useProducts } from "./api"
 import type { ProductRow } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, ProductRow>()
-
 const trackingLabels = { quantity: "Quantity", serial: "Serial" }
 
 export function ProductsPage() {

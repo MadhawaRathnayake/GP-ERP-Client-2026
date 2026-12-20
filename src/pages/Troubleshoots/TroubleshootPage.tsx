@@ -14,7 +14,6 @@ import {
 import { useState, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
-
 import { useCan, useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailCard, DetailSkeleton } from "@/components/DetailCard"
@@ -32,10 +31,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ReasonButton } from "@/components/ReasonButton"
 import { invoiceNumberOf, statusLabels as invoiceStatusLabels } from "@/pages/MoneyDocuments/Invoices/types"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
-
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { useCancelTroubleshoot, useConfirmReplacement, useDeleteTroubleshoot, useSetFee, useTroubleshoot } from "./api"
 import {
   allows,
@@ -50,13 +48,50 @@ import {
   type TroubleshootEvent,
 } from "./types"
 
+// Once the manufacturer approved the replacement, its warranty replacement form can be printed.
+const hasApproval = (status: Troubleshoot["status"]) =>
+  status === "replacementConfirmed" || status === "emailSent" || status === "invoiced" || status === "issued"
+
+// A check that may not have been made: its answer in words, or nothing.
+const yesNo = (value: boolean | null, yes: string, no: string) => (value === null ? null : value ? yes : no)
+
+function contact(name: string | null, phone: string | null, email: string | null) {
+  if (!name && !phone && !email) return null
+  return (
+    <span className="flex flex-col">
+      {name && <span>{name}</span>}
+      {phone && phoneLinks([phone])}
+      {email && emailLink(email)}
+    </span>
+  )
+}
+
+function phoneLinks(phones: string[]) {
+  if (phones.length === 0) return null
+  return phones.map((phone, index) => (
+    <span key={phone}>
+      {index > 0 && ", "}
+      <a href={`tel:${phone}`} className="text-primary hover:underline">
+        {phone}
+      </a>
+    </span>
+  ))
+}
+
+function emailLink(email: string | null) {
+  return (
+    email && (
+      <a href={`mailto:${email}`} className="text-primary hover:underline">
+        {email}
+      </a>
+    )
+  )
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -69,9 +104,8 @@ const statusTones: Record<Troubleshoot["status"], PillTone> = {
   cancelled: "bad",
 }
 
-// Once the manufacturer approved the replacement, its warranty replacement form can be printed.
-const hasApproval = (status: Troubleshoot["status"]) =>
-  status === "replacementConfirmed" || status === "emailSent" || status === "invoiced" || status === "issued"
+// The same rule as the server: more than 0, at most 2 decimals.
+const FEE_PATTERN = /^\d+(\.\d{1,2})?$/
 
 export function TroubleshootPage() {
   const { id = "" } = useParams()
@@ -96,13 +130,17 @@ export function TroubleshootPage() {
   }
 
   const { status, troubleshootNumber: number } = troubleshoot
+
   // While it has a warranty invoice that isn't cancelled, editing, the fee and the cancel go through that invoice (the
   // server refuses them here too).
   const liveInvoice = liveInvoiceOf(troubleshoot)
+
   // Sent once; again only by someone who may resend it (plan D28).
   const emailed = troubleshoot.emailSentAt !== null
+
   // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
   const when = (at: string, by: { name: string } | null) => `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}`
+
   const canEmail = allows("sendEmail", status) && can("TROUBLESHOOTS.SEND_EMAIL") && (!emailed || can("TROUBLESHOOTS.RESEND_EMAIL"))
 
   return (
@@ -159,7 +197,6 @@ export function TroubleshootPage() {
           />
         )}
       </TopBarActions>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Troubleshoot {number}</h1>
         <div className="flex flex-wrap gap-2">
@@ -169,17 +206,14 @@ export function TroubleshootPage() {
           </StatusPill>
         </div>
       </div>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={claimLifecycle(troubleshoot)} label={statusLabels[status]} />
       </Card>
-
       {/* Laid out like the printed TS form: its numbered boxes, the failure table, then the remarks and technical details. */}
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, status === "cancelled" ? "bg-destructive" : status === "inProgress" ? "bg-status-open" : "bg-status-confirmed")}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-xs sm:p-8">
@@ -228,7 +262,6 @@ export function TroubleshootPage() {
                   <Box label="3.2 Software version">{troubleshoot.softwareVersion}</Box>
                   <Box label="3.3 Grid standard selected now">{troubleshoot.gridStandard}</Box>
                 </div>
-
                 <p className="border-b border-foreground/30 px-3 py-2 font-semibold">Failure Description</p>
                 <table className="w-full [&_td]:border-foreground/30 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tr]:border-b [&_tr]:border-foreground/30">
                   <colgroup>
@@ -308,7 +341,6 @@ export function TroubleshootPage() {
                     )}
                   </tbody>
                 </table>
-
                 <div className="border-b border-foreground/60 px-3 py-3">
                   <p className="mb-2 font-semibold">Fault Descriptions / Remarks</p>
                   {troubleshoot.installerComments.length > 0 ? (
@@ -339,7 +371,6 @@ export function TroubleshootPage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed form leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -405,7 +436,6 @@ export function TroubleshootPage() {
           {status === "cancelled" && <Info label="Reason it was cancelled">{troubleshoot.cancelReason}</Info>}
         </dl>
       </Card>
-
       <HistoryCard events={troubleshoot.events} />
     </div>
   )
@@ -416,6 +446,7 @@ function ConfirmReplacementButton({ troubleshoot }: { troubleshoot: Troubleshoot
   const confirm = useConfirmReplacement()
   const [open, setOpen] = useState(false)
   const [reference, setReference] = useState("")
+
   const changeOpen = (next: boolean) => {
     if (!next) setReference("")
     setOpen(next)
@@ -452,20 +483,21 @@ function ConfirmReplacementButton({ troubleshoot }: { troubleshoot: Troubleshoot
   )
 }
 
-// The same rule as the server: more than 0, at most 2 decimals.
-const FEE_PATTERN = /^\d+(\.\d{1,2})?$/
-
 // The fee the customer pays for the claim, without VAT; or none.
 function FeeButton({ troubleshoot }: { troubleshoot: Troubleshoot }) {
   const setFee = useSetFee()
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState("")
+
   const typed = amount.trim()
+
   const problem = typed === "" ? null : !FEE_PATTERN.test(typed) ? "Enter an amount, e.g. 2500 or 2500.50" : Number(typed) <= 0 ? "A fee is more than 0" : null
+
   const changeOpen = (next: boolean) => {
     setAmount(next && troubleshoot.fee !== null ? String(troubleshoot.fee) : "")
     setOpen(next)
   }
+
   const save = (fee: number | null) => setFee.mutate({ id: troubleshoot.id, fee }, { onSuccess: () => changeOpen(false) })
 
   return (
@@ -505,6 +537,7 @@ function FeeButton({ troubleshoot }: { troubleshoot: Troubleshoot }) {
 function WhatsAppButton({ troubleshoot }: { troubleshoot: Troubleshoot }) {
   const [message, setMessage] = useState("")
   const [copied, setCopied] = useState(false)
+
   const copy = () =>
     navigator.clipboard.writeText(message).then(
       () => {
@@ -547,12 +580,14 @@ function WhatsAppButton({ troubleshoot }: { troubleshoot: Troubleshoot }) {
 // The claim's history, newest first: each step, who and when, and its detail (the reason, the address, the fee).
 function HistoryCard({ events }: { events: TroubleshootEvent[] }) {
   const format = useFormat()
+
   const detailOf = (event: TroubleshootEvent) => {
     // The server's amount as text ("2500.00"), or "No fee" when it was removed.
     if (event.action === "feeSet" && event.detail !== null && Number.isFinite(Number(event.detail))) return `${format.money(Number(event.detail))} without VAT`
     if (event.action === "emailSent") return event.detail && `To ${event.detail}`
     return event.detail
   }
+
   return (
     <DetailCard title="History" icon={HistoryIcon} tone="amber" single>
       {events.length === 0 ? (
@@ -575,42 +610,6 @@ function HistoryCard({ events }: { events: TroubleshootEvent[] }) {
         </ol>
       )}
     </DetailCard>
-  )
-}
-
-// A check that may not have been made: its answer in words, or nothing.
-const yesNo = (value: boolean | null, yes: string, no: string) => (value === null ? null : value ? yes : no)
-
-function contact(name: string | null, phone: string | null, email: string | null) {
-  if (!name && !phone && !email) return null
-  return (
-    <span className="flex flex-col">
-      {name && <span>{name}</span>}
-      {phone && phoneLinks([phone])}
-      {email && emailLink(email)}
-    </span>
-  )
-}
-
-function phoneLinks(phones: string[]) {
-  if (phones.length === 0) return null
-  return phones.map((phone, index) => (
-    <span key={phone}>
-      {index > 0 && ", "}
-      <a href={`tel:${phone}`} className="text-primary hover:underline">
-        {phone}
-      </a>
-    </span>
-  ))
-}
-
-function emailLink(email: string | null) {
-  return (
-    email && (
-      <a href={`mailto:${email}`} className="text-primary hover:underline">
-        {email}
-      </a>
-    )
   )
 }
 

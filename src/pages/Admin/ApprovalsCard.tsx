@@ -1,10 +1,8 @@
 import { useForm, useWatch } from "react-hook-form"
-
 import { useCan } from "@/app/auth"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { cn } from "@/lib/utils"
-
 import { useApprovalRules, useSaveApprovalRules } from "./api"
 import type { ApprovalRule } from "./types"
 
@@ -23,7 +21,9 @@ export function ApprovalsCard() {
   const rules = useApprovalRules()
 
   if (rules.isError) return <p className="text-sm text-destructive">Could not load the approval settings: {rules.error.message}</p>
+
   if (rules.isPending) return <p className="text-sm text-muted-foreground">Loading approval settings…</p>
+
   return <ApprovalsForm rules={rules.data} />
 }
 
@@ -86,7 +86,6 @@ function ApprovalsForm({ rules }: { rules: ApprovalRule[] }) {
             )
           })}
         </fieldset>
-
         {canEdit && form.formState.isDirty && (
           <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-card">
             <p className="text-sm">You have changes that aren&apos;t saved yet.</p>

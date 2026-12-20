@@ -1,12 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-
 import { http } from "@/lib/http"
-
 import type { ProcurementOrder, ProcurementOrderPage, ProcurementOrderQuery } from "./types"
 
 // Searched, sorted and paged on the server: an order reads several tables, so only the page shown is loaded. Read only;
 // orders change through their requisitions, purchase orders and GRNs. Kept fresh by their live events (live.ts).
-
 export async function fetchProcurementOrders({ q, ...params }: ProcurementOrderQuery): Promise<ProcurementOrderPage> {
   const { data } = await http.get<ProcurementOrderPage>("/procurement-orders", { params: { ...params, q: q || undefined } })
   return data

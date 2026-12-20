@@ -1,7 +1,5 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { warrantyLabel } from "@/pages/Products/types"
-
 import { invoiceNumberOf, paymentMethodLabels, type Invoice, type InvoiceCustomer } from "./types"
 
 // The printed tax invoice, ported point for point from the old system's (GP-System-Client/src/components/invoices/
@@ -18,7 +16,6 @@ import { invoiceNumberOf, paymentMethodLabels, type Invoice, type InvoiceCustome
 // - Serial numbers print under each line (with its accessories' serials), and the warranty's end date once finalized,
 //   instead of the old separate serial-number page.
 // Not ported: the "Inverter" extended-warranty line and the old repair error description rows.
-
 Font.register({
   family: "TimesNewRoman",
   fonts: [{ src: "/fonts/times-new-roman.ttf" }, { src: "/fonts/times-new-roman-bold.ttf", fontWeight: "bold" }],
@@ -51,6 +48,7 @@ const bankAccounts = [
   "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
   "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
 ]
+
 const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
 
 // 1234.5 → "1,234.50"
@@ -112,14 +110,22 @@ interface InvoiceDocumentProps {
 
 export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDocumentProps) {
   const { customer, items } = invoice
+
   const number = invoiceNumberOf(invoice)
+
   const isService = invoice.type === "service"
+
   const isTypeWithReferences = invoice.type === "warranty" || isService
+
   const hasDiscount = !isService && items.some((item) => item.discountType !== "none")
+
   // Lines can have different rates (a product's own rate), so every rate on the invoice is named.
   const vatRate = isService ? String(invoice.serviceTaxRate ?? 0) : [...new Set(items.map((item) => item.taxRate))].join("% / ")
+
   const totalValueOfSupply = invoice.subtotal - invoice.discountTotal
+
   const purchaserTin = customer.tinNumber || customer.vatNumber?.split("-")[0] || "N/A"
+
   const modeOfPayment = invoice.paymentMethod
     ? `${paymentMethodLabels[invoice.paymentMethod]}${invoice.paymentDetails ? ` (${invoice.paymentDetails})` : ""}`
     : ""
@@ -151,11 +157,9 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             <Image src="/invoice-logo.png" />
           </View>
         </View>
-
         <View style={styles.taxInvoiceHeaderContainer}>
           <Text style={styles.taxInvoiceTitle}>{invoice.status === "draft" ? "DRAFT INVOICE" : "TAX INVOICE"}</Text>
         </View>
-
         <View style={styles.topRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -168,7 +172,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             </Text>
           </View>
         </View>
-
         <View style={styles.supplierPurchaserRow}>
           <View style={styles.box}>
             <Text style={styles.boxLabel}>
@@ -192,7 +195,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             <Text style={styles.boxValue}>{customer.email ?? ""}</Text>
           </View>
         </View>
-
         <View style={styles.deliverySupplyRow}>
           <View style={styles.topField}>
             <Text style={styles.label}>
@@ -205,7 +207,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             </Text>
           </View>
         </View>
-
         <View style={styles.additionalInfo}>
           <Text>Additional Information: </Text>
           <Text style={styles.value}>* Customer Code: {customer.code}</Text>
@@ -224,7 +225,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
           )}
           <Text style={styles.value}>{ssclNote}</Text>
         </View>
-
         <View style={styles.table}>
           {isService ? (
             <View style={styles.tableHeader}>
@@ -268,7 +268,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
               </View>
             </View>
           )}
-
           {!isService &&
             items.map((item, index) => {
               const serials = invoice.serialPicks
@@ -305,7 +304,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
               </View>
               )
             })}
-
           {!isService && items.length > 0 && (
             <View>
               {summaryRow("Total Value of Supply", totalValueOfSupply)}
@@ -313,7 +311,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
               {summaryRow("Total Amount including VAT", invoice.grandTotal, true)}
             </View>
           )}
-
           {isService && (
             <View style={{ marginTop: 10 }}>
               {serviceRow("Service Charge", invoice.serviceCharge ?? 0)}
@@ -322,7 +319,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             </View>
           )}
         </View>
-
         <View style={styles.bottomFields}>
           <Text style={styles.bottomField}>
             Total Amount in words: <Text style={{ fontWeight: "bold" }}>{amountInWords(invoice.grandTotal)}</Text>
@@ -331,7 +327,6 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             Mode of Payment: <Text style={{ fontWeight: "bold" }}>{modeOfPayment}</Text>
           </Text>
         </View>
-
         <View style={styles.notes}>
           <View wrap={false}>
             <Text style={styles.h2}>Terms and Conditions: Payment</Text>
@@ -354,15 +349,11 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
             </Text>
           </View>
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>
   )
 }
-
-// The PDF on the page and a download button. Loaded on its own (React.lazy), so the PDF library is only fetched when
-// an invoice is opened.
 
 // Same names and values as the old taxInvoiceStyles (only the ones used), with `border: true` written as a 1pt width.
 const styles = StyleSheet.create({

@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-
 import type { DeliveryNote, DeliveryNoteSummary, DropdownUser } from "./types"
 
 // The list's window, without lines: the delivery notes made in the last 3 months and every older draft, so
@@ -97,6 +95,7 @@ export function useDeliveryNote(id: string) {
 // The invoice page shows its note's status, so it's refreshed too.
 export function useSetItemVerifier() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: setItemVerifier,
     onSuccess: (note) => {
@@ -113,6 +112,7 @@ export function useSetItemVerifier() {
 
 export function useSetItemIssuer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: setItemIssuer,
     onSuccess: (note) => {

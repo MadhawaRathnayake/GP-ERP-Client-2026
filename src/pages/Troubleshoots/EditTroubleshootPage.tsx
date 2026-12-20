@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useTroubleshoot, useUpdateTroubleshoot } from "./api"
 import { TroubleshootForm } from "./CreateTroubleshootPage"
 import { allows, liveInvoiceOf } from "./types"
@@ -14,6 +12,7 @@ export function EditTroubleshootPage() {
   const navigate = useNavigate()
   const troubleshoot = useTroubleshoot(id)
   const updateTroubleshoot = useUpdateTroubleshoot()
+
   const back = { to: `/troubleshoots/${id}`, label: "Troubleshoot" }
 
   if (troubleshoot.isPending || troubleshoot.isError || !allows("edit", troubleshoot.data.status) || liveInvoiceOf(troubleshoot.data)) {

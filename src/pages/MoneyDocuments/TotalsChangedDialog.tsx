@@ -1,7 +1,6 @@
 import { useFormat } from "@/app/settings"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-
 import type { DocumentAmounts } from "./documentAmounts"
 import { fromCents, toCents } from "./preview"
 import type { ServerFigures } from "./totalsCheck"
@@ -26,10 +25,12 @@ export function TotalsChangedDialog({
   onSave: () => void
 }) {
   const format = useFormat()
+
   const changed = figures.lines.filter((line, index) => {
     const before = shown?.lines[index]
     return !before || toCents(line.lineTotal) !== before.total || toCents(line.taxRate) !== before.vatRate
   })
+
   const shownMoney = (cents: bigint | undefined) => (cents === undefined ? "—" : format.money(fromCents(cents)))
 
   return (

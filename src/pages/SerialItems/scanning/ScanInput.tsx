@@ -1,17 +1,14 @@
 import { ScanLineIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-
 import { cleanScan } from "./scan"
 
 // The warehouse scans with a Zebra TC21: its scanner (DataWedge) types what it reads into the focused field, like a
 // keyboard. Set its profile to send ENTER after each scan. A scan ends on Enter, Tab or ";" (the old system's scanners
 // added ";"), or, when a fast burst of keystrokes stops without one, after a short pause. There is no length rule, so
 // short serials work. Pasting several lines scans each line. Typing by hand works too (Enter or Add).
-
 const BURST_GAP_MS = 50 // keystrokes closer than this come from the scanner
 const BURST_MIN = 4 // this many fast keystrokes in a row make a scan
 const IDLE_MS = 300 // a burst that stops for this long without Enter is a finished scan
@@ -25,9 +22,13 @@ interface ScanInputProps {
 
 export function ScanInput({ onScan, placeholder = "Scan or type a serial number", disabled, className }: ScanInputProps) {
   const [value, setValue] = useState("")
+
   const input = useRef<HTMLInputElement>(null)
+
   const lastKey = useRef(0)
+
   const burst = useRef(0)
+
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(idle.current), [])
@@ -35,6 +36,7 @@ export function ScanInput({ onScan, placeholder = "Scan or type a serial number"
   // Pages disable the box while a scan saves, and a disabled field loses focus: take it back when it is enabled again,
   // or the next scan (typed by the scanner into whatever has focus) would be lost.
   const wasDisabled = useRef(disabled)
+
   useEffect(() => {
     if (wasDisabled.current && !disabled) input.current?.focus()
     wasDisabled.current = disabled

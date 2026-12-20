@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import { useMe } from "@/app/auth"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,7 +17,6 @@ import {
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
 import { useCreateRole } from "./api"
 import type { Role } from "./types"
 
@@ -43,11 +41,14 @@ export function CreateRoleDialog({
   const { data: me } = useMe()
   const [open, setOpen] = useState(false)
   const createRole = useCreateRole()
+
   const ownRoleId = me?.roleId ?? ""
+
   const form = useForm<RoleValues>({
     resolver: zodResolver(roleSchema),
     defaultValues: { name: "", description: "", parentRoleId: ownRoleId },
   })
+
   // A new role goes under the user's own role or a role below it; the Super Admin can put it anywhere.
   const parents = roles.filter((role) => me?.isSuperAdmin || role.id === ownRoleId || role.canManage)
 

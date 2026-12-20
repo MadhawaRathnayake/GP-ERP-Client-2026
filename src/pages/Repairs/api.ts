@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
-
 import type { NewRepair, Repair, RepairSummary, RepairUpdate } from "./types"
 
 // The list's window: the repairs made in the last 3 months and every older one still open (in progress or completed),
@@ -16,30 +14,35 @@ export function fetchRepairs(): Promise<RepairSummary[]> {
 
 export async function fetchRepair(id: string): Promise<Repair> {
   const { data } = await http.get<Repair>(`/repairs/${id}`)
+
   return data
 }
 
 // Its parts are held (committed) at once; the note becomes repairCreated.
 export async function createRepair(body: NewRepair): Promise<Repair> {
   const { data } = await http.post<Repair>("/repairs", body)
+
   return data
 }
 
 // In progress only. `parts` replaces every part: added or increased ones are held, the rest given back.
 export async function updateRepair({ id, ...changes }: RepairUpdate): Promise<Repair> {
   const { data } = await http.patch<Repair>(`/repairs/${id}`, changes)
+
   return data
 }
 
 // Needs the service charge and a unit scanned for every unit of each serial-tracked part; the parts leave stock.
 export async function completeRepair(id: number): Promise<Repair> {
   const { data } = await http.post<Repair>(`/repairs/${id}/complete`)
+
   return data
 }
 
 // A completed repair back in progress: its used parts come back on hand, held for it.
 export async function reopenRepair({ id, reason }: { id: number; reason: string }): Promise<Repair> {
   const { data } = await http.post<Repair>(`/repairs/${id}/reopen`, { reason })
+
   return data
 }
 
@@ -47,10 +50,10 @@ export async function reopenRepair({ id, reason }: { id: number; reason: string 
 // completed. With newSerialProductId, `code` is registered as a new unit of that part's product.
 export async function scanRepairSerial({ id, ...body }: { id: number; code: string; newSerialProductId?: string }) {
   const { data } = await http.post<{ serialItemId: number; serialNumber: string; sku: string; isNew: boolean }>(`/repairs/${id}/serials`, body)
+
   return data
 }
 
-// Takes a scanned unit off (a wrong scan).
 export async function releaseRepairSerial({ id, serialItemId }: { id: number; serialItemId: number }): Promise<void> {
   await http.delete(`/repairs/${id}/serials/${serialItemId}`)
 }
@@ -58,6 +61,7 @@ export async function releaseRepairSerial({ id, serialItemId }: { id: number; se
 // The newest 100, to catch up on changes the live stream may have missed (./live.ts).
 export async function fetchRecentRepairs(): Promise<RepairSummary[]> {
   const { data } = await http.get<{ data: RepairSummary[] }>("/repairs", { params: { page: 1, limit: 100 } })
+
   return data.data
 }
 
@@ -66,24 +70,28 @@ export async function fetchRecentRepairs(): Promise<RepairSummary[]> {
 // an item's model or serial.
 export async function searchRepairs(params: { q: string; limit?: number }) {
   const { data } = await http.get<{ data: RepairSummary[]; total: number }>("/repairs", { params: { limit: 250, ...params } })
+
   return data
 }
 
 // How many there are in all (not deleted), for "120 of 1,318 …".
 export async function fetchRepairCount(): Promise<number> {
   const { data } = await http.get<{ total: number }>("/repairs", { params: { limit: 1 } })
+
   return data.total
 }
 
 // The rows of the repairs a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchRepairsByIds(ids: number[]): Promise<RepairSummary[]> {
   const { data } = await http.get<RepairSummary[]>("/repairs/by-ids", { params: { ids: ids.join(",") } })
+
   return data
 }
 
 // The users a repair can be done by (Admin → Dropdowns, "Technician on repair received notes").
 export async function fetchRepairTechnicians(): Promise<SalesManager[]> {
   const { data } = await http.get<SalesManager[]>("/repairs/technicians")
+
   return data
 }
 
@@ -119,6 +127,7 @@ export function useRepair(id: string) {
 
 export function useCreateRepair() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createRepair,
     onSuccess: (repair) => {
@@ -135,6 +144,7 @@ export function useCreateRepair() {
 
 export function useUpdateRepair() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateRepair,
     onSuccess: (repair) => {
@@ -150,6 +160,7 @@ export function useUpdateRepair() {
 
 export function useCompleteRepair() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: completeRepair,
     onSuccess: (repair) => {
@@ -166,6 +177,7 @@ export function useCompleteRepair() {
 
 export function useReopenRepair() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: reopenRepair,
     onSuccess: (repair) => {
@@ -183,6 +195,7 @@ export function useReopenRepair() {
 // The scan page reports each scan's result itself (beep and message), so no toast here.
 export function useScanRepairSerial() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: scanRepairSerial,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["repairs", "detail"] }),
@@ -191,6 +204,7 @@ export function useScanRepairSerial() {
 
 export function useReleaseRepairSerial() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: releaseRepairSerial,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["repairs", "detail"] }),

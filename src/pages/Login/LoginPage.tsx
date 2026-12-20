@@ -4,59 +4,15 @@ import { useEffect, useLayoutEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useLogin, useMe } from "@/app/auth"
 import { applyScene, clearScene, scenes, sceneBlur, sceneImage, useAppearance, type Scene } from "@/app/theme"
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
-const schema = z.object({
-  email: z.email("Enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
-})
-
-type LoginValues = z.infer<typeof schema>
-
 // Only paths inside this app; "//evil.com" or "/\evil.com" would leave the site (open redirect).
 function safeRedirect(value: string | null) {
   return value?.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/"
-}
-
-const SCENE_SECONDS = 15
-
-// A scene from public/backgrounds, changing every 15 seconds, with the page's colours following it. The next picture is
-// downloaded and decoded before it shows, so it never appears half drawn. `previous` stays under the new one while it
-// fades in, so the change is a crossfade; the colours fade at the same pace (index.css, `[data-ui="login"]`).
-function useRotatingScene(): { scene: Scene; previous?: Scene } {
-  const [{ index, previousIndex }, setIndexes] = useState(() => ({
-    index: Math.floor(Math.random() * scenes.length),
-    previousIndex: undefined as number | undefined,
-  }))
-  const scene = scenes[index]
-
-  // Before paint, so the first frame already has the scene's colours.
-  useLayoutEffect(() => applyScene(scene), [scene])
-  useLayoutEffect(() => clearScene, [])
-
-  useEffect(() => {
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      const next = (index + 1) % scenes.length
-      const picture = new Image()
-      picture.src = sceneImage(scenes[next])
-      picture
-        .decode()
-        .catch(() => undefined)
-        .then(() => !cancelled && setIndexes({ index: next, previousIndex: index }))
-    }, SCENE_SECONDS * 1000)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [index])
-
-  return { scene, previous: previousIndex === undefined ? undefined : scenes[previousIndex] }
 }
 
 // By the time on the user's own computer.
@@ -66,6 +22,15 @@ function greeting() {
   if (hour < 17) return "Good afternoon"
   return "Good evening"
 }
+
+const schema = z.object({
+  email: z.email("Enter a valid email address"),
+  password: z.string().min(1, "Enter your password"),
+})
+
+const SCENE_SECONDS = 15
+
+type LoginValues = z.infer<typeof schema>
 
 export function LoginPage() {
   const me = useMe()
@@ -101,7 +66,6 @@ export function LoginPage() {
         className="absolute inset-0 -z-10 size-full object-cover motion-safe:animate-in motion-safe:fade-in motion-safe:duration-[2500ms]"
       />
       <div className="absolute inset-0 -z-10 bg-background/40" />
-
       <div className="hidden flex-1 p-4 lg:flex">
         <figure className="relative m-0 flex-1 overflow-hidden rounded-3xl shadow-card">
           {/* `key` remounts the picture on each change, so the new one fades in over the previous one. */}
@@ -119,7 +83,6 @@ export function LoginPage() {
           </figcaption>
         </figure>
       </div>
-
       <main className="flex w-full p-4 lg:w-[30rem] lg:pl-0">
         <div className="flex w-full flex-col justify-between gap-10 rounded-3xl border border-card/60 bg-card/65 p-8 shadow-card sm:p-10">
           <div className="flex items-center justify-between">
@@ -136,7 +99,6 @@ export function LoginPage() {
               {dark ? <SunIcon /> : <MoonIcon />}
             </Button>
           </div>
-
           <div className="mx-auto w-full max-w-sm space-y-6">
             <div className="space-y-1.5">
               <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
@@ -183,10 +145,41 @@ export function LoginPage() {
               </form>
             </Form>
           </div>
-
           <p className="text-center text-xs text-muted-foreground">Gunda Power (Pvt) Ltd</p>
         </div>
       </main>
     </div>
   )
+}
+
+// A scene from public/backgrounds, changing every 15 seconds, with the page's colours following it. The next picture is
+// downloaded and decoded before it shows, so it never appears half drawn. `previous` stays under the new one while it
+// fades in, so the change is a crossfade; the colours fade at the same pace (index.css, `[data-ui="login"]`).
+function useRotatingScene(): { scene: Scene; previous?: Scene } {
+  const [{ index, previousIndex }, setIndexes] = useState(() => ({
+    index: Math.floor(Math.random() * scenes.length),
+    previousIndex: undefined as number | undefined,
+  }))
+  const scene = scenes[index]
+  // Before paint, so the first frame already has the scene's colours.
+  useLayoutEffect(() => applyScene(scene), [scene])
+  useLayoutEffect(() => clearScene, [])
+  useEffect(() => {
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      const next = (index + 1) % scenes.length
+      const picture = new Image()
+      picture.src = sceneImage(scenes[next])
+      picture
+        .decode()
+        .catch(() => undefined)
+        .then(() => !cancelled && setIndexes({ index: next, previousIndex: index }))
+    }, SCENE_SECONDS * 1000)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [index])
+
+  return { scene, previous: previousIndex === undefined ? undefined : scenes[previousIndex] }
 }

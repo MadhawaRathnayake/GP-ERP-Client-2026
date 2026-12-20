@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query"
-
 import type { LiveHandler } from "@/app/liveEvents"
 
 // The purchase overview shows one page from the server, so a change to any requisition, purchase order or GRN reloads

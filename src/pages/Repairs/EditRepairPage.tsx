@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useRepair, useUpdateRepair } from "./api"
 import { RepairForm } from "./CreateRepairPage"
 import { isEditable, repairCustomerName } from "./types"
@@ -14,6 +12,7 @@ export function EditRepairPage() {
   const navigate = useNavigate()
   const repair = useRepair(id)
   const updateRepair = useUpdateRepair()
+
   const back = { to: `/repairs/${id}`, label: "Repair" }
 
   if (repair.isPending || repair.isError || !isEditable(repair.data.status)) {
@@ -35,6 +34,7 @@ export function EditRepairPage() {
   }
 
   const saved = repair.data
+
   return (
     <RepairForm
       title={`Edit repair ${saved.repairNumber}`}

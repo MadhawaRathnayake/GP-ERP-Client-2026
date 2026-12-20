@@ -1,7 +1,6 @@
 import { BanIcon, CheckIcon, PencilIcon, XIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -12,24 +11,29 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
-import { ApprovalHistory, ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ApprovalHistory } from "@/components/ApprovalHistory"
+import { ReasonButton } from "@/components/ReasonButton"
 import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
 import { CreateGoodsReceivedNoteButton, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
-
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { useApprovePurchaseOrder, useCancelPurchaseOrder, usePurchaseOrder, useRejectPurchaseOrder } from "./api"
 import { PurchaseOrderProgress, PurchaseOrderStatusLabel } from "./PurchaseOrdersPage"
 import { company, deliverTo, isCancelled, isEditable, isPrintable, type PurchaseOrderItem, type PurchaseOrderStatus } from "./types"
 
+// Same colours as the status progress bar.
+function statusBand(status: PurchaseOrderStatus) {
+  if (isCancelled(status) || status === "rejected") return "bg-destructive"
+  if (status === "completed") return "bg-status-done"
+  if (status === "approved") return "bg-status-confirmed"
+  return "bg-status-open"
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -53,6 +57,7 @@ export function PurchaseOrderPage() {
   // Goods are received on an approved PO; once some have been, it can't be cancelled.
   const showsReceipt = can("GOODS_RECEIVED_NOTES.VIEW") && (order?.status === "approved" || order?.status === "completed")
   const receipt = useOrderReceipt(String(order?.internalRequisitionId), showsReceipt)
+
   const goodsReceived = receipt.data?.lines.some((line) => line.receivedQuantity > 0) ?? false
 
   if (isPending || isError) {
@@ -67,10 +72,13 @@ export function PurchaseOrderPage() {
   }
 
   const { status, purchaseOrderNumber: number, supplier } = order
+
   const irNumber = order.internalRequisition.internalRequisitionNumber
+
   // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
   const when = (at: string | null, by: { name: string } | null) =>
     at ? `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}` : ""
+
   const vatRate = order.items[0]?.taxRate ?? 0
 
   const info: [string, ReactNode][] = [
@@ -155,12 +163,10 @@ export function PurchaseOrderPage() {
           <PurchaseOrderProgress status={status} />
         </div>
       </div>
-
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand(status))}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -186,7 +192,6 @@ export function PurchaseOrderPage() {
                 </dl>
               </div>
             </div>
-
             {/* As on the printed PO: the vendor on the left, where the goods go on the right. */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -215,7 +220,6 @@ export function PurchaseOrderPage() {
                 </div>
               </div>
             </div>
-
             {/* Lines, as on the printed PO. Only this table scrolls sideways on a phone. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] border-y text-xs">
@@ -252,7 +256,6 @@ export function PurchaseOrderPage() {
                 </tbody>
               </table>
             </div>
-
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="max-w-md text-xs">
                 <p className="mb-1.5 font-medium underline">Comments or Special Instructions:</p>
@@ -272,7 +275,6 @@ export function PurchaseOrderPage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed PO leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -290,9 +292,7 @@ export function PurchaseOrderPage() {
           )}
         </dl>
       </Card>
-
       {showsReceipt && <OrderReceiptSection internalRequisitionId={order.internalRequisitionId} />}
-
       <ApprovalHistory approvals={order.approvals} />
     </div>
   )
@@ -305,12 +305,4 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
     </div>
   )
-}
-
-// Same colours as the status progress bar.
-function statusBand(status: PurchaseOrderStatus) {
-  if (isCancelled(status) || status === "rejected") return "bg-destructive"
-  if (status === "completed") return "bg-status-done"
-  if (status === "approved") return "bg-status-confirmed"
-  return "bg-status-open"
 }

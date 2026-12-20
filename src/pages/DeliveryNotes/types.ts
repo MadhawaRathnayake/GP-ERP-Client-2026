@@ -56,6 +56,7 @@ export interface DeliveryNoteSummary {
 
 // The verifier / issuer to show: the user, or on an imported note the name the old system had.
 export const verifierName = (note: DeliveryNoteSummary) => note.itemVerifier?.name ?? note.oldItemVerifierName ?? "—"
+
 export const issuerName = (note: DeliveryNoteSummary) => note.itemIssuer?.name ?? note.oldItemIssuerName ?? "—"
 
 // The products are the invoice's lines; the note has none of its own.

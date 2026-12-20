@@ -1,7 +1,6 @@
 import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon } from "lucide-react"
 import { Fragment, type ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -16,10 +15,9 @@ import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNotesPage"
-
 import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
 import { InvoiceProgress, InvoiceStatusLabel } from "./InvoicesPage"
 import {
@@ -36,17 +34,36 @@ import {
 } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
-
 // The error code /invoices/:id answers for an invoice that lives on another page, and that page.
 const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
+
+// Company details, as hard-coded in the old system; the same as on the quotation page (QuotationPage.tsx).
+const sender = {
+  address: "184, Buthgamuwa Road",
+  city: "Rajagiriya, Sri Lanka",
+  vatRegistration: "VAT Registration No: 101171507-7000",
+  tin: "TIN No: 101171507",
+  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
+  web: "info@gundapower.com / www.gundapower.com",
+}
+
+// VAT applies from 8 January 2024, as in the old system.
+const VAT_FROM = "2024-01-08"
+
+// Same colours as the status progress bar: draft blue, finalized teal, cancelled red.
+const statusBand: Record<Invoice["status"], string> = {
+  draft: "bg-status-open",
+  paymentConfirmed: "bg-status-confirmed",
+  creditConfirmed: "bg-status-confirmed",
+  finalized: "bg-status-done",
+  cancelled: "bg-destructive",
+  cancelledAfterFinalized: "bg-destructive",
+}
 
 export function InvoicePage() {
   const addressCountry = useAddressCountry()
@@ -62,6 +79,7 @@ export function InvoicePage() {
   // A repair's or warranty claim's invoice has its own page. Links that know only an invoice's id (a unit's invoice, a
   // claim's old invoice) land here, and the server says which it is.
   const ownPage = error instanceof ApiError ? ownPages[error.code] : undefined
+
   if (ownPage) return <Navigate to={`${ownPage}/${id}`} replace />
 
   if (isPending || isError) {
@@ -76,11 +94,15 @@ export function InvoicePage() {
   }
 
   const { status, quotation } = invoice
+
   const number = invoiceNumberOf(invoice)
+
   const isDraft = status === "draft"
+
   // Who did it and when, e.g. "6 Nov 2026, 10:15 by Nimal".
   const when = (at: string | null, by: { name: string } | null) =>
     at ? `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}` : "—"
+
   // The quotation's figure under the invoice's, when they differ.
   const quoted = (invoiceValue: number, quotationValue: number | undefined) =>
     quotationValue !== undefined && quotationValue !== invoiceValue ? (
@@ -88,9 +110,13 @@ export function InvoicePage() {
     ) : null
 
   const { customer } = invoice
+
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
+
   const invoicedOn = (invoice.finalizedAt ?? invoice.createdAt).slice(0, 10)
+
   const isVatApplicable = invoicedOn >= VAT_FROM
+
   const info: [string, string][] = [
     ["Invoice No", invoice.invoiceNumber ?? `${invoice.draftNumber} (draft)`],
     ["Date", format.date(invoice.finalizedAt ?? invoice.createdAt)],
@@ -107,7 +133,9 @@ export function InvoicePage() {
     ["Customer Code", customer.code],
     ...(quotation ? ([["Quotation No", quotation.quotationNumber]] satisfies [string, string][]) : []),
   ]
+
   const vatRate = invoice.items[0]?.taxRate ?? invoice.serviceTaxRate ?? 0
+
   // As on the printed invoice: the subtotal is after discounts, before VAT. An imported old service invoice is priced
   // by its charge instead.
   const sheetTotals: [string, number, number | undefined][] =
@@ -120,8 +148,11 @@ export function InvoicePage() {
           ["Subtotal", invoice.subtotal - invoice.discountTotal, undefined],
           [`${vatRate}% VAT`, invoice.taxTotal, undefined],
         ]
+
   const finalizeLabel = "Finalize & create delivery note"
+
   const quotationLine = (productId: string) => quotation?.items.find((line) => line.productId === productId)
+
   // Finalizing needs a scanned serial for every unit of the serial-tracked lines (the warehouse does it); the other
   // lines may have serials too, but don't need them.
   const unscanned = serialsStillNeeded(serialProgress(invoice))
@@ -202,14 +233,12 @@ export function InvoicePage() {
           <InvoiceProgress invoice={invoice} />
         </div>
       </div>
-
       {/* The same sheet as the quotation page's, with the invoice's details and the quotation's figures where they
           differ. */}
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand[status])}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -261,7 +290,6 @@ export function InvoicePage() {
                 </dl>
               </div>
             </div>
-
             {/* Lines. Only this table scrolls sideways on a phone. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[44rem] border-y text-xs">
@@ -379,7 +407,6 @@ export function InvoicePage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed invoice leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -425,7 +452,6 @@ export function InvoicePage() {
           {isCancelled(status) && <Info label="Cancelled">{when(invoice.cancelledAt, invoice.canceller)}</Info>}
         </dl>
       </Card>
-
       {isDraft && unscanned > 0 && (
         <p className="text-sm text-destructive">
           {unscanned} unit(s) still need a serial number before the invoice can be finalized.
@@ -455,29 +481,6 @@ function SerialList({ picks, quantity, showCount }: { picks: Invoice["serialPick
       </span>
     </span>
   )
-}
-
-// Company details, as hard-coded in the old system; the same as on the quotation page (QuotationPage.tsx).
-const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  vatRegistration: "VAT Registration No: 101171507-7000",
-  tin: "TIN No: 101171507",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  web: "info@gundapower.com / www.gundapower.com",
-}
-
-// VAT applies from 8 January 2024, as in the old system.
-const VAT_FROM = "2024-01-08"
-
-// Same colours as the status progress bar: draft blue, finalized teal, cancelled red.
-const statusBand: Record<Invoice["status"], string> = {
-  draft: "bg-status-open",
-  paymentConfirmed: "bg-status-confirmed",
-  creditConfirmed: "bg-status-confirmed",
-  finalized: "bg-status-done",
-  cancelled: "bg-destructive",
-  cancelledAfterFinalized: "bg-destructive",
 }
 
 function Info({ label, children }: { label: string; children: ReactNode }) {

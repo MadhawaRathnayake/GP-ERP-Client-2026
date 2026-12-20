@@ -2,7 +2,6 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon, PlusIcon, XIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
@@ -14,7 +13,6 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-
 import { useInvoiceCount, useInvoiceSearch, useInvoices } from "./api"
 import {
   invoiceNumberOf,
@@ -25,21 +23,6 @@ import {
   type InvoiceSummary,
   type PaymentMethod,
 } from "./types"
-
-const statusColours: Record<InvoiceStatus, string> = {
-  draft: "text-status-open",
-  paymentConfirmed: "text-status-confirmed",
-  creditConfirmed: "text-status-confirmed",
-  finalized: "text-status-done",
-  cancelled: "text-destructive",
-  cancelledAfterFinalized: "text-destructive",
-}
-
-export function InvoiceStatusLabel({ invoice }: { invoice: Pick<InvoiceSummary, "status"> }) {
-  return <span className={cn("font-medium", statusColours[invoice.status])}>{statusLabels[invoice.status]}</span>
-}
-
-const progressSteps = ["Draft", "Finalized"]
 
 // Where an invoice sits on the Draft → Finalized line, and its colours. A cancelled invoice stops in red at the step it
 // had reached.
@@ -56,67 +39,16 @@ function progressOf({ status }: Pick<InvoiceSummary, "status">) {
   }
 }
 
-// Milestone bar for an invoice's status, like QuotationProgress. compact = one line for the list; otherwise step names
-// and the status below.
-export function InvoiceProgress({
-  invoice,
-  compact = false,
-}: {
-  invoice: Pick<InvoiceSummary, "status">
-  compact?: boolean
-}) {
-  const { reached, stopped, fill, text, ring } = progressOf(invoice)
-  const label = statusLabels[invoice.status]
-  const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
-
-  const bar = (
-    <div className={cn("flex items-center", compact ? "w-16 shrink-0" : "w-full")} aria-hidden>
-      {progressSteps.map((step, index) => (
-        <div key={step} className={cn("flex items-center", index > 0 && "flex-1")}>
-          {index > 0 && (
-            <div className={cn("flex-1 rounded-full", compact ? "h-0.5" : "h-1", index <= reached ? fill : pending)} />
-          )}
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-full text-background",
-              compact ? "size-2.5" : "size-5",
-              index <= reached ? fill : pending,
-              index === reached && !compact && `ring-4 ${ring}`,
-            )}
-          >
-            {!compact &&
-              index <= reached &&
-              (stopped && index === reached ? <XIcon className="size-3" /> : <CheckIcon className="size-3" />)}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-
-  if (compact) {
-    return (
-      <span className="flex items-center gap-3" title={label}>
-        {bar}
-        <span className={cn("font-medium", text)}>{label}</span>
-      </span>
-    )
-  }
-
-  return (
-    <div className="space-y-2">
-      {bar}
-      <div className="flex justify-between text-sm text-muted-foreground">
-        {progressSteps.map((step) => (
-          <span key={step}>{step}</span>
-        ))}
-      </div>
-      <p className="text-center text-sm">
-        Status: <span className={cn("font-medium", text)}>{label}</span>
-      </p>
-    </div>
-  )
+const statusColours: Record<InvoiceStatus, string> = {
+  draft: "text-status-open",
+  paymentConfirmed: "text-status-confirmed",
+  creditConfirmed: "text-status-confirmed",
+  finalized: "text-status-done",
+  cancelled: "text-destructive",
+  cancelledAfterFinalized: "text-destructive",
 }
 
+const progressSteps = ["Draft", "Finalized"]
 const columnHelper = createColumnHelper<GridFeatures, InvoiceSummary>()
 
 // The status tabs: each groups the statuses that belong together.
@@ -129,11 +61,12 @@ const groups = {
   finalized: { label: "Finalized", has: (status: InvoiceStatus) => status === "finalized" },
   cancelled: { label: "Cancelled", has: isCancelled },
 }
-type Group = keyof typeof groups
-const groupKeys = Object.keys(groups) as Group[]
 
+const groupKeys = Object.keys(groups) as Group[]
 // The frosted look of the filter controls over the scene band.
 const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
+
+type Group = keyof typeof groups
 
 export function InvoicesPage() {
   const can = useCan()
@@ -144,7 +77,6 @@ export function InvoicesPage() {
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useInvoiceSearch(advanced.query, { limit: advanced.limit })
-
   // The filters live in the URL, like the search, so a filtered list can be shared and survives going back.
   const [searchParams, setSearchParams] = useSearchParams()
   const group = searchParams.get("status") as Group | null
@@ -161,12 +93,12 @@ export function InvoicesPage() {
       },
       { replace: true },
     )
-
   // Everything but the status, so each status tab can count what it would show.
   const matchesOthers = useMemo(
     () => (invoice: InvoiceSummary) => branch.matches(invoice) && (!payment || invoice.paymentMethod === payment),
     [branch, payment],
   )
+
   const rowFilter = useMemo(
     () => (invoice: InvoiceSummary) =>
       (!group || !groups[group] || groups[group].has(invoice.status)) && matchesOthers(invoice),
@@ -174,7 +106,6 @@ export function InvoicesPage() {
   )
   const groupCount = (key: Group | undefined) =>
     rows?.filter((invoice) => (!key || groups[key].has(invoice.status)) && matchesOthers(invoice)).length
-
   // Status is a searchable column, so typing "draft" or "cancelled" in the search box filters by it.
   const columns = useMemo(
     () =>
@@ -249,7 +180,6 @@ export function InvoicesPage() {
         <AdvancedSearchButton search={advanced} />
         <ListWindowInfo loaded={rows?.length} total={count.data} label="invoices" />
       </TopBarActions>
-
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
@@ -267,7 +197,6 @@ export function InvoicesPage() {
           </Button>
         )}
       </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">
           {[undefined, ...groupKeys].map((key) => (
@@ -290,7 +219,6 @@ export function InvoicesPage() {
             </button>
           ))}
         </nav>
-
         <Select value={payment ?? "all"} onValueChange={(value) => setFilter("payment", value === "all" ? undefined : value)}>
           <SelectTrigger className={cn(glass, "h-10")} aria-label="Payment">
             <span className="text-muted-foreground">Payment:</span>
@@ -305,10 +233,8 @@ export function InvoicesPage() {
             ))}
           </SelectContent>
         </Select>
-
         <BranchFilter filter={branch} className={cn(glass, "h-10 w-auto")} />
       </div>
-
       <DataGrid
         columns={columns}
         query={invoices}
@@ -318,6 +244,73 @@ export function InvoicesPage() {
         getRowId={(invoice) => String(invoice.id)}
         rowHref={(invoice) => `/invoices/${invoice.id}`}
       />
+    </div>
+  )
+}
+
+export function InvoiceStatusLabel({ invoice }: { invoice: Pick<InvoiceSummary, "status"> }) {
+  return <span className={cn("font-medium", statusColours[invoice.status])}>{statusLabels[invoice.status]}</span>
+}
+
+// Milestone bar for an invoice's status, like QuotationProgress. compact = one line for the list; otherwise step names
+// and the status below.
+export function InvoiceProgress({
+  invoice,
+  compact = false,
+}: {
+  invoice: Pick<InvoiceSummary, "status">
+  compact?: boolean
+}) {
+  const { reached, stopped, fill, text, ring } = progressOf(invoice)
+
+  const label = statusLabels[invoice.status]
+
+  const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
+
+  const bar = (
+    <div className={cn("flex items-center", compact ? "w-16 shrink-0" : "w-full")} aria-hidden>
+      {progressSteps.map((step, index) => (
+        <div key={step} className={cn("flex items-center", index > 0 && "flex-1")}>
+          {index > 0 && (
+            <div className={cn("flex-1 rounded-full", compact ? "h-0.5" : "h-1", index <= reached ? fill : pending)} />
+          )}
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-full text-background",
+              compact ? "size-2.5" : "size-5",
+              index <= reached ? fill : pending,
+              index === reached && !compact && `ring-4 ${ring}`,
+            )}
+          >
+            {!compact &&
+              index <= reached &&
+              (stopped && index === reached ? <XIcon className="size-3" /> : <CheckIcon className="size-3" />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+
+  if (compact) {
+    return (
+      <span className="flex items-center gap-3" title={label}>
+        {bar}
+        <span className={cn("font-medium", text)}>{label}</span>
+      </span>
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      {bar}
+      <div className="flex justify-between text-sm text-muted-foreground">
+        {progressSteps.map((step) => (
+          <span key={step}>{step}</span>
+        ))}
+      </div>
+      <p className="text-center text-sm">
+        Status: <span className={cn("font-medium", text)}>{label}</span>
+      </p>
     </div>
   )
 }

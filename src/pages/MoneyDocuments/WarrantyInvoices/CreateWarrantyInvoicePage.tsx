@@ -4,7 +4,6 @@ import { useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch, type Control } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
@@ -27,7 +26,6 @@ import type { ProductRow } from "@/pages/Products/types"
 import { lineAmounts } from "@/pages/MoneyDocuments/lineForm"
 import { useTroubleshoot } from "@/pages/Troubleshoots/api"
 import { allows, liveInvoiceOf } from "@/pages/Troubleshoots/types"
-
 import { useCreateWarrantyInvoice } from "./api"
 import {
   dayIn,
@@ -41,6 +39,56 @@ import {
   type WarrantyFacts,
   type WarrantyInvoiceFields,
 } from "./types"
+
+// The rules the server checks on save (warranty-invoices.rules.ts, lineWarranty and the stock check), so the form says
+// what is wrong before sending: they depend on today, the faulty unit and the products' live stock.
+function formSchema(factsOf: (productId: string) => WarrantyFacts, availableOf: (productId: string) => number, formatDate: (day: string) => string) {
+  return baseSchema.superRefine((values, ctx) => {
+    if (values.lines.length === 0) ctx.addIssue({ code: "custom", path: ["lines"], message: "Add the replacement product" })
+    if (values.fee !== "" && (!amount.test(values.fee) || Number(values.fee) <= 0)) {
+      ctx.addIssue({ code: "custom", path: ["fee"], message: "Enter an amount above 0, e.g. 2500, or leave it empty for no fee" })
+    }
+    values.lines.forEach((line, index) => {
+      const at = (field: keyof LineValues, message: string) => ctx.addIssue({ code: "custom", path: ["lines", index, field], message })
+      const quantity = Number(line.quantity)
+      if (quantity < 1 || quantity > 100) at("quantity", "From 1 to 100")
+      else if (quantity > availableOf(line.productId)) at("quantity", `Only ${availableOf(line.productId)} available`)
+      if (line.choice === "") return at("choice", "Choose the warranty the new unit gets")
+      const unavailable = unavailableBecause(line.choice, factsOf(line.productId), formatDate)
+      if (unavailable) at("choice", `${unavailable}: choose another`)
+      if (line.choice === "other" && !/^\d{1,3}$/.test(line.months)) at("months", "Enter the number of months")
+      else if (line.choice === "other" && (Number(line.months) < 1 || Number(line.months) > 600)) at("months", "From 1 to 600 months")
+      if ((line.choice === "other" || line.choice === "none") && line.reason === "") at("reason", "Say why")
+    })
+  })
+}
+
+const newLine = (product: Pick<ProductRow, "id" | "sku" | "title">): LineValues => ({
+  productId: product.id,
+  sku: product.sku,
+  title: product.title,
+  scanned: 0,
+  quantity: "1",
+  choice: "",
+  months: "",
+  reason: "",
+})
+
+/** The lines as the API takes them: months only for other, a reason only for other and none. */
+
+const replacementLines = (lines: LineValues[]): ReplacementLine[] =>
+  lines.map((line) => {
+    const choice = line.choice as WarrantyChoice // checked by the schema
+    return {
+      productId: line.productId,
+      quantity: Number(line.quantity),
+      warranty: {
+        choice,
+        ...(choice === "other" && { months: Number(line.months) }),
+        reason: choice === "other" || choice === "none" ? line.reason : null,
+      },
+    }
+  })
 
 // Money as the server stores it: 2 decimals at most. The fee is without VAT.
 const amount = /^\d{1,12}(\.\d{1,2})?$/
@@ -75,29 +123,6 @@ const baseSchema = z.object({
 export type WarrantyInvoiceValues = z.infer<typeof baseSchema>
 type LineValues = WarrantyInvoiceValues["lines"][number]
 
-// The rules the server checks on save (warranty-invoices.rules.ts, lineWarranty and the stock check), so the form says
-// what is wrong before sending: they depend on today, the faulty unit and the products' live stock.
-function formSchema(factsOf: (productId: string) => WarrantyFacts, availableOf: (productId: string) => number, formatDate: (day: string) => string) {
-  return baseSchema.superRefine((values, ctx) => {
-    if (values.lines.length === 0) ctx.addIssue({ code: "custom", path: ["lines"], message: "Add the replacement product" })
-    if (values.fee !== "" && (!amount.test(values.fee) || Number(values.fee) <= 0)) {
-      ctx.addIssue({ code: "custom", path: ["fee"], message: "Enter an amount above 0, e.g. 2500, or leave it empty for no fee" })
-    }
-    values.lines.forEach((line, index) => {
-      const at = (field: keyof LineValues, message: string) => ctx.addIssue({ code: "custom", path: ["lines", index, field], message })
-      const quantity = Number(line.quantity)
-      if (quantity < 1 || quantity > 100) at("quantity", "From 1 to 100")
-      else if (quantity > availableOf(line.productId)) at("quantity", `Only ${availableOf(line.productId)} available`)
-      if (line.choice === "") return at("choice", "Choose the warranty the new unit gets")
-      const unavailable = unavailableBecause(line.choice, factsOf(line.productId), formatDate)
-      if (unavailable) at("choice", `${unavailable}: choose another`)
-      if (line.choice === "other" && !/^\d{1,3}$/.test(line.months)) at("months", "Enter the number of months")
-      else if (line.choice === "other" && (Number(line.months) < 1 || Number(line.months) > 600)) at("months", "From 1 to 600 months")
-      if ((line.choice === "other" || line.choice === "none") && line.reason === "") at("reason", "Say why")
-    })
-  })
-}
-
 // What the form shows of the claim it issues.
 export interface ClaimInfo {
   troubleshootNumber: string
@@ -114,21 +139,39 @@ export interface ClaimInfo {
   faultyWarrantyEndsAt: string | null
 }
 
+interface WarrantyInvoiceFormProps {
+  title: string
+  submitLabel: string
+  back: { to: string; label: string }
+  pending: boolean
+  claim: ClaimInfo
+  initial: WarrantyInvoiceValues
+  // Edit saves only when something changed.
+  isEdit?: boolean
+  // `changed` says whether the lines and the fee differ from `initial`: the server replaces lines and reprices the fee
+  // (at today's VAT rate) only when they are sent, so an edit leaves them out when they didn't change.
+  onSubmit: (fields: WarrantyInvoiceFields, changed: { lines: boolean; fee: boolean }) => void
+}
+
 // Opened from a troubleshoot confirmed for replacement (?troubleshootId=), by its Create warranty invoice button.
 export function CreateWarrantyInvoicePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
   const troubleshootId = searchParams.get("troubleshootId") ?? ""
+
   const claim = useTroubleshoot(troubleshootId)
   const products = useProducts()
   const { data: settings } = useSettings()
   const createInvoice = useCreateWarrantyInvoice()
+
   const back = troubleshootId
     ? { to: `/troubleshoots/${troubleshootId}`, label: claim.data?.troubleshootNumber ?? "Troubleshoot" }
     : { to: "/warranty-invoices", label: "Warranty invoices" }
 
   // Say why before showing a form the server would refuse.
   const live = claim.data && liveInvoiceOf(claim.data)
+
   const blocked = (() => {
     if (!troubleshootId) {
       return <p className="text-sm text-muted-foreground">A warranty invoice is made from its troubleshoot: open the confirmed claim and use Create warranty invoice.</p>
@@ -164,7 +207,9 @@ export function CreateWarrantyInvoicePage() {
   }
 
   const saved = claim.data
+
   const faultyProduct = products.data?.find((product) => product.id === saved.productId && !product.isDeleted)
+
   return (
     <WarrantyInvoiceForm
       title={`Create warranty invoice for ${saved.troubleshootNumber}`}
@@ -202,59 +247,23 @@ export function CreateWarrantyInvoicePage() {
   )
 }
 
-const newLine = (product: Pick<ProductRow, "id" | "sku" | "title">): LineValues => ({
-  productId: product.id,
-  sku: product.sku,
-  title: product.title,
-  scanned: 0,
-  quantity: "1",
-  choice: "",
-  months: "",
-  reason: "",
-})
-
-/** The lines as the API takes them: months only for other, a reason only for other and none. */
-const replacementLines = (lines: LineValues[]): ReplacementLine[] =>
-  lines.map((line) => {
-    const choice = line.choice as WarrantyChoice // checked by the schema
-    return {
-      productId: line.productId,
-      quantity: Number(line.quantity),
-      warranty: {
-        choice,
-        ...(choice === "other" && { months: Number(line.months) }),
-        reason: choice === "other" || choice === "none" ? line.reason : null,
-      },
-    }
-  })
-
-interface WarrantyInvoiceFormProps {
-  title: string
-  submitLabel: string
-  back: { to: string; label: string }
-  pending: boolean
-  claim: ClaimInfo
-  initial: WarrantyInvoiceValues
-  // Edit saves only when something changed.
-  isEdit?: boolean
-  // `changed` says whether the lines and the fee differ from `initial`: the server replaces lines and reprices the fee
-  // (at today's VAT rate) only when they are sent, so an edit leaves them out when they didn't change.
-  onSubmit: (fields: WarrantyInvoiceFields, changed: { lines: boolean; fee: boolean }) => void
-}
-
 // Shared by the create and edit pages. Saves a draft; its replacement unit is then scanned, and it is finalized (a fee
 // confirmed first). The totals here are a preview; the server works out the saved ones.
 export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, initial, isEdit = false, onSubmit }: WarrantyInvoiceFormProps) {
   const format = useFormat()
   const can = useCan()
+
   // The fee and its VAT are the troubleshoot's unless the user may change them (the server checks it too, plan D27).
   const mayChangeFee = can("WARRANTY_INVOICES.CHANGE_FEE")
+
   const { data: settings } = useSettings()
   const products = useProducts()
-  const vatRate = settings?.vatRate ?? 0
-  const today = dayIn(new Date().toISOString(), settings?.timezone)
-  const [pickerOpen, setPickerOpen] = useState(false)
 
+  const vatRate = settings?.vatRate ?? 0
+
+  const today = dayIn(new Date().toISOString(), settings?.timezone)
+
+  const [pickerOpen, setPickerOpen] = useState(false)
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
   const schema = useMemo(() => {
     const factsOf = (productId: string): WarrantyFacts => ({
@@ -264,18 +273,20 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
     })
     return formSchema(factsOf, (productId) => productsById.get(productId)?.stockAvailable ?? 0, format.date)
   }, [today, claim.faultyWarrantyEndsAt, productsById, format.date])
-
   const form = useForm<WarrantyInvoiceValues>({ resolver: zodResolver(schema), defaultValues: initial })
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const paymentMethod = useWatch({ control: form.control, name: "paymentMethod" })
+
   const detailsLabel = paymentMethod ? paymentDetailsLabels[paymentMethod] : undefined
+
   const fee = useWatch({ control: form.control, name: "fee" })
   const addVat = useWatch({ control: form.control, name: "addVat" })
 
   // The replacement lines are 0.00; the fee is a charge of quantity 1 with VAT at the settings' rate, or none (the
   // server's serviceTotals, the same way).
   const feeRate = addVat ? vatRate : 0
+
   const charge = lineAmounts({ price: Number(fee) || 0, quantity: "1", specialPrice: "", discount: "", discountType: "fixed" }, feeRate)
 
   // A product appears once; change its quantity instead of adding it again.
@@ -318,7 +329,6 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
           disabled={pending || (isEdit && !form.formState.isDirty)}
         />
       </TopBarActions>
-
       <form id="warranty-invoice-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <Card className="gap-0 divide-y py-0 shadow-card">
@@ -337,7 +347,6 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
               <p>{claim.faultyWarrantyEndsAt ? format.date(claim.faultyWarrantyEndsAt) : "Not known"}</p>
             </div>
           </FormSection>
-
           <FormSection
             title="Customer"
             description={claim.customer ? "The replacement goes to the customer the unit was sold to." : "Bought elsewhere: pick the customer, or create them first."}
@@ -380,7 +389,6 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
               </>
             )}
           </FormSection>
-
           <section className="space-y-4 p-5">
             <div className="flex items-start gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-2/15 text-chart-2">
@@ -464,7 +472,6 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
               title="Add a replacement product"
             />
           </section>
-
           <FormSection title="Fee and payment" description="A fee only when the customer pays something (e.g. shipping, or a non-GP claim)." icon={BanknoteIcon} tone="teal">
             <FormField
               control={form.control}
@@ -575,7 +582,6 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
               )}
             />
           </FormSection>
-
           <FormSection title="Taken back" description="What the customer has handed over. The faulty unit is recorded, not put into stock." icon={ClipboardCheckIcon} tone="amber">
             <FormField
               control={form.control}

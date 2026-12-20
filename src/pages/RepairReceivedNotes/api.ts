@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
-
 import type { NewRepairReceivedNote, RepairReceivedNote, RepairReceivedNoteSummary, RepairReceivedNoteUpdate } from "./types"
 
 // The list's window: the notes made in the last 3 months and every older one still open (received or confirmed for
@@ -113,6 +111,7 @@ export function useRepairReceivedNote(id: string) {
 
 export function useCreateRepairReceivedNote() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createRepairReceivedNote,
     onSuccess: (note) => {
@@ -127,6 +126,7 @@ export function useCreateRepairReceivedNote() {
 
 export function useUpdateRepairReceivedNote() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateRepairReceivedNote,
     onSuccess: (note) => {
@@ -142,6 +142,7 @@ export function useUpdateRepairReceivedNote() {
 
 export function useConfirmRepair() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: confirmRepair,
     onSuccess: (note) => {
@@ -157,6 +158,7 @@ export function useConfirmRepair() {
 
 export function useCancelRepairReceivedNote() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: cancelRepairReceivedNote,
     onSuccess: (note) => {
@@ -174,6 +176,7 @@ export function useCancelRepairReceivedNote() {
 
 export function useReopenRepairReceivedNote() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: reopenRepairReceivedNote,
     onSuccess: (note) => {

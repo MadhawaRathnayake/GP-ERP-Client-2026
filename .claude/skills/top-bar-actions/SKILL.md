@@ -21,7 +21,7 @@ import { TopBarButton } from "@/components/TopBarButton"
 ```
 
 - Order inside `<TopBarActions>` = left-to-right order in the top bar. The profile menu always stays at the far right.
-- Controls can use the page's state and data directly (e.g. a dialog: see `CreateProfileDialog` in `src/pages/Admin/CreateUser.tsx`).
+- Controls can use the page's state and data directly (e.g. a dialog: see `CreateProfileDialog` in `src/pages/Admin/CreateProfileDialog.tsx`).
 
 ## Detail pages (customer, supplier, product, quotation, invoice, delivery note, IR, PO, GRN, …)
 
@@ -33,7 +33,7 @@ right. Full example: `src/pages/Customers/CustomerPage.tsx`.
 The page's actions (approve, reject, cancel, edit, create the next document, …) go in `<TopBarActions>`, each with its
 own `can(…)` and status condition, exactly as they would sit in the page. Put it where the action row would be, after
 the loading/error early return, so the buttons appear only once the record has loaded. Confirmation dialogs
-(`ConfirmButton`, `ReasonButton`) work there unchanged. See `src/pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx`.
+(`ConfirmButton`, `ReasonButton` in `src/components/`) work there unchanged. See `src/pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx`.
 The "Back to …" link goes first in that same `<TopBarActions>` block (so it's always leftmost), and alone in one while
 the record is loading or failed to load. On create and edit pages, wrap the "Back to …" button in `<TopBarActions>`; a redesigned create/edit form puts nothing else there (its save button is at the bottom of the form, see "Create/edit forms" in `AGENTS.md`).
 The PDF download button stays with its viewer.

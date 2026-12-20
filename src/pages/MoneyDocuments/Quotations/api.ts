@@ -14,16 +14,19 @@ export function fetchQuotations(): Promise<QuotationSummary[]> {
 
 export async function fetchQuotation(id: string): Promise<Quotation> {
   const { data } = await http.get<Quotation>(`/quotations/${id}`)
+
   return data
 }
 
 export async function createQuotation(newQuotation: NewQuotation): Promise<Quotation> {
   const { data } = await http.post<Quotation>("/quotations", newQuotation)
+
   return data
 }
 
 export async function updateQuotation({ id, ...changes }: QuotationUpdate): Promise<Quotation> {
   const { data } = await http.patch<Quotation>(`/quotations/${id}`, changes)
+
   return data
 }
 
@@ -34,12 +37,14 @@ export async function deleteQuotation(id: number): Promise<void> {
 
 export async function fetchSalesManagers(): Promise<SalesManager[]> {
   const { data } = await http.get<SalesManager[]>("/quotations/sales-managers")
+
   return data
 }
 
 // The newest 100, to catch up on changes the live stream may have missed (./live.ts).
 export async function fetchRecentQuotations(): Promise<QuotationSummary[]> {
   const { data } = await http.get<{ data: QuotationSummary[] }>("/quotations", { params: { page: 1, limit: 100 } })
+
   return data.data
 }
 
@@ -47,12 +52,14 @@ export async function fetchRecentQuotations(): Promise<QuotationSummary[]> {
 // (at most 1,000) and how many there are. Every word of 3+ characters in `q` must match.
 export async function searchQuotations(params: { q: string; limit?: number }) {
   const { data } = await http.get<{ data: QuotationSummary[]; total: number }>("/quotations", { params: { limit: 250, ...params } })
+
   return data
 }
 
 // How many there are in all (not deleted), for "1,318 of 28,585 …".
 export async function fetchQuotationCount(): Promise<number> {
   const { data } = await http.get<{ total: number }>("/quotations", { params: { limit: 1 } })
+
   return data.total
 }
 
@@ -60,6 +67,7 @@ export async function fetchQuotationCount(): Promise<number> {
 // never older than the event.
 export async function fetchQuotationsByIds(ids: number[]): Promise<QuotationSummary[]> {
   const { data } = await http.get<QuotationSummary[]>("/quotations/by-ids", { params: { ids: ids.join(",") } })
+
   return data
 }
 
@@ -95,6 +103,7 @@ export function useQuotation(id: string) {
 
 export function useCreateQuotation() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createQuotation,
     onSuccess: (quotation) => {
@@ -113,6 +122,7 @@ export function useCreateQuotation() {
 // Used for edits, status changes and restoring, so the message is general.
 export function useUpdateQuotation() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateQuotation,
     onSuccess: (quotation) => {
@@ -130,6 +140,7 @@ export function useUpdateQuotation() {
 
 export function useDeleteQuotation() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: deleteQuotation,
     onSuccess: (_, id) => {

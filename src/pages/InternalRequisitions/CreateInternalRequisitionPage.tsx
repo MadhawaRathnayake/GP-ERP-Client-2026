@@ -28,12 +28,9 @@ import { useCreateInternalRequisition } from "./api"
 import type { InternalRequisition, NewInternalRequisition } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
@@ -98,6 +95,7 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
   const products = useProducts()
   const warehouses = useWarehouses()
   const [pickerOpen, setPickerOpen] = useState(false)
+
   const form = useForm<InternalRequisitionValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -113,13 +111,16 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
         })) ?? [],
     },
   })
+
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
   const supplierId = useWatch({ control: form.control, name: "supplierId" })
   const productsById = useMemo(() => new Map(products.data?.map((product) => [product.id, product])), [products.data])
 
   const supplier = suppliers.data?.find((item) => item.id === supplierId)
+
   const date = requisition?.createdAt.slice(0, 10) ?? new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone })
+
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
   // The required details, in the order the form asks for them; the first one missing is highlighted.
@@ -127,7 +128,9 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
     { label: "Supplier", done: supplierId !== "" },
     { label: "Products", done: lineValues.length > 0 },
   ]
+
   const next = steps.find((step) => !step.done)?.label
+
   const saveDisabled = pending || (requisition !== undefined && !form.formState.isDirty)
 
   // Each line shows the product's stock as it is now; the server keeps the figures from when the IR is saved. A saved
@@ -172,7 +175,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
           disabled={saveDisabled}
         />
       </TopBarActions>
-
       <form id="internal-requisition-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -217,12 +219,10 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
             )}
           />
         </div>
-
         <div className="relative pt-3">
           <div aria-hidden className={cn(backCardClass, "bg-primary")}>
             <div className={backCardFadeClass} />
           </div>
-
           <Card className={glassCardClass}>
             <div className={glassEdgeClass} />
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
@@ -295,7 +295,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
                   </dl>
                 </div>
               </div>
-
               <div>
                 {lines.fields.length === 0 ? (
                   <button
@@ -404,7 +403,6 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
             </div>
           </Card>
         </div>
-
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
           <Button type="submit" variant="positive" size="lg" disabled={saveDisabled}>

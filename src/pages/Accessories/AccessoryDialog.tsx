@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState, type ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
-
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,7 +18,6 @@ import { Input } from "@/components/ui/input"
 import { PickerField } from "@/components/PickerDialog"
 import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog } from "@/pages/Products/ProductPicker"
-
 import { useCreateAccessory, useUpdateAccessory } from "./api"
 import type { Accessory } from "./types"
 
@@ -40,7 +38,6 @@ interface AccessoryDialogProps {
   trigger: ReactNode
 }
 
-// Create or edit an accessory in a pop-up.
 export function AccessoryDialog({ accessory, trigger }: AccessoryDialogProps) {
   const [open, setOpen] = useState(false)
   const products = useProducts()
@@ -55,6 +52,7 @@ export function AccessoryDialog({ accessory, trigger }: AccessoryDialogProps) {
   const form = useForm<AccessoryValues>({ resolver: zodResolver(schema), defaultValues: saved })
   const [pickerOpen, setPickerOpen] = useState(false)
   const productId = useWatch({ control: form.control, name: "productId" })
+
   const chosenProduct = products.data?.find((product) => product.id === productId)
 
   // Reset to the latest saved values each time, so a reopened edit dialog shows what was just saved.

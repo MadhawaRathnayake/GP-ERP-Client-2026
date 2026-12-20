@@ -44,6 +44,7 @@ export function useSupplier(id: string) {
 
 export function useCreateSupplier() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: async (body: NewSupplier) => (await http.post<Supplier>("/suppliers", body)).data,
     onSuccess: (supplier) => {
@@ -57,6 +58,7 @@ export function useCreateSupplier() {
 
 export function useUpdateSupplier() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: async ({ id, ...changes }: SupplierUpdate) => (await http.patch<Supplier>(`/suppliers/${id}`, changes)).data,
     onSuccess: (supplier) => {
@@ -71,6 +73,7 @@ export function useUpdateSupplier() {
 // Soft delete: the server sets isDeleted = true. `useUpdateSupplier` with { isDeleted: false } restores it.
 export function useDeleteSupplier() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: async (id: string) => {
       await http.delete(`/suppliers/${id}`)

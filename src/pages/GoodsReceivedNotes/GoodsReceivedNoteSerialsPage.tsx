@@ -1,7 +1,6 @@
 import { SaveIcon } from "lucide-react"
 import { useState } from "react"
 import { useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -10,10 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
-import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scan"
+import { readScanWarehouse, saveScanWarehouse } from "@/pages/SerialItems/scanning/scan"
 import type { UnitInput } from "@/pages/SerialItems/types"
-import { UnitsEditor } from "@/pages/SerialItems/UnitsEditor"
-
+import { UnitsEditor } from "@/pages/SerialItems/scanning/UnitsEditor"
 import { useAddSerials, useGoodsReceivedNote } from "./api"
 
 // Optional, on the warehouse's phone (Zebra TC21): pick a serial-tracked line, scan each unit (and its accessories),
@@ -23,15 +21,21 @@ export function GoodsReceivedNoteSerialsPage() {
   const { id = "" } = useParams()
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
   const addSerials = useAddSerials()
+
   const [productId, setProductId] = useState<string | null>(null)
+
   const [units, setUnits] = useState<UnitInput[]>([])
+
   const [warehouseId, setWarehouseId] = useState(readScanWarehouse)
 
   if (isPending) return <PageLoader />
+
   if (isError) return <QueryError error={error} />
 
   const lines = note.items.filter((item) => item.product.trackingType === "serial" && item.receivedQuantity > 0)
+
   const open = lines.filter((item) => item.serialsMissing > 0)
+
   const line = lines.find((item) => item.productId === productId) ?? open[0]
 
   return (
@@ -40,7 +44,6 @@ export function GoodsReceivedNoteSerialsPage() {
         <BackButton to={`/goods-received-notes/${note.id}`} label={note.grnNumber} />
       </TopBarActions>
       <h1 className="text-xl font-semibold">Serial numbers for {note.grnNumber}</h1>
-
       <div className="space-y-1.5">
         <Label htmlFor="scan-warehouse">Warehouse the units are in</Label>
         <WarehouseSelect
@@ -53,7 +56,6 @@ export function GoodsReceivedNoteSerialsPage() {
           className="h-12 w-full"
         />
       </div>
-
       <div className="flex flex-wrap gap-2">
         {lines.map((item) => (
           <Button
@@ -72,7 +74,6 @@ export function GoodsReceivedNoteSerialsPage() {
           </Button>
         ))}
       </div>
-
       {!line ? (
         <p className="text-sm text-muted-foreground">Every unit received so far has its serial number.</p>
       ) : line.serialsMissing === 0 ? (

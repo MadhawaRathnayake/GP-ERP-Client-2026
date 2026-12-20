@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import type { ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { COUNTRIES } from "@/app/countries"
 import { useSettings, useUpdateSettings, type Settings } from "@/app/settings"
@@ -13,9 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { isEmail, splitEmails } from "@/pages/Troubleshoots/types"
 
-// What the server keeps (afterSalesEmailCc in settings.schema.ts).
-const MAX_AFTER_SALES_CC = 30
-
 const isTimeZone = (timezone: string) => {
   try {
     new Intl.DateTimeFormat(undefined, { timeZone: timezone })
@@ -24,6 +20,35 @@ const isTimeZone = (timezone: string) => {
     return false
   }
 }
+
+const toValues = (settings: Settings): SettingsValues => ({
+  currency: settings.currency,
+  country: settings.country,
+  timezone: settings.timezone,
+  vatRate: String(settings.vatRate),
+  vatMethod: settings.vatMethod,
+  afterSalesEmailCc: settings.afterSalesEmailCc.join("\n"),
+})
+
+// How an amount will look with the typed currency; nothing while the code isn't a real one yet.
+const moneyExample = (currency: string) => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency.trim() }).format(12500)
+  } catch {
+    return null
+  }
+}
+
+// The time now in the typed time zone; nothing while the name isn't a real one yet.
+const timeExample = (timezone: string) =>
+  isTimeZone(timezone.trim())
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone.trim() }).format(
+        new Date(),
+      )
+    : null
+
+// What the server keeps (afterSalesEmailCc in settings.schema.ts).
+const MAX_AFTER_SALES_CC = 30
 
 const schema = z.object({
   currency: z
@@ -55,35 +80,11 @@ export function SettingsCard() {
   const settings = useSettings()
 
   if (settings.isPending) return <p className="text-sm text-muted-foreground">Loading settings…</p>
+
   if (settings.isError) return <p className="text-sm text-destructive">Could not load settings: {settings.error.message}</p>
+
   return <SettingsForm settings={settings.data} />
 }
-
-const toValues = (settings: Settings): SettingsValues => ({
-  currency: settings.currency,
-  country: settings.country,
-  timezone: settings.timezone,
-  vatRate: String(settings.vatRate),
-  vatMethod: settings.vatMethod,
-  afterSalesEmailCc: settings.afterSalesEmailCc.join("\n"),
-})
-
-// How an amount will look with the typed currency; nothing while the code isn't a real one yet.
-const moneyExample = (currency: string) => {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency.trim() }).format(12500)
-  } catch {
-    return null
-  }
-}
-
-// The time now in the typed time zone; nothing while the name isn't a real one yet.
-const timeExample = (timezone: string) =>
-  isTimeZone(timezone.trim())
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: timezone.trim() }).format(
-        new Date(),
-      )
-    : null
 
 // Mounts once settings have loaded, so the form starts with the saved values.
 function SettingsForm({ settings }: { settings: Settings }) {
@@ -95,8 +96,11 @@ function SettingsForm({ settings }: { settings: Settings }) {
     defaultValues: toValues(settings),
   })
   const [currency, timezone, emails] = useWatch({ control: form.control, name: ["currency", "timezone", "afterSalesEmailCc"] })
+
   const money = moneyExample(currency)
+
   const now = timeExample(timezone)
+
   const emailCount = splitEmails(emails).length
 
   const onSubmit = (values: SettingsValues) => {
@@ -202,7 +206,6 @@ function SettingsForm({ settings }: { settings: Settings }) {
               )}
             />
           </SettingsGroup>
-
           <SettingsGroup title="After-sales email">
             <FormField
               control={form.control}
@@ -221,7 +224,6 @@ function SettingsForm({ settings }: { settings: Settings }) {
             />
           </SettingsGroup>
         </fieldset>
-
         {canEdit && form.formState.isDirty && (
           <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-card">
             <p className="text-sm">You have changes that aren&apos;t saved yet.</p>

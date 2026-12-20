@@ -1,8 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { RepairReceivedNote } from "@/pages/RepairReceivedNotes/types"
-
 import { repairCustomerName, type Repair } from "./types"
 
 // The printed repair report: the old system's layout (repairPDF.js): the letterhead and the repair's info with the
@@ -35,13 +33,11 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
     ["Old Invoice Number", head.oldInvoiceNumber ?? "N/A"],
   ]
   const types = repair.repairTypes
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.infoHeader}>
           <View style={styles.header}>
-            {/* The letterhead logo, from public/. */}
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
               {company.map((line) => (
@@ -49,7 +45,6 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
               ))}
             </View>
           </View>
-
           <View style={styles.info}>
             <Text style={styles.title}>REPAIR REPORT</Text>
             {infoRows.map(([label, value]) => (
@@ -68,7 +63,6 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
             </View>
           </View>
         </View>
-
         <Text style={[styles.sectionHeader, { marginTop: 10 }]}>Product Details</Text>
         <View style={styles.table}>
           {itemRows.map(([label, value]) => (
@@ -78,7 +72,6 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
             </View>
           ))}
         </View>
-
         <View style={styles.sectionBox}>
           <Text style={styles.sectionHeader}>Diagnosis & Action</Text>
           <View style={styles.itemRow}>
@@ -99,7 +92,6 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
             </View>
           </View>
         </View>
-
         {repair.parts.length > 0 && (
           <>
             <Text style={[styles.sectionHeader, { marginTop: 15 }]}>Spare Parts Used</Text>
@@ -123,14 +115,12 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
             </View>
           </>
         )}
-
         {repair.status === "cancelled" && (
           <View style={[styles.sectionBox, styles.cancelled]}>
             <Text style={[styles.sectionHeader, styles.cancelledText]}>Status: CANCELLED</Text>
             {head.cancelReason && <Text style={styles.cancelledText}>Reason: {head.cancelReason}</Text>}
           </View>
         )}
-
         <View style={styles.footer}>
           {["Completed By:", "Verified By:"].map((title) => (
             <View key={title}>
@@ -141,7 +131,6 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
             </View>
           ))}
         </View>
-
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>

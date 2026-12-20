@@ -1,8 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { http } from "@/lib/http"
-
 import type {
   SerialItem,
   SerialItemPage,
@@ -26,28 +24,33 @@ export async function fetchSerialItems({ search, productId, status, warehouseId,
   const { data } = await http.get<SerialItemPage>("/serial-items", {
     params: { search: search || undefined, productId, status, warehouseId, limit, page: 1 },
   })
+
   return data
 }
 
 export async function fetchSerialItem(id: number): Promise<SerialItem> {
   const { data } = await http.get<SerialItem>(`/serial-items/${id}`)
+
   return data
 }
 
 export async function updateSerialItem({ id, ...changes }: SerialItemUpdate): Promise<SerialItem> {
   const { data } = await http.patch<SerialItem>(`/serial-items/${id}`, changes)
+
   return data
 }
 
 // Whether serials are new, repeated in the list, or already used; only reads.
 export async function checkSerialNumbers(serialNumbers: string[]): Promise<SerialNumberCheck[]> {
   const { data } = await http.post<SerialNumberCheck[]>("/serial-items/check", { serialNumbers })
+
   return data
 }
 
 // Without productId: the serial products whose stock isn't all units with a serial. With it: that product's row.
 export async function fetchStockCheck(productId?: string): Promise<StockCheckRow[]> {
   const { data } = await http.get<StockCheckRow[]>("/serial-items/stock-check", { params: { productId } })
+
   return data
 }
 
@@ -66,6 +69,7 @@ export function useSerialItem(id: number) {
 
 export function useUpdateSerialItem() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateSerialItem,
     onSuccess: (item) => {

@@ -1,12 +1,12 @@
 import { CheckCircle2Icon, ScanLineIcon, XCircleIcon } from "lucide-react"
 import { useState } from "react"
-
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/http"
 import { cn } from "@/lib/utils"
-
 import { scanFeedback } from "./scan"
 import { ScanInput } from "./ScanInput"
+
+const sameCode = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
 
 // A product a scanned unit can still go to: `room` is how many more units it takes.
 export interface ScanTarget {
@@ -30,8 +30,6 @@ interface NewSerial {
   productId: string | null
 }
 
-const sameCode = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
-
 // The scan box of the serial pages (invoices, warranty invoices, repairs). A serial the system doesn't know yet is added
 // only after it is scanned a second time with the same result, so a misread or mistyped serial isn't recorded as a
 // new unit. Typing by hand, the user can add it at once instead ("Add as typed").
@@ -39,7 +37,9 @@ export function SerialScanner({ onScan, targets, disabled, placeholder }: Serial
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null)
   const [newSerial, setNewSerial] = useState<NewSerial | null>(null)
   const [saving, setSaving] = useState(false)
+
   const open = targets.filter((target) => target.room > 0)
+
   const chosen = open.find((target) => target.productId === newSerial?.productId)
 
   const report = (ok: boolean, text: string) => {
@@ -80,7 +80,6 @@ export function SerialScanner({ onScan, targets, disabled, placeholder }: Serial
   return (
     <div className="space-y-3">
       <ScanInput onScan={onCode} disabled={disabled || saving} placeholder={placeholder} />
-
       {newSerial && (
         <div className="space-y-3 rounded-md border-2 border-primary bg-primary/5 p-4" role="alert">
           <p className="text-base font-semibold">
@@ -131,7 +130,6 @@ export function SerialScanner({ onScan, targets, disabled, placeholder }: Serial
           </div>
         </div>
       )}
-
       {last && (
         <p className={cn("flex items-center gap-2 text-sm", last.ok ? "text-primary" : "text-destructive")} role="status">
           {last.ok ? <CheckCircle2Icon className="size-4 shrink-0" /> : <XCircleIcon className="size-4 shrink-0" />}

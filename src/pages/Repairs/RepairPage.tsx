@@ -9,7 +9,6 @@ import {
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton, Empty } from "@/components/DetailCard"
@@ -23,29 +22,31 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
-import { ReasonButton } from "@/pages/InternalRequisitions/InternalRequisitionPage"
+import { ReasonButton } from "@/components/ReasonButton"
 import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoicesPage"
 import { invoiceNumberOf, isCancelled } from "@/pages/MoneyDocuments/Invoices/types"
-import { ConfirmButton } from "@/pages/MoneyDocuments/Quotations/QuotationPage"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { fetchRepairReceivedNote, useCancelRepairReceivedNote, useReopenRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
-import { JobHistoryCard } from "@/pages/RepairReceivedNotes/RepairReceivedNotePage"
+import { JobHistoryCard } from "@/pages/RepairReceivedNotes/JobHistoryCard"
 import { isCancellable, isReopenable as isJobReopenable, jobLifecycle, statusLabels as jobStatusLabels } from "@/pages/RepairReceivedNotes/types"
-import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/SerialScanner"
-
+import { SerialScanner, type ScanTarget } from "@/pages/SerialItems/scanning/SerialScanner"
 import { useCompleteRepair, useReleaseRepairSerial, useRepair, useReopenRepair, useScanRepairSerial } from "./api"
 import { canInvoice, isEditable, isReopenable, missingUnits, repairCustomerName, statusLabels, type Repair } from "./types"
 
+// Same colours as the status pill.
+function statusBand(status: Repair["status"]) {
+  if (status === "cancelled") return "bg-destructive"
+  if (status === "inProgress") return "bg-status-open"
+  return "bg-status-confirmed"
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
-
 const statusTones: Record<Repair["status"], PillTone> = { inProgress: "info", completed: "good", issued: "good", cancelled: "bad" }
 
 export function RepairPage() {
@@ -71,11 +72,15 @@ export function RepairPage() {
   }
 
   const { status, repairNumber: number, repairReceivedNote: note } = repair
+
   const customerName = repairCustomerName(repair)
+
   // A draft or finalized invoice: while there is one, the job can't be cancelled nor the repair reopened (the server
   // refuses them too); its invoice is cancelled first.
   const liveInvoice = repair.invoices.find((invoice) => !isCancelled(invoice.status))
+
   const unscanned = missingUnits(repair)
+
   // What Complete still needs (the server refuses it without them too).
   const completeBlocker =
     repair.serviceCharge === null
@@ -161,7 +166,6 @@ export function RepairPage() {
           }
         />
       </TopBarActions>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Repair {number}</h1>
         <div className="flex flex-wrap gap-2">
@@ -171,18 +175,14 @@ export function RepairPage() {
           </StatusPill>
         </div>
       </div>
-
       <Card className="p-5 shadow-card sm:p-6">
         <LifecycleBar steps={jobLifecycle({ ...note, events: repair.events })} label={jobStatusLabels[note.status]} />
       </Card>
-
       {isEditable(status) && completeBlocker && <p className="text-sm text-muted-foreground">{completeBlocker}</p>}
-
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, statusBand(status))}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -242,7 +242,6 @@ export function RepairPage() {
                 </div>
               </div>
             </div>
-
             <section className="space-y-2">
               <h3 className="text-xs font-semibold">Product Details</h3>
               <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] border text-xs [&>*]:border-b [&>*]:px-3 [&>*]:py-2 [&>dt]:border-r [&>dt]:font-medium">
@@ -275,7 +274,6 @@ export function RepairPage() {
                 <dd className="border-b-0! whitespace-pre-line">{note.initialObservations || "N/A"}</dd>
               </dl>
             </section>
-
             <section className="space-y-2 rounded-md border p-4 text-xs">
               <h3 className="font-semibold">Diagnosis & Action</h3>
               <div className="grid gap-1 sm:grid-cols-[10rem_1fr]">
@@ -293,9 +291,7 @@ export function RepairPage() {
                 )}
               </div>
             </section>
-
             <SpareParts repair={repair} canScan={isEditable(status) && can("REPAIRS.EDIT")} unscanned={unscanned} />
-
             <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 text-xs">
               <dt className="text-right font-semibold uppercase">Service charge (without VAT)</dt>
               <dd className="text-right tabular-nums">
@@ -310,7 +306,6 @@ export function RepairPage() {
                 )}
               </dd>
             </dl>
-
             {note.status === "cancelled" && (
               <div className="rounded-md border border-destructive bg-destructive/5 p-4 text-xs text-destructive">
                 <p className="font-semibold">Status: CANCELLED</p>
@@ -320,7 +315,6 @@ export function RepairPage() {
           </div>
         </Card>
       </div>
-
       {/* What the printed report leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -352,7 +346,6 @@ export function RepairPage() {
           )}
         </dl>
       </Card>
-
       <JobHistoryCard events={repair.events} />
     </div>
   )
@@ -367,18 +360,12 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// Same colours as the status pill.
-function statusBand(status: Repair["status"]) {
-  if (status === "cancelled") return "bg-destructive"
-  if (status === "inProgress") return "bg-status-open"
-  return "bg-status-confirmed"
-}
-
 // The spare parts, each from its warehouse. A serial-tracked part needs a unit scanned for each one before the repair
 // is completed, and any part may have some; while it is in progress, units are scanned here and saved at once.
 function SpareParts({ repair, canScan, unscanned }: { repair: Repair; canScan: boolean; unscanned: number }) {
   const scan = useScanRepairSerial()
   const release = useReleaseRepairSerial()
+
   const targets: ScanTarget[] = repair.parts.map((part) => ({
     productId: part.productId,
     sku: part.product.sku,

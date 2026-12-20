@@ -1,7 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { useMemo } from "react"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -19,52 +18,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-
 import { useCategories, useDeleteCategory, useUpdateCategory } from "./api"
 import { CategoryDialog } from "./CategoryDialog"
 import type { Category } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, Category>()
 
-function DeleteCategoryButton({ category }: { category: Category }) {
-  const deleteCategory = useDeleteCategory()
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Delete ${category.name}`}>
-          <Trash2Icon />
-          Delete
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Delete {category.name}?</DialogTitle>
-          <DialogDescription>
-            It is hidden from the product form and can be restored later. A category still used by active products
-            cannot be deleted.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <DialogClose asChild>
-            <Button variant="destructive" disabled={deleteCategory.isPending} onClick={() => deleteCategory.mutate(category.id)}>
-              Delete category
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export function CategoriesPage() {
   const can = useCan()
   const format = useFormat()
   const categories = useCategories()
   const updateCategory = useUpdateCategory()
-
   const columns = useMemo(
     () =>
       columnHelper.columns([
@@ -136,5 +100,39 @@ export function CategoriesPage() {
         }
       />
     </div>
+  )
+}
+
+function DeleteCategoryButton({ category }: { category: Category }) {
+  const deleteCategory = useDeleteCategory()
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" aria-label={`Delete ${category.name}`}>
+          <Trash2Icon />
+          Delete
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete {category.name}?</DialogTitle>
+          <DialogDescription>
+            It is hidden from the product form and can be restored later. A category still used by active products
+            cannot be deleted.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="destructive" disabled={deleteCategory.isPending} onClick={() => deleteCategory.mutate(category.id)}>
+              Delete category
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

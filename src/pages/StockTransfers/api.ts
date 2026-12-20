@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
-
 import type { BatchInput, NewStockTransfer, StockTransfer, StockTransferSummary, StockTransferUpdate } from "./types"
 
 // The list's window, without lines: the stock transfers made in the last 3 months and every older one still open
@@ -16,47 +14,56 @@ export function fetchStockTransfers(): Promise<StockTransferSummary[]> {
 
 export async function fetchStockTransfer(id: string): Promise<StockTransfer> {
   const { data } = await http.get<StockTransfer>(`/stock-transfers/${id}`)
+
   return data
 }
 
 export async function createStockTransfer(body: NewStockTransfer): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>("/stock-transfers", body)
+
   return data
 }
 
 export async function updateStockTransfer({ id, ...changes }: StockTransferUpdate): Promise<StockTransfer> {
   const { data } = await http.patch<StockTransfer>(`/stock-transfers/${id}`, changes)
+
   return data
 }
 
 export async function approveStockTransfer(id: number): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/approve`)
+
   return data
 }
 
 export async function rejectStockTransfer({ id, reason }: { id: number; reason: string }): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/reject`, { reason })
+
   return data
 }
 
 export async function cancelStockTransfer({ id, reason }: { id: number; reason: string }): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/cancel`, { reason })
+
   return data
 }
 
 export async function sendShipment({ id, ...body }: BatchInput): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/shipments`, body)
+
   return data
 }
 
 export async function receiveGoods({ id, ...body }: BatchInput): Promise<StockTransfer> {
   const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/receipts`, body)
+
   return data
 }
 
 // The newest 100, to catch up on changes the live stream may have missed (./live.ts).
 export async function fetchRecentStockTransfers(): Promise<StockTransferSummary[]> {
   const { data } = await http.get<{ data: StockTransferSummary[] }>("/stock-transfers", { params: { page: 1, limit: 100 } })
+
   return data.data
 }
 
@@ -64,18 +71,21 @@ export async function fetchRecentStockTransfers(): Promise<StockTransferSummary[
 // 1,000) and how many there are. Every word of 3+ characters in `q` must match part of the number.
 export async function searchStockTransfers(params: { q: string; limit?: number }) {
   const { data } = await http.get<{ data: StockTransferSummary[]; total: number }>("/stock-transfers", { params: { limit: 250, ...params } })
+
   return data
 }
 
 // How many there are in all (not deleted), for "120 of 1,318 …".
 export async function fetchStockTransferCount(): Promise<number> {
   const { data } = await http.get<{ total: number }>("/stock-transfers", { params: { limit: 1 } })
+
   return data.total
 }
 
 // The rows of the transfers a live event named (at most 100). Not cached by the server, so never older than the event.
 export async function fetchStockTransfersByIds(ids: number[]): Promise<StockTransferSummary[]> {
   const { data } = await http.get<StockTransferSummary[]>("/stock-transfers/by-ids", { params: { ids: ids.join(",") } })
+
   return data
 }
 
@@ -112,6 +122,7 @@ export function useStockTransfer(id: string) {
 // Every action changes stock, which updates by itself (live stock); serial units move with shipments and receipts.
 export function useCreateStockTransfer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createStockTransfer,
     onSuccess: (transfer) => {
@@ -126,6 +137,7 @@ export function useCreateStockTransfer() {
 
 export function useUpdateStockTransfer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: updateStockTransfer,
     onSuccess: (transfer) => {
@@ -141,6 +153,7 @@ export function useUpdateStockTransfer() {
 
 export function useApproveStockTransfer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: approveStockTransfer,
     onSuccess: (transfer) => {
@@ -156,6 +169,7 @@ export function useApproveStockTransfer() {
 
 export function useRejectStockTransfer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: rejectStockTransfer,
     onSuccess: (transfer) => {
@@ -171,6 +185,7 @@ export function useRejectStockTransfer() {
 
 export function useCancelStockTransfer() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: cancelStockTransfer,
     onSuccess: (transfer) => {
@@ -186,6 +201,7 @@ export function useCancelStockTransfer() {
 
 export function useSendShipment() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: sendShipment,
     onSuccess: (transfer) => {
@@ -202,6 +218,7 @@ export function useSendShipment() {
 
 export function useReceiveGoods() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: receiveGoods,
     onSuccess: (transfer) => {

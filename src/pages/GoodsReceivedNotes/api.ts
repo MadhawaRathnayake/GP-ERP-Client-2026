@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-
 import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { UnitInput } from "@/pages/SerialItems/types"
-
 import type { DeliveryFields, GoodsReceivedNote, GoodsReceivedNoteSummary, NewGoodsReceivedNote, OrderReceipt } from "./types"
 
 // The list's window, without lines: the goods received notes made in the last 3 months and every older one with goods or serial numbers still to come, so
@@ -106,6 +104,7 @@ export function useGoodsReceivedNote(id: string) {
 
 export function useCreateGoodsReceivedNote() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: createGoodsReceivedNote,
     onSuccess: (note) => {
@@ -125,6 +124,7 @@ export function useCreateGoodsReceivedNote() {
 
 export function useAddDelivery() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: addDelivery,
     onSuccess: (note) => {
@@ -144,6 +144,7 @@ export function useAddDelivery() {
 
 export function useAddSerials() {
   const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: addSerials,
     onSuccess: (note) => {

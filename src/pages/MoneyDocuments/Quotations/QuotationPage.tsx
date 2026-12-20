@@ -1,18 +1,16 @@
 import { BanIcon, CheckIcon, FileTextIcon, PencilIcon, 
-  RotateCcwIcon, Trash2Icon, Undo2Icon, type LucideIcon } from "lucide-react"
-import { Fragment, useState, type ReactNode } from "react"
+  RotateCcwIcon, Trash2Icon, Undo2Icon } from "lucide-react"
+import { Fragment, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useCan, type PermissionKey } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { DetailSkeleton } from "@/components/DetailCard"
 import { LineBreakdown } from "@/pages/MoneyDocuments/LineBreakdown"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
-import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Dialog, DialogClose, DialogContent, DialogDescription,
-  DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
@@ -25,15 +23,39 @@ import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
 import { hasSpecialPrice, isCancelled, type Quotation, 
   type QuotationStatus, type SettableStatus } from "./types"
 
+// Same colours as the status progress bar: open blue, confirmed green, invoiced teal, cancelled red.
+function statusBand(status: QuotationStatus) {
+  if (isCancelled(status)) return "bg-destructive"
+
+  if (status === "paymentConfirmed" || status === "creditConfirmed") return "bg-status-confirmed"
+
+  if (status === "invoiceCreated") return "bg-status-done"
+
+  if (status === "active") return "bg-status-open"
+
+  return "bg-muted-foreground/40"
+}
+
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
-
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
-
 const glassCardClass =
   "relative gap-0 overflow-hidden border-white/60 bg-card/75 py-0 shadow-2xl shadow-primary/15 inset-shadow-sm inset-shadow-white/70 backdrop-blur-xl dark:border-white/10 dark:bg-card/70 dark:shadow-black/40 dark:inset-shadow-white/10"
-
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
+
+// Company details, as hard-coded in the old system; the same as in QuotationDocument.tsx (not imported from there:
+// that file loads the PDF library).
+const sender = {
+  address: "184, Buthgamuwa Road",
+  city: "Rajagiriya, Sri Lanka",
+  vatRegistration: "VAT Registration No: 101171507-7000",
+  tin: "TIN No: 101171507",
+  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
+  web: "info@gundapower.com / www.gundapower.com",
+}
+
+// VAT applies to quotations dated from 8 January 2024, as in the old system.
+const VAT_FROM = "2024-01-08"
 
 export function QuotationPage() {
   const addressCountry = useAddressCountry()
@@ -57,15 +79,21 @@ export function QuotationPage() {
   }
 
   const { status, isDeleted } = quotation
+
   const number = quotation.quotationNumber
+
   const isActive = status === "active" && !isDeleted
+
   const isConfirmed = status === "paymentConfirmed" || status === "creditConfirmed"
+
   // Each status change has its own permission, as the server checks. Once invoiced nothing can change; a deleted
   // quotation has to be restored first.
   const canChangeStatus = (permission: PermissionKey) => can(permission) && status !== "invoiceCreated" && !isDeleted
+
   // Reopening a quotation cancelled after a confirmation also undoes that confirmation.
   const canReopen =
     canChangeStatus("QUOTATIONS.REOPEN") && (status === "cancelled" || can("QUOTATIONS.UNDO_CONFIRMATION"))
+
   const setStatus = (next: SettableStatus) => (close: () => void) =>
     updateQuotation.mutate({ id: quotation.id, status: next }, { onSuccess: close })
 
@@ -171,72 +199,18 @@ export function QuotationPage() {
   )
 }
 
-interface ConfirmButtonProps {
-  icon: LucideIcon
-  label: string
-  title: string
-  description: string
-  // Red button and confirm, for cancelling and deleting.
-  destructive?: boolean
-  // Filled: the page's main next step (approve, confirm, finalize).
-  primary?: boolean
-  pending: boolean
-  // Called with a function that closes the dialog, for the mutation's onSuccess.
-  onConfirm: (close: () => void) => void
-}
-
-// Also used on the invoice page.
-export function ConfirmButton({ icon, label, title, description, destructive, primary, pending, onConfirm }: ConfirmButtonProps) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <TopBarButton icon={icon} label={label} tone={primary ? "main" : destructive ? "danger" : "soft"} />
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Back</Button>
-          </DialogClose>
-          <Button
-            variant={destructive ? "destructive" : "default"}
-            disabled={pending}
-            onClick={() => onConfirm(() => setOpen(false))}
-          >
-            {pending ? "Saving…" : label}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// Company details, as hard-coded in the old system; the same as in QuotationDocument.tsx (not imported from there:
-// that file loads the PDF library).
-const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  vatRegistration: "VAT Registration No: 101171507-7000",
-  tin: "TIN No: 101171507",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  web: "info@gundapower.com / www.gundapower.com",
-}
-
-// VAT applies to quotations dated from 8 January 2024, as in the old system.
-const VAT_FROM = "2024-01-08"
-
 // The page's body: the old system's quotation screen, laid out like the printed quotation.
 function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoices: InvoiceSummary[] }) {
   const format = useFormat()
   const branchName = useBranchName(quotation.branchId)
   const addressCountry = useAddressCountry()
+
   const { customer, items } = quotation
+
   const isVatApplicable = quotation.quotationDate >= VAT_FROM
+
   const vatRate = items[0]?.taxRate ?? 0
+
   const address = [customer.houseNumber, customer.street, customer.city, customer.district].filter(Boolean).join(", ")
 
   const info: [string, string][] = [
@@ -246,6 +220,7 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
     ["Sales Person", quotation.salesManager.name],
     ["Customer Code", customer.code],
   ]
+
   // The old screen's Subtotal is the lines after their discounts, before VAT.
   const totals: [string, number][] = [
     ["Subtotal", quotation.subtotal - quotation.discountTotal],
@@ -263,12 +238,10 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
           <QuotationProgress status={quotation.status} isDeleted={quotation.isDeleted} />
         </div>
       </div>
-
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, quotation.isDeleted ? "bg-muted-foreground/40" : statusBand(quotation.status))}>
           <div className={backCardFadeClass} />
         </div>
-
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
@@ -326,7 +299,6 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
                 </dl>
               </div>
             </div>
-
             {/* Lines, as on the printed quotation. Only this table scrolls sideways on a phone. */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[44rem] border-y text-xs">
@@ -415,7 +387,6 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
           </div>
         </Card>
       </div>
-
       {/* What the printed quotation leaves out: for staff. */}
       <Card className="gap-0 p-5 text-sm shadow-card">
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -447,13 +418,4 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dd className="break-words whitespace-pre-line">{children || "-"}</dd>
     </div>
   )
-}
-
-// Same colours as the status progress bar: open blue, confirmed green, invoiced teal, cancelled red.
-function statusBand(status: QuotationStatus) {
-  if (isCancelled(status)) return "bg-destructive"
-  if (status === "paymentConfirmed" || status === "creditConfirmed") return "bg-status-confirmed"
-  if (status === "invoiceCreated") return "bg-status-done"
-  if (status === "active") return "bg-status-open"
-  return "bg-muted-foreground/40"
 }

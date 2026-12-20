@@ -4,7 +4,6 @@ import { PencilIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -23,9 +22,15 @@ import {
 } from "@/components/ui/dialog"
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-
 import { useCreateWarehouse, useDeleteWarehouse, useUpdateWarehouse, useWarehouses } from "./api"
 import type { Warehouse } from "./types"
+
+const schema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100, "Use at most 100 characters"),
+  separateVerifierAndIssuer: z.boolean(),
+})
+
+type WarehouseValues = z.infer<typeof schema>
 
 const columnHelper = createColumnHelper<GridFeatures, Warehouse>()
 
@@ -35,7 +40,6 @@ export function WarehousesCard() {
   const format = useFormat()
   const warehouses = useWarehouses()
   const updateWarehouse = useUpdateWarehouse()
-
   // Same values as AdminPage's warehouse count, so the tab's count matches the rows the grid shows.
   const columns = useMemo(
     () =>
@@ -106,13 +110,6 @@ export function WarehousesCard() {
     />
   )
 }
-
-const schema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100, "Use at most 100 characters"),
-  separateVerifierAndIssuer: z.boolean(),
-})
-
-type WarehouseValues = z.infer<typeof schema>
 
 // Create a warehouse, or rename one and set its rules.
 export function WarehouseDialog({ warehouse, trigger }: { warehouse?: Warehouse; trigger: ReactNode }) {
@@ -200,6 +197,7 @@ export function WarehouseDialog({ warehouse, trigger }: { warehouse?: Warehouse;
 
 function DeleteWarehouseButton({ warehouse }: { warehouse: Warehouse }) {
   const deleteWarehouse = useDeleteWarehouse()
+
   return (
     <Dialog>
       <DialogTrigger asChild>

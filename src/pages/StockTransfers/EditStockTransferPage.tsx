@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from "react-router-dom"
-
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
-
 import { useStockTransfer, useUpdateStockTransfer } from "./api"
 import { StockTransferForm } from "./CreateStockTransferPage"
 import { isEditable } from "./types"
@@ -14,6 +12,7 @@ export function EditStockTransferPage() {
   const navigate = useNavigate()
   const transfer = useStockTransfer(id)
   const updateTransfer = useUpdateStockTransfer()
+
   const back = { to: `/stock-transfers/${id}`, label: "Stock transfer" }
 
   if (transfer.isPending || transfer.isError || !isEditable(transfer.data.status)) {

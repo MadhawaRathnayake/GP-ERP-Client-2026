@@ -1,8 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-
 import type { GoodsReceivedNote } from "./types"
 
 // The printed GRN, ported from the old system's (GP-System-Client/src/components/grn/grnPdfGenerator.js) the way the IR
@@ -18,7 +16,6 @@ import type { GoodsReceivedNote } from "./types"
 //   remarks. A line under the table lists the deliveries.
 // - The footer isn't `fixed`, as on the printed PO: the old react-pdf printed it once, on the last page.
 // Not yet proven against the old file with the invoices.md §7 method.
-
 // "2026-11-11" → "11/11/2026", the old moment format "DD/MM/YYYY".
 const formatDate = (day: string) => {
   const [year, month, date] = day.split("-")
@@ -28,18 +25,26 @@ const formatDate = (day: string) => {
 // countryName: the supplier's country, by name (the PDF renders outside the app's data hooks).
 export function GoodsReceivedNoteDocument({
   goodsReceivedNote: grn,
+
   countryName,
 }: {
+
   goodsReceivedNote: GoodsReceivedNote
+
   countryName: string
 }) {
+
   const { supplier, internalRequisition } = grn
+
   const lastDelivery = grn.deliveries.at(-1)
+
   const invoices = grn.deliveries.flatMap((delivery) => (delivery.supplierInvoiceNumber ? [delivery.supplierInvoiceNumber] : []))
+
   const remarks = (productId: string) =>
     grn.deliveries
       .flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks))
       .join("; ")
+
   const infoRows: [string, string | null][] = [
     ["Date", lastDelivery ? formatDate(lastDelivery.receivedDate) : null],
     ["GRN No.", grn.grnNumber],
@@ -53,7 +58,6 @@ export function GoodsReceivedNoteDocument({
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        {/* Info Header */}
         <View style={styles.infoHeader}>
           <View style={styles.header}>
             {/* The old letterhead logo, from public/. */}
@@ -64,8 +68,6 @@ export function GoodsReceivedNoteDocument({
               ))}
             </View>
           </View>
-
-          {/* GRN Info */}
           <View>
             <Text style={styles.title}>GOODS RECEIVED NOTE</Text>
             {infoRows.map(
@@ -79,8 +81,6 @@ export function GoodsReceivedNoteDocument({
             )}
           </View>
         </View>
-
-        {/* Supplier and Company Section */}
         <View style={styles.infoSection}>
           <View style={styles.supplierSection}>
             <Text style={styles.sectionHeader}>SUPPLIER:-</Text>
@@ -89,7 +89,6 @@ export function GoodsReceivedNoteDocument({
             <Text style={styles.cell}>{supplier.email ?? ""}</Text>
             <Text style={styles.cell}>{supplierTelephone(supplier)}</Text>
           </View>
-
           <View style={styles.companySection}>
             <Text style={styles.sectionHeader}>Received By:-</Text>
             {deliverTo.map((line) => (
@@ -100,8 +99,6 @@ export function GoodsReceivedNoteDocument({
             {grn.creator && <Text style={[styles.cell, { marginTop: 5 }]}>Prepared By: {grn.creator.name}</Text>}
           </View>
         </View>
-
-        {/* Items Table */}
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <Text style={[styles.headerCell, styles.col1]}>Item Code</Text>
@@ -110,7 +107,6 @@ export function GoodsReceivedNoteDocument({
             <Text style={[styles.headerCell, styles.col4]}>Delivered Qty</Text>
             <Text style={[styles.headerCell, styles.col5]}>Remarks</Text>
           </View>
-
           {grn.items.map((item) => (
             <View style={styles.tableRow} wrap={false} key={item.id}>
               <Text style={[styles.tableCell, styles.col1, { textAlign: "left" }]}>{item.product.sku}</Text>
@@ -121,7 +117,6 @@ export function GoodsReceivedNoteDocument({
             </View>
           ))}
         </View>
-
         <Text style={{ fontSize: 8, marginTop: 5 }}>
           Created by: {grn.creator?.name} on {formatDateTime(grn.createdAt)}
         </Text>
@@ -131,23 +126,15 @@ export function GoodsReceivedNoteDocument({
             .map((delivery) => `${delivery.deliveryNo}) ${formatDate(delivery.receivedDate)}${delivery.supplierInvoiceNumber ? ` (${delivery.supplierInvoiceNumber})` : ""}`)
             .join("  ")}
         </Text>
-
         <View style={styles.contactInfo}>
           <Text>I do hereby confirmed that ordered quantity is received same and under good environment.</Text>
         </View>
-
-        {/* Footer */}
         <Text style={styles.footer}>This is a system generated document. Signature is not required.</Text>
-
-        {/* Page Number */}
         <Text style={styles.pageNumber} fixed render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
       </Page>
     </Document>
   )
 }
-
-// The PDF on the page and a download button. Loaded on its own (React.lazy), so the PDF library is only fetched when
-// a GRN is opened.
 
 // Same names and values as the old grnPdfGenerator.js styles (only the ones it uses), without fontWeight (the old
 // react-pdf ignored it for the built-in Helvetica, so the old PDFs have no bold text) and textOverflow.

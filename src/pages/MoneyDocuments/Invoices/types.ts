@@ -313,7 +313,6 @@ export const invoiceNumberOf = (invoice: Pick<InvoiceSummary, "invoiceNumber" | 
   invoice.invoiceNumber ?? invoice.draftNumber
 
 // ─── Finding the invoice an item was sold on (GET /invoices/find, InvoiceFinder.tsx) ───
-
 // Every detail given must match; at least one is needed. Text needs 3+ characters.
 export interface InvoiceFinderParams {
   // A whole number, exactly (any case): a unit's, an accessory's or a pallet's serial, or an invoice, quotation,

@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useParams } from "react-router-dom"
 import { z } from "zod"
-
 import { useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
@@ -14,9 +13,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
 import { useBranches, useRoles, useUpdateUser, useUser } from "./api"
 import type { Branch, Role, User } from "./types"
+
+const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
 
 // Shown as a status; saved as `isDeleted`.
 const statuses = ["active", "inactive"] as const
@@ -41,8 +41,6 @@ const profileSchema = z.object({
 })
 
 type ProfileValues = z.infer<typeof profileSchema>
-
-const toUsername = (name: string) => name.toLowerCase().replace(/\s+/g, "")
 
 export function EditUserPage() {
   const { id = "" } = useParams()

@@ -5,7 +5,6 @@ import type { QuotationStatus } from "@/pages/MoneyDocuments/Quotations/types"
 
 // A sales order: one sale from its quotation (or a direct invoice) to its delivery note, read from
 // GET /sales-orders. The server works out the stage and the steps; the wording is here.
-
 export type SalesStage =
   | "quotationCreated"
   | "paymentConfirmed"

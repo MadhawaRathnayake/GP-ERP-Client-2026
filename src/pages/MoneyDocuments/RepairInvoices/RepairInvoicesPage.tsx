@@ -1,7 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
-
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
@@ -12,7 +11,6 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoicesPage"
 import { invoiceNumberOf, statusLabels } from "@/pages/MoneyDocuments/Invoices/types"
-
 import { useRepairInvoiceCount, useRepairInvoiceSearch, useRepairInvoices } from "./api"
 import type { RepairInvoiceSummary } from "./types"
 
@@ -26,7 +24,6 @@ export function RepairInvoicesPage() {
   const advanced = useAdvancedSearch()
   const branch = useBranchFilter()
   const found = useRepairInvoiceSearch(advanced.query, { limit: advanced.limit })
-
   // The items' models and serials are searchable columns, so a serial typed in the box finds its invoice.
   const columns = useMemo(
     () =>
@@ -93,12 +90,10 @@ export function RepairInvoicesPage() {
         <BranchFilter filter={branch} />
         <ListWindowInfo loaded={invoices.data?.length} total={count.data} label="repair invoices" />
       </TopBarActions>
-
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Repair invoices</h1>
         <p className="text-sm text-muted-foreground">What customers pay for a completed repair: its parts and service charge.</p>
       </div>
-
       <DataGrid
         columns={columns}
         query={invoices}
