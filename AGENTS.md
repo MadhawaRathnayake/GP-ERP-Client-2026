@@ -77,7 +77,7 @@ The company's data was lost once by an agent's delete. It must never happen agai
 
 1. **Small, focused changes only.** Change only the files the task needs. Do not refactor, rename, move, reformat, or "clean up" other code unless the user explicitly asks for it.
 2. **Ask before broad changes.** If a task seems to need changes across many files, new infrastructure, a new dependency, or a change to anything in "Infrastructure" below, stop and explain the plan first. Implement only after the user approves.
-3. **Do not build infrastructure.** Layout, routing, data fetching, top bar, tables, forms, toasts, search, themes and the detail-page building blocks already exist. Reuse them. Do not add state libraries, new folders, wrappers, or abstractions. A new shared component follows "Components: when to split" below and needs the user's approval.
+3. **Do not build infrastructure.** Layout, routing, data fetching, top bar, tables, forms, toasts, search, themes and the detail-page building blocks already exist. Reuse them. Do not add state libraries, new folders, wrappers, or abstractions. A new shared component follows the `frontend-code` skill and needs the user's approval.
 4. **Keep it minimal.** Write the least code that solves the task. Match the style of the surrounding code.
 5. **Verify before reporting done:** `npm run build` and `npm run lint` must pass. Say what you checked and what you did not.
 6. **Git is read-only.** Allowed: commands that only read (`git status`, `git diff`, `git log`, `git show`, `git blame`, `git branch` without arguments). Prohibited: anything that changes the repository or its history (`commit`, `push`, `pull`, `fetch`, `merge`, `rebase`, `reset`, `checkout`/`switch`, `restore`, `stash`, `add`, `rm`, `tag`, `branch -d/-m`, `cherry-pick`, `revert`, `clean`, `remote`, `config`, `gh pr create`, …), even if a task seems to need it. Leave changes uncommitted; the user commits.
@@ -153,6 +153,7 @@ src/
 │  ├─ auth.ts             ← signed-in user (`useMe`), `useCan(permission)`, login/logout, `PermissionKey`
 │  ├─ masterData.ts       ← customers, suppliers, products: loaded at sign-in, `useMasterData(lists)`
 │  ├─ browserStore.ts     ← master data saved in the browser (IndexedDB), per user, 7 days; `loadSavedList`
+│  ├─ company.ts          ← the company's name, address, tax numbers, bank accounts: shown and printed everywhere; a new deployment changes only this
 │  ├─ settings.ts         ← company settings, `useFormat()` for money and dates
 │  ├─ theme.ts            ← light/dark/system (`useAppearance`) and the scenes (pictures behind login and app)
 │  └─ layout/navigation.ts ← sidebar links, each with the permission it needs
@@ -207,6 +208,7 @@ Step-by-step recipes with copy-paste code live in `.claude/skills/`. Claude Code
 
 | Task | Guide |
 |---|---|
+| How every file is written (always) | `.claude/skills/frontend-code/SKILL.md` |
 | Add a page / route / sidebar link, tables, forms | `.claude/skills/new-page/SKILL.md` |
 | Add or change a report | `.claude/skills/new-report/SKILL.md` |
 | Buttons or search in the top bar | `.claude/skills/top-bar-actions/SKILL.md` |
@@ -214,87 +216,10 @@ Step-by-step recipes with copy-paste code live in `.claude/skills/`. Claude Code
 
 Need a UI component not in `components/ui/`? Ask first, then `npx shadcn@latest add <name>` (answer **No** to "overwrite?").
 
-## Conventions
+## How code is written
 
-- Named exports: `export function XPage()`. File name = component name.
-- Styling: Tailwind classes and shadcn components only. No custom CSS files, no inline `style`. The palette inputs
-  (`--tint-*`, `--brand-*`, `--app-bg`, `--card-shadow`) in `index.css` make the tokens; the login page's scene sets
-  them for itself (`applyScene` in `app/theme.ts`). Raised cards use `shadow-card`.
-- Colours: use theme tokens (`text-muted-foreground`, `bg-background`, `text-destructive`, …), not raw colours.
-- Icons: `lucide-react`, named with the `Icon` suffix (`PlusIcon`).
-- Strings: double quotes, no semicolons (matches existing code).
-- Comments: only where the *why* is not obvious. A comment must help the next reader (a developer or an agent) change
-  the code correctly. No counts or lists that go stale ("12 so far"), no history of the change, no restating what the
-  code says. If unsure, leave it out. (Existing comments are to be reviewed by the owner; don't clean them up unasked.)
-- TypeScript strict; no `any`, no `@ts-ignore`.
-- **One structure and style everywhere.** When code can be written several ways, every page writes it the same way
-  (the way below), so a developer who knows one page can read and debug any other. Depart from it only when the
-  common way would cost performance or have another bad effect; then do it the proper way and say why in a comment.
-
-### Page file layout (every page the same; `pages/Customers/CreateCustomerPage.tsx` is the reference)
-
-A page file reads top to bottom in this order (blank lines: see "Blank lines" below):
-
-1. **Imports.**
-2. **Supporting plain functions**: formatting, parsing, converting (`splitPhones`, `toFormValues`, `toNewCustomer`).
-   Each page keeps its own copy at the top, even when another page has the same one.
-3. **Constants**: zod schema, option lists, long class strings (`glassCardClass`), so the JSX stays short.
-4. **Types and interfaces**, including the props of every component in the file.
-5. **The main function** (the exported page; a shared form such as `CustomerForm` follows the page that uses it).
-   Inside it, in this order:
-   1. plain variables from props (`const isEditing = customer !== undefined`);
-   2. the app's own hooks (`useSettings`, `useFormat`, `useCan`, `useMe`);
-   3. standard hooks (`useForm`, `useState`, `useMemo`, `useNavigate`);
-   4. API hooks from the feature's `api.ts` (`useCreateCustomer`);
-   5. values worked out from the hooks above (they can only come after them);
-   6. the functions that do the page's work, named for what they do (`saveCustomer`, `removePart`);
-   7. one single `return` with the whole page.
-6. **Components that return extra UI**, after the main function: sections, fields, dialogs, confirmations.
-
-Names say what a thing does, so the file reads without comments.
-
-### Blank lines (every file the same; `pages/Suppliers/CreateSupplierPage.tsx` is the reference)
-
-One empty line (no spaces on it) separates the major parts, so the eye finds them fast. Nothing else gets one.
-
-- **Imports**: one block, no blank lines inside; one blank line after it.
-- **Supporting functions**: a blank line between each one.
-- **Constants**: one block. A long constant (an object or zod `schema` of more than 3 lines) stands apart with a blank
-  line before and after; constants of 1 to 3 lines, including class strings wrapped onto a second line, sit together
-  with no blank lines.
-- **Types** (`type X = …`): one block, no blank lines between them.
-- **Interfaces**: a blank line between each one.
-- **Top-level functions and components** (the page, shared forms, sub-components, hooks and calls in `api.ts`): a
-  blank line between each one.
-- **Inside a function or component**:
-  - the variables from props and every hook (app, standard and API hooks) are one block, no blank lines inside; in new
-    code put every hook in that block, before any worked-out value;
-  - then each worked-out value and each work function (`saveSupplier`, `removePart`) has a blank line before it; a
-    `useMemo` or `useCallback` that works out a value from others counts as a worked-out value;
-  - a blank line before the `return`.
-- **Inside the `return` (JSX), inside a function's body, an object or a call**: no blank lines.
-
-### `api.ts` (every feature the same; `pages/MoneyDocuments/Quotations/api.ts` is the reference)
-
-- **Order:** first the plain API calls, then the hooks, each in this order: fetch (list, then one record) → create →
-  update → delete → other actions (approve, reject, cancel, finalize, …) → helpers (dropdown lists, lookups, uploads).
-  A file with several sections (Admin: users, roles, …) follows this order within each section.
-- **One full `useMutation` per hook**, with its own `mutationFn`, `onSuccess` (invalidate, `toast.success`) and
-  `onError` (`toast.error`), even when several hooks look alike. No shared mutation factories
-  (`useXMutation(fn, "Saved", "save")`): repeated lines are fine, readability and debugging come first.
-- **Caching:** other data many pages use (dropdown lists, settings, categories, accessories) sets a `staleTime` and a `gcTime` of about twice
-  it, e.g. `staleTime: 30 * 60_000, gcTime: 60 * 60_000`. Never `staleTime` alone: without `gcTime` the cache is
-  deleted 5 minutes after the last page using it closes. Single-record detail queries use the defaults.
-- **Big lists are live**: the documents (quotations, invoices, delivery notes, internal requisitions, purchase orders,
-  GRNs) and master data (customers, suppliers, products). Each loads once per session (`staleTime` and `gcTime:
-  Infinity`) and the live stream keeps it up to date (`app/liveList.ts`: events → reload those rows by id → `mergeRows`;
-  each feature's `live.ts` is a few lines of setup). A document list loads only its window and searches the rest on the
-  server (Advanced search, see Infrastructure). Master data loads lean rows (`<Name>Row`, the fields in
-  `<name>RowFields`, matching the server's row schema) through `loadSavedList` (`app/browserStore.ts`): the copy saved in
-  the browser plus what changed since, or every row in one request; its query is a `queryOptions` (`customersQuery`)
-  that `app/masterData.ts` starts at sign-in. Their mutations patch the list (`setQueryData` + merge, a full record cut
-  down with `pick(record, <name>RowFields)`) and never invalidate it, which would download every row again; other
-  features refresh only their open records (`["<key>", "detail"]`).
+**Read `.claude/skills/frontend-code/SKILL.md` before writing or changing code.** It holds the folder layout, the order
+inside a file, spacing, naming, components, `api.ts`, comments and styling rules. Every file follows it.
 
 ## Design system
 
@@ -308,7 +233,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
 - **Palette:** `primary` is the brand colour (buttons, links, focus ring). `chart-1…5` (blue, teal, amber, rose,
   violet) keep their hue in light and dark: use them for icon chips and accents, so pages stay colourful. Status:
   `status-open` / `status-confirmed` / `status-done`, `destructive`.
-- **Light and dark only.** The old colour themes were removed (2026-12-10). The app's background is a scene (picked in the profile menu, else the day's)
+- **Light and dark only.** The app's background is a scene (picked in the profile menu, else the day's)
   (a tiny copy from `public/backgrounds/blur/`) under a wash of `--background`; only the sidebar shows it, the page area is
   plain `--background`, split from the sidebar by one line (no card).
 - **Logo:** the sidebar shows `public/logo.webp` in light mode and `public/logo-dark.png` in dark mode. The dark logo is
@@ -328,7 +253,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   the bottom of the form (see Create/edit forms).
 - **Buttons:** top-bar buttons are always `BackButton` / `TopBarButton` (`components/TopBarButton.tsx`): one
   `tone="main"` per page (a green tint, `positive` in `ui/button.tsx`), other actions the default soft tone (a wash of the theme colour), Delete, Cancel and
-  Reject `tone="danger"` (a red wash). Buttons in the page body use `<Button>` as before. The `soft` and `positive` variants were added to `components/ui/button.tsx` on purpose; keep them when re-adding shadcn's button.
+  Reject `tone="danger"` (a red wash). Buttons in the page body use `<Button>` as before. Keep the `soft` and `positive` variants in `components/ui/button.tsx` when re-adding shadcn's button.
   Details in the `top-bar-actions` skill.
 - **Detail page layout** (`CustomerPage.tsx`): `mx-auto max-w-6xl space-y-5`; a profile card (`Card` with
   `shadow-card`, a tinted gradient band with the record's code as a rectangular badge, the name and `StatusPill`s, then a row of `StatTile`s); then
@@ -363,19 +288,6 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   screens (scan pages, mobile-first); don't design other pages for phones. No horizontal page scroll; only tables may
   scroll sideways.
 
-## Components: when to split
-
-Small components are the React standard and cost almost nothing at runtime; the rules are about where they live.
-
-- Make a component when a piece is **reused**, or when it **hides detail** the reader of the page doesn't need. Don't
-  split a page just to make it shorter. Plain helpers (formatting, calculations) stay plain functions.
-- A piece used by **one page** stays in that page's file (or its feature folder). A piece that is **generic** (not
-  about one feature) and is used, or about to be used, by a **second page** moves to `src/components/`; ask the user
-  first. Before writing a new one, check `components/` (`DetailCard`, `StatusPill`, `DataGrid`, …) and reuse it.
-- One component per shared file, or a small family that belongs together (`DetailCard.tsx`). A file that exports
-  components exports only components (types are fine); constants go in a `.ts` file (eslint `react-refresh`).
-- Keep a page readable top to bottom: data and permissions first, then the JSX that says what is on screen.
-
 ## Performance (first priority)
 
 - **Pages load on demand:** every page in `router.tsx` is a `lazy(…)` import, downloaded the first time it's opened
@@ -393,78 +305,78 @@ Small components are the React standard and cost almost nothing at runtime; the 
 
 | URL | File |
 |---|---|
-| `/` | `pages/Dashboard/DashboardPage.tsx` (placeholder) |
-| `/login` | `pages/Login/LoginPage.tsx` (sign in; outside the layout) |
-| `/products` | `pages/Products/ProductsPage.tsx` (DataGrid over all products) |
-| `/products/create` | `pages/Products/CreateProductPage.tsx` (form; also exports `ProductForm`) |
-| `/products/:id` | `pages/Products/ProductPage.tsx` (detail card, edit/delete (refused while it holds stock, on hand or in transit: the dialog says to adjust it to 0 first); "Adjust stock" (`AdjustStockButton.tsx`, `PRODUCTS.ADJUST_STOCK`): a quantity for any product (stock is counted; a decrease only takes stock without a serial number, `SERIALS_NEEDED`), remove units in stock by serial for any product that has some (a unit scanned on a draft invoice, `pickedOn`, is greyed out), and for a serial product also add units by scanning, or register serials for stock counted without them; serial products also show `ProductUnits.tsx` (units in stock, what comes with each unit, edit with `PRODUCTS.EDIT`). A Stock section (on hand per warehouse, committed, available, in transit) and the stock movements (`PagedList` over `GET /stock/movements`, reloaded when the product's `stockVersion` changes). Stock isn't on the product form: it changes through GRNs, invoices, delivery notes and adjustments. `stockAvailable` is what can still be sold; finalizing an invoice commits stock and issuing its delivery note takes it out of the warehouse its verifier picked (`../GP-ERP-Server/docs/plans/warehouses.md` §3). Adjust stock asks the warehouse first, then shows its on hand and units) |
-| `/products/:id/edit` | `pages/Products/EditProductPage.tsx` (edit form) |
-| `/products/accessories` | `pages/Accessories/AccessoriesPage.tsx` (DataGrid, create/edit dialog `AccessoryDialog.tsx`, delete/restore; what can come in a box with its own serial. What comes with a product: the Units section on its page) |
-| `/serial-items` | `pages/SerialItems/SerialItemsPage.tsx` (server-side search over serial, accessory serial and pallet, newest 50; status and warehouse (`?warehouse=`) filters, each unit's warehouse; `?productId=`; the stock check of serial products whose stock isn't their units) |
-| `/serial-items/:id` | `pages/SerialItems/SerialItemPage.tsx` (one unit: product, status, warehouse, accessories, invoice and customer, history; Correct a typo with `SERIAL_ITEMS.EDIT`). Scanning, in `pages/SerialItems/scanning/`: `ScanInput.tsx` (Zebra TC21 DataWedge types like a keyboard; a scan ends on Enter, Tab, `;` or a pause after a fast burst), `UnitsEditor.tsx` (scans new units, then each unit's accessory serials, checked with the server) and `SerialScanner.tsx` (the scan box of the invoice, warranty invoice and repair scans: a serial the system doesn't know is added as a new unit only after a second identical scan, or "Add as typed") |
-| `/products/categories` | `pages/Categories/CategoriesPage.tsx` (DataGrid, create/edit dialog, delete/restore) |
-| `/customers` | `pages/Customers/CustomersPage.tsx` (DataGrid; search also finds city and district) |
-| `/customers/create` | `pages/Customers/CreateCustomerPage.tsx` (form; also exports `CustomerForm`) |
-| `/customers/:id` | `pages/Customers/CustomerPage.tsx` (detail; **the redesign reference**: back and edit/delete/restore in the top bar, profile card with stats, `DetailCard`s) |
-| `/customers/:id/edit` | `pages/Customers/EditCustomerPage.tsx` (edit form) |
-| `/suppliers` | `pages/Suppliers/SuppliersPage.tsx` (DataGrid) |
-| `/suppliers/create` | `pages/Suppliers/CreateSupplierPage.tsx` (form; also exports `SupplierForm`) |
-| `/suppliers/:id` | `pages/Suppliers/SupplierPage.tsx` (detail, edit/delete/restore) |
-| `/suppliers/:id/edit` | `pages/Suppliers/EditSupplierPage.tsx` (edit form) |
-| `/quotations` | `pages/MoneyDocuments/Quotations/QuotationsPage.tsx` (DataGrid; the list is live, `live.ts`) |
-| `/quotations/create` | `pages/MoneyDocuments/Quotations/CreateQuotationPage.tsx` (the form laid out as the quotation sheet: the required details as ticked steps at the top, the optional ones (valid until, delivery location, terms, notes) added from "Add more", Create at the top and the bottom; also exports `QuotationForm`. A quotation is for a sale only: repairs and warranty claims have their own documents (After sales). Customer, sales manager (the date is set to today, not asked), delivery location, pre-order (required, checked on Create, when a line's quantity is more than its product's available stock: the error shows under the tick and focuses it), product lines (at least one) with discounts (added from `ProductPickerDialog` in `pages/Products/ProductPicker.tsx`: search, category filter, images, available stock with on hand per warehouse, committed and in transit under it), VAT preview, and at the end an "Expires" checkbox that shows "Valid until" (frontend only; unticked saves null)) |
-| `/quotations/:id` | `pages/MoneyDocuments/Quotations/QuotationPage.tsx` (detail, lines; confirm payment/credit, undo, cancel, reopen; edit/delete/restore while active; the printed quotation from `QuotationDocument.tsx` (react-pdf, same layout as the old system's PDF), lazy-loaded) |
-| `/quotations/:id/edit` | `pages/MoneyDocuments/Quotations/EditQuotationPage.tsx` (edit form; active quotations only) |
-| `/invoices` | `pages/MoneyDocuments/Invoices/InvoicesPage.tsx` (sales invoices, and old service and warranty invoices imported from the old system, read only; DataGrid over the last 3 months and every older draft, Advanced search over every invoice; Create new only with `INVOICES.CREATE_DIRECT`; the list is live, `live.ts`) |
-| `/invoices/create` | `pages/MoneyDocuments/Invoices/CreateInvoicePage.tsx` (`?quotationId=` from a confirmed quotation's Create invoice button, needs `INVOICES.CREATE`; without it, `INVOICES.CREATE_DIRECT`. Also exports `InvoiceForm`, sales only: the quotation's header read-only, payment method (required) and details, due date, notes, and the lines editable (at least one), with available stock and the quotation's price per line. Saves a draft) |
-| `/invoices/:id` | `pages/MoneyDocuments/Invoices/InvoicePage.tsx` (detail; an imported old service or warranty invoice also shows its type, charge and the item it was about; invoice vs quotation price/cost/qty per line, each line's serials and warranty end; finalize (disabled until every unit of the serial-tracked lines is scanned; each line keeps the tracking type it was made with, `item.trackingType`), cancel, edit draft, "Scan serial numbers" (or "Add serial numbers", optional, when no line needs them); the tax invoice PDF from `InvoiceDocument.tsx` (react-pdf, the old system's layout, Times New Roman from `public/fonts/`, serials and warranty end under each line), lazy-loaded) |
-| `/invoices/:id/serials` | `pages/MoneyDocuments/Invoices/InvoiceSerialsPage.tsx` (mobile-first, for the warehouse's TC21: scan a serial, accessory serial or pallet for every unit of the draft's serial-tracked lines, and optionally for the others; a serial not in the system is registered as a new unit after a second identical scan; each scan saved at once; take a wrong one off; `INVOICES.ADD_SERIALS`. The body is `InvoiceUnitsScanner.tsx`, shared with the warranty invoice's scan page) |
-| `/invoices/:id/edit` | `pages/MoneyDocuments/Invoices/EditInvoicePage.tsx` (edit form; drafts only) |
-| `/delivery-notes` | `pages/DeliveryNotes/DeliveryNotesPage.tsx` (DataGrid, live (`live.ts`); notes are made by "Finalize & create delivery note" on a sales or warranty invoice, so no Create button) |
-| `/delivery-notes/:id` | `pages/DeliveryNotes/DeliveryNotePage.tsx` (detail and the invoice's products; on a draft: add/change the item verifier with the warehouse the goods leave from (suggested: where the units were scanned; refused when it doesn't have them in stock), then add the item issuer (a different user where the warehouse's `separateVerifierAndIssuer` says so), which issues it from that warehouse. Both lists come from Admin → Dropdowns. "Move goods to another warehouse" (`STOCK_TRANSFERS.CREATE`) opens a stock transfer of the invoice's committed stock) |
-| `/sales-overview` | `pages/SalesOverview/SalesOverviewPage.tsx` (`SALES_OVERVIEW.VIEW`, first in Sales: every sales order (`SO26DEC01000001`, older ones `GPSO-…`, made with its quotation or direct invoice), newest first; `PagedList` over `GET /sales-orders`: the server searches any document number, customer, sales manager, cheque details, a day, a month or an amount; sort by order / quotation / invoice / delivery note date; show all / invoiced / with delivery note; branch (mine by default, `?branch=`). A table: order, customer, quotation, invoice, delivery note (links with the document's VIEW), invoiced date, amount (invoice total, else the quotation's, greyed), the steps as columns and the stage in words. Refreshed by the quotation, invoice and delivery note events, `live.ts`) |
-| `/sales-overview/:id` | `pages/SalesOverview/SalesOrderPage.tsx` (one order: profile, the full `LifecycleBar` with dates and people, quotation, invoice (and cancelled earlier ones), delivery note, products, customer and payment. Read only. Payment proof documents aren't built yet) |
-| `/internal-requisitions` | `pages/InternalRequisitions/InternalRequisitionsPage.tsx` (DataGrid, live (`live.ts`); sidebar section Procurement) |
-| `/internal-requisitions/create` | `pages/InternalRequisitions/CreateInternalRequisitionPage.tsx` (form; also exports `InternalRequisitionForm`: supplier, ETA, international, product lines from `ProductPickerDialog` (`pages/Products/ProductPicker.tsx`) with order qty and the product's available stock) |
-| `/internal-requisitions/:id` | `pages/InternalRequisitions/InternalRequisitionPage.tsx` (detail, lines, approval history; a local IR's "Approve & create purchase order" (or "Create purchase order" once approved without one) opens the PO form, an international one has Approve; reject (with reason), cancel (with reason; cancels its PO too), edit while pending or rejected ("Edit & resubmit"); its purchase order; the printed IR from `InternalRequisitionDocument.tsx` (react-pdf, the old system's layout), lazy-loaded, any status) |
-| `/internal-requisitions/:id/edit` | `pages/InternalRequisitions/EditInternalRequisitionPage.tsx` (edit form; pending and rejected only) |
-| `/purchase-orders` | `pages/MoneyDocuments/PurchaseOrders/PurchaseOrdersPage.tsx` (DataGrid, live (`live.ts`); no Create button: a PO is made from a local IR) |
-| `/purchase-orders/create` | `pages/MoneyDocuments/PurchaseOrders/CreatePurchaseOrderPage.tsx` (`?internalRequisitionId=`; saving a pending IR's PO approves the IR too, needs `INTERNAL_REQUISITIONS.APPROVE`. Also exports `PurchaseOrderForm`: supplier, date (today by default), comments (printed), remarks, the IR's lines with qty, unit price and discount; lines can be removed and added back, not others added; VAT preview) |
-| `/purchase-orders/:id` | `pages/MoneyDocuments/PurchaseOrders/PurchaseOrderPage.tsx` (detail, lines, totals, approval history; approve, reject, cancel (cancels the IR too), edit while pending or rejected; the printed PO from `PurchaseOrderDocument.tsx` once approved, lazy-loaded) |
-| `/purchase-orders/:id/edit` | `pages/MoneyDocuments/PurchaseOrders/EditPurchaseOrderPage.tsx` (edit form; pending and rejected only) |
-| `/goods-received-notes` | `pages/GoodsReceivedNotes/GoodsReceivedNotesPage.tsx` (DataGrid, live (`live.ts`); no Create button: goods are received against an approved PO or an approved international IR, whose page has "Record delivery" with its action buttons and shows the order's receipt, `OrderReceiptSection.tsx`: ordered / received / outstanding per line and its GRN) |
-| `/goods-received-notes/create` | `pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage.tsx` (`?internalRequisitionId=`; records a delivery: the first makes the order's GRN, later ones are added to it. Date (today by default), supplier invoice no., remarks, one line per order line with received now (0…outstanding) and remarks. Every product goes into stock on save; serial numbers are optional, added on the GRN at any time or when the units are sold) |
-| `/goods-received-notes/:id` | `pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx` (detail: every order line with received / outstanding and serials entered, the deliveries; Record delivery, Add serial numbers (optional; status "Finalized without S/Ns" when everything arrived but some serials weren't added); no approval, edit or cancel; the printed GRN from `GoodsReceivedNoteDocument.tsx`, lazy-loaded) |
-| `/goods-received-notes/:id/serials` | `pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage.tsx` (mobile-first, for the TC21: pick a serial line, scan each unit and its accessories with `UnitsEditor`, save; the goods are already in stock, this records their serials; `GOODS_RECEIVED_NOTES.ADD_SERIALS`) |
-| `/purchase-overview` | `pages/PurchaseOverview/PurchaseOverviewPage.tsx` (`PURCHASE_OVERVIEW.VIEW`, first in Procurement: every internal requisition with its purchase order and GRN, newest first; `PagedList` over `GET /procurement-orders`: searches any number, supplier, supplier invoice no., a day, a month or a PO total; sort by requisition / PO date / last received; show all / with PO / goods received; branch (mine by default, `?branch=`). Refreshed by the IR, PO and GRN events, `live.ts`) |
-| `/stock-transfers` | `pages/StockTransfers/StockTransfersPage.tsx` (`STOCK_TRANSFERS.VIEW`, sidebar section Warehouse with Delivery notes and Serial numbers; DataGrid over the window, Advanced search, branch filter, live (`live.ts`)) |
-| `/stock-transfers/create` | `pages/StockTransfers/CreateStockTransferPage.tsx` (also exports `StockTransferForm`: from and to warehouse, remarks, product lines with free stock in the source. `?invoiceId=` (from a draft delivery note) makes the lines that invoice's products, moving its committed stock. Saving reserves the goods in the source) |
-| `/stock-transfers/:id` | `pages/StockTransfers/StockTransferPage.tsx` (detail: `LifecycleBar` worded from the status, lines with quantity / sent / in transit / received and their serials, shipments and receipts, approval history; Edit (pending, rejected), Cancel, Approve, Reject, Send a shipment, Receive; the PDF from `StockTransferDocument.tsx`, lazy-loaded) |
-| `/stock-transfers/:id/edit` | `pages/StockTransfers/EditStockTransferPage.tsx` (pending and rejected only; saving a rejected one resubmits it) |
-| `/stock-transfers/:id/send`, `/:id/receive` | `pages/StockTransfers/StockTransferShipmentPage.tsx` (exports `TransferBatchForm`) and `StockTransferReceiptPage.tsx` (mobile-first, TC21: a count per line (transfers move quantities, not serial numbers), confirm, then saved as one shipment / receipt; `STOCK_TRANSFERS.SEND` / `.RECEIVE`) |
-| `/repair-received-notes` | `pages/RepairReceivedNotes/RepairReceivedNotesPage.tsx` (`REPAIR_RECEIVED_NOTES.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`)) |
-| `/repair-received-notes/create`, `/:id/edit` | `pages/RepairReceivedNotes/CreateRepairReceivedNotePage.tsx` (exports `RepairReceivedNoteForm`: Find the purchase (`InvoiceLookup`, which fills the customer, the invoice and the item with its serial and warranty; one invoice per note), customer (GP picked, or non-GP typed), received at and by (a technician, Admin → Dropdowns), initial observations, items (GP product or typed model and category, serial, accessories), and "Brought in by" (GP items: someone other than the customer, e.g. a dealer's end user; name required). The customer is the buyer: the server refuses an invoice that isn't finalized or is another customer's, and a unit not sold to this customer on this invoice) and `EditRepairReceivedNotePage.tsx` (received only) |
-| `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` (detail: the whole job's `LifecycleBar` (`jobLifecycle` in `types.ts`, shared with the repair page), items with serial and warranty, customer and invoice, its repair, the job's history (`JobHistoryCard.tsx`, also on the repair page); Edit, Confirm Repair (`REPAIR_RECEIVED_NOTES.CONFIRM`), Create repair (`REPAIRS.CREATE`, once confirmed), Cancel job / Reopen job (reason; `.CANCEL` / `.REOPEN`; a job whose repair is completed also needs `.CANCEL_COMPLETED`); the PDF from `RepairReceivedNoteDocument.tsx`, the old RRN layout, lazy-loaded) |
-| `/repairs` | `pages/Repairs/RepairsPage.tsx` (`REPAIRS.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`); no Create button: a repair is made from its confirmed RRN) |
-| `/repairs/create`, `/:id/edit` | `pages/Repairs/CreateRepairPage.tsx` (`?repairReceivedNoteId=`; exports `RepairForm`: report date (today), technician (Admin → Dropdowns, the RRN's technicians), error description, types of repair (chips from the old per-item lists, `repairTypeOptions` in `types.ts`, or typed), service charge (without VAT; 0 on a non-GP item needs `REPAIRS.NO_CHARGE`), spare parts from `ProductPickerDialog` each with its warehouse (`WarehouseSelect`, Replacement by default) and free stock there. Saving holds the parts) and `EditRepairPage.tsx` (in progress only) |
-| `/repairs/:id` | `pages/Repairs/RepairPage.tsx` (detail: the job's `LifecycleBar` and history, parts with their warehouse and scanned units; while in progress a `SerialScanner` scans each serial-tracked part's units (any other part's optionally) and a wrong one is taken off; Edit, Complete (`REPAIRS.COMPLETE`, disabled until the service charge is entered and every unit scanned), Reopen repair (`REPAIRS.REOPEN`, reason), Cancel job / Reopen job (the RRN's; both hidden while it has a draft or finalized invoice), Create invoice (`REPAIR_INVOICES.CREATE`, once completed), its invoices; the repair report PDF from `RepairDocument.tsx`, the old `repairPDF.js` layout, lazy-loaded) |
-| `/repair-invoices` | `pages/MoneyDocuments/RepairInvoices/RepairInvoicesPage.tsx` (`REPAIR_INVOICES.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`, the `repairInvoice` event); no Create button: a repair invoice is made from its completed repair. Not in `/invoices`, which leaves repair invoices out) |
-| `/repair-invoices/create`, `/:id/edit` | `pages/MoneyDocuments/RepairInvoices/CreateRepairInvoicePage.tsx` (`?repairId=`; exports `RepairInvoiceForm`: customer (the GP note's customer; a non-GP note's typed name and phone shown to pick or create one), payment method (required), details, due date, notes, a price per spare part (its product's by default, 0 under warranty) and the service charge (the repair's; both locked, and not sent, without `REPAIR_INVOICES.CHANGE_PRICES`), VAT preview with `lineAmounts`; no discounts. Saves a draft) and `EditRepairInvoicePage.tsx` (drafts only) |
-| `/repair-invoices/:id` | `pages/MoneyDocuments/RepairInvoices/RepairInvoicePage.tsx` (detail: charges with the server's totals, the parts' serials and warranty end, its repair and note; Edit (drafts), Confirm payment / Confirm credit (`.CONFIRM_PAYMENT` / `.CONFIRM_CREDIT`; the one the payment method doesn't allow is disabled, saying why), Undo confirmation (`.UNDO_CONFIRMATION`, back to draft), Finalize (`.FINALIZE`, once confirmed: the job becomes issued), Cancel (`.CANCEL`, reason; a finalized one's repair goes back to completed); the PDF from `RepairInvoiceDocument.tsx`, the tax invoice's layout, DRAFT INVOICE on a draft (the customer's price), lazy-loaded) |
-| `/troubleshoots` | `pages/Troubleshoots/TroubleshootsPage.tsx` (`TROUBLESHOOTS.VIEW`, sidebar section After sales: warranty claims for faulty inverters; DataGrid over the window, Advanced search, branch filter, live (`live.ts`, the `troubleshoot` event)) |
-| `/troubleshoots/create`, `/:id/edit` | `pages/Troubleshoots/CreateTroubleshootPage.tsx` (exports `TroubleshootForm`: the old `troubleShootForm.js` sections. Find the purchase (`InvoiceLookup`: customer, invoice, product and serial), customer (GP picked, or non-GP typed with the email the replacement email goes to), faulty unit, installation, failure (error code typed or picked from `knownErrorCodes` in `types.ts`, LEDs, display, grid, AC and PV voltages), battery and faulty cells, on-site technician and end user, up to 5 installer comments. A check nobody made is saved as null, not "no") and `EditTroubleshootPage.tsx` (until the email is sent, and not while it has a warranty invoice) |
-| `/troubleshoots/:id` | `pages/Troubleshoots/TroubleshootPage.tsx` (detail: `LifecycleBar` (`claimLifecycle` in `types.ts`), the report, customer, last email sent, history; Edit, Delete (in progress only), Cancel (reason), Confirm Replacement (optional manufacturer's reference), Send email (optional, any time from Confirm Replacement on, once; Send email again needs `TROUBLESHOOTS.RESEND_EMAIL`), Set fee (without VAT, or none), WhatsApp message (`whatsAppMessage`, edited then copied); the TS form PDF (`TroubleshootDocument.tsx`) and, once confirmed, the manufacturer's Warranty Replacement PDF (`WarrantyReplacementDocument.tsx`), both printed over the blank forms' pictures in `public/after-sales/`, lazy-loaded. The status rules mirror the server's in `allows`) |
-| `/troubleshoots/:id/email` | `pages/Troubleshoots/TroubleshootEmailPage.tsx` (`TROUBLESHOOTS.SEND_EMAIL`: the replacement email from `GET /troubleshoots/:id/email` (to, CC from Admin → Company settings' after-sales list and the sales manager, subject, body), changed and sent with the acceptance letter; says so plainly when the server has no mail settings) |
-| `/warranty-invoices` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoicesPage.tsx` (`WARRANTY_INVOICES.VIEW`, sidebar section After sales; DataGrid over the window, Advanced search, branch filter, live (`live.ts`, the `warrantyInvoice` event); no Create button: made from its troubleshoot once the replacement is confirmed, emailed or not. Not in `/invoices`) |
-| `/warranty-invoices/create`, `/:id/edit` | `pages/MoneyDocuments/WarrantyInvoices/CreateWarrantyInvoicePage.tsx` (`?troubleshootId=`, the claim's "Create warranty invoice"; exports `WarrantyInvoiceForm`: the claim, customer (a GP claim's own; non-GP picked), the replacement products at 0.00 each with the new unit's warranty (D24: rest of the original, a new full one, another period, none; nothing picked at first; each choice shows its end date or why it can't be had, helpers in `types.ts` mirroring the server's `lineWarranty`), fee with an "Add VAT" tick (preview; both locked without `WARRANTY_INVOICES.CHANGE_FEE`), payment, the two ticks (faulty unit, signed letter). An edit sends lines and fee only when changed, so the server doesn't reprice them) and `EditWarrantyInvoicePage.tsx` (drafts only) |
-| `/warranty-invoices/:id` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoicePage.tsx` (detail: the replacement lines with warranty and scanned units, the fee and the server's totals, the claim, its delivery note; Edit, Scan replacement units, Confirm payment / credit (only with a fee), Undo confirmation, Finalize (a 0.00 one from its draft; every unit scanned), Cancel / Reverse issue (a finalized one, also needs `WARRANTY_INVOICES.REVERSE_ISSUE`: the unit back into stock, the claim back to waiting for its invoice); the PDF from `WarrantyInvoiceDocument.tsx`, the tax invoice's layout, lazy-loaded) |
-| `/warranty-invoices/:id/serials` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoiceSerialsPage.tsx` (mobile-first, TC21: scan the replacement units, as the sales invoice's scan page; `WARRANTY_INVOICES.ADD_SERIALS`) |
-| `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` (one order, by the IR's id: the full `LifecycleBar`, requisition, purchase order, goods received with every delivery, lines with ordered / received, approvals. Read only) |
-| `/reports` | `pages/Reports/ReportPage.tsx` (placeholder) |
-| `/admin` | `pages/Admin/AdminPage.tsx` (each card with its own VIEW: users (`USERS.VIEW`, each with a role and a branch), roles with their managing role (`ROLES.VIEW`), branches (`BranchesCard`, `BRANCHES.VIEW`: create, rename, delete one nobody belongs to and no document was made at, restore; the server gives the code), warehouses (`WarehousesCard`, `WAREHOUSES.VIEW`: create, edit (name, and "Delivery notes need two people": the issuer can't be the verifier; on by default, off for a small warehouse one person runs), delete, restore; Main and Replacement from the server; one holding stock can't be deleted), company settings incl. VAT and the after-sales email copies (`SETTINGS.VIEW`), dropdowns (`DropdownsCard`, `DROPDOWNS.VIEW`), which screens need approval (`ApprovalsCard`, `APPROVALS.VIEW`); create dialogs; Edit only on the users and roles the user manages) |
-| `/admin?section=product-sync` | `pages/ProductSync/ProductSyncCard.tsx` (`ProductSyncCard`, the Admin page's Product sync section, `PRODUCT_SYNC.VIEW`: product changes found in Contentful, one card per change with its field changes and warnings; Pending / History tabs (`?tab=`), SKU search in the top bar (`?sku=`, as the Admin search `?q=` covers the other sections); Check now (`.CHECK`), Sync and Sync all (`.SYNC`). The product page links here as "History from Contentful". Plan: `../GP-ERP-Server/docs/screens/product-sync.md`) |
-| `/admin/users/:id/edit` | `pages/Admin/EditUserPage.tsx` (edit user form; own account: name, email and password only) |
-| `/admin/roles/:id/edit` | `pages/Admin/EditRolePage.tsx` (edit role, its managing role (Super Admin only) and permissions (only those the user may give); read-only for the system role and roles outside the user's branch) |
+| `/` | `pages/Dashboard/DashboardPage.tsx` |
+| `/login` | `pages/Login/LoginPage.tsx` |
+| `/products` | `pages/Products/ProductsPage.tsx` |
+| `/products/create` | `pages/Products/CreateProductPage.tsx` |
+| `/products/:id` | `pages/Products/ProductPage.tsx` |
+| `/products/:id/edit` | `pages/Products/EditProductPage.tsx` |
+| `/products/accessories` | `pages/Accessories/AccessoriesPage.tsx` |
+| `/serial-items` | `pages/SerialItems/SerialItemsPage.tsx` |
+| `/serial-items/:id` | `pages/SerialItems/SerialItemPage.tsx` |
+| `/products/categories` | `pages/Categories/CategoriesPage.tsx` |
+| `/customers` | `pages/Customers/CustomersPage.tsx` |
+| `/customers/create` | `pages/Customers/CreateCustomerPage.tsx` |
+| `/customers/:id` | `pages/Customers/CustomerPage.tsx` |
+| `/customers/:id/edit` | `pages/Customers/EditCustomerPage.tsx` |
+| `/suppliers` | `pages/Suppliers/SuppliersPage.tsx` |
+| `/suppliers/create` | `pages/Suppliers/CreateSupplierPage.tsx` |
+| `/suppliers/:id` | `pages/Suppliers/SupplierPage.tsx` |
+| `/suppliers/:id/edit` | `pages/Suppliers/EditSupplierPage.tsx` |
+| `/quotations` | `pages/MoneyDocuments/Quotations/QuotationsPage.tsx` |
+| `/quotations/create` | `pages/MoneyDocuments/Quotations/CreateQuotationPage.tsx`, `pages/Products/ProductPicker.tsx` |
+| `/quotations/:id` | `pages/MoneyDocuments/Quotations/QuotationPage.tsx` |
+| `/quotations/:id/edit` | `pages/MoneyDocuments/Quotations/EditQuotationPage.tsx` |
+| `/invoices` | `pages/MoneyDocuments/Invoices/InvoicesPage.tsx` |
+| `/invoices/create` | `pages/MoneyDocuments/Invoices/CreateInvoicePage.tsx` |
+| `/invoices/:id` | `pages/MoneyDocuments/Invoices/InvoicePage.tsx` |
+| `/invoices/:id/serials` | `pages/MoneyDocuments/Invoices/InvoiceSerialsPage.tsx` |
+| `/invoices/:id/edit` | `pages/MoneyDocuments/Invoices/EditInvoicePage.tsx` |
+| `/delivery-notes` | `pages/DeliveryNotes/DeliveryNotesPage.tsx` |
+| `/delivery-notes/:id` | `pages/DeliveryNotes/DeliveryNotePage.tsx` |
+| `/sales-overview` | `pages/SalesOverview/SalesOverviewPage.tsx` |
+| `/sales-overview/:id` | `pages/SalesOverview/SalesOrderPage.tsx` |
+| `/internal-requisitions` | `pages/InternalRequisitions/InternalRequisitionsPage.tsx` |
+| `/internal-requisitions/create` | `pages/InternalRequisitions/CreateInternalRequisitionPage.tsx`, `pages/Products/ProductPicker.tsx` |
+| `/internal-requisitions/:id` | `pages/InternalRequisitions/InternalRequisitionPage.tsx` |
+| `/internal-requisitions/:id/edit` | `pages/InternalRequisitions/EditInternalRequisitionPage.tsx` |
+| `/purchase-orders` | `pages/MoneyDocuments/PurchaseOrders/PurchaseOrdersPage.tsx` |
+| `/purchase-orders/create` | `pages/MoneyDocuments/PurchaseOrders/CreatePurchaseOrderPage.tsx` |
+| `/purchase-orders/:id` | `pages/MoneyDocuments/PurchaseOrders/PurchaseOrderPage.tsx` |
+| `/purchase-orders/:id/edit` | `pages/MoneyDocuments/PurchaseOrders/EditPurchaseOrderPage.tsx` |
+| `/goods-received-notes` | `pages/GoodsReceivedNotes/GoodsReceivedNotesPage.tsx` |
+| `/goods-received-notes/create` | `pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage.tsx` |
+| `/goods-received-notes/:id` | `pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx` |
+| `/goods-received-notes/:id/serials` | `pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage.tsx` |
+| `/purchase-overview` | `pages/PurchaseOverview/PurchaseOverviewPage.tsx` |
+| `/stock-transfers` | `pages/StockTransfers/StockTransfersPage.tsx` |
+| `/stock-transfers/create` | `pages/StockTransfers/CreateStockTransferPage.tsx` |
+| `/stock-transfers/:id` | `pages/StockTransfers/StockTransferPage.tsx` |
+| `/stock-transfers/:id/edit` | `pages/StockTransfers/EditStockTransferPage.tsx` |
+| `/stock-transfers/:id/send`, `/:id/receive` | `pages/StockTransfers/StockTransferShipmentPage.tsx` |
+| `/repair-received-notes` | `pages/RepairReceivedNotes/RepairReceivedNotesPage.tsx` |
+| `/repair-received-notes/create`, `/:id/edit` | `pages/RepairReceivedNotes/CreateRepairReceivedNotePage.tsx` |
+| `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` |
+| `/repairs` | `pages/Repairs/RepairsPage.tsx` |
+| `/repairs/create`, `/:id/edit` | `pages/Repairs/CreateRepairPage.tsx` |
+| `/repairs/:id` | `pages/Repairs/RepairPage.tsx` |
+| `/repair-invoices` | `pages/MoneyDocuments/RepairInvoices/RepairInvoicesPage.tsx` |
+| `/repair-invoices/create`, `/:id/edit` | `pages/MoneyDocuments/RepairInvoices/CreateRepairInvoicePage.tsx` |
+| `/repair-invoices/:id` | `pages/MoneyDocuments/RepairInvoices/RepairInvoicePage.tsx` |
+| `/troubleshoots` | `pages/Troubleshoots/TroubleshootsPage.tsx` |
+| `/troubleshoots/create`, `/:id/edit` | `pages/Troubleshoots/CreateTroubleshootPage.tsx` |
+| `/troubleshoots/:id` | `pages/Troubleshoots/TroubleshootPage.tsx` |
+| `/troubleshoots/:id/email` | `pages/Troubleshoots/TroubleshootEmailPage.tsx` |
+| `/warranty-invoices` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoicesPage.tsx` |
+| `/warranty-invoices/create`, `/:id/edit` | `pages/MoneyDocuments/WarrantyInvoices/CreateWarrantyInvoicePage.tsx` |
+| `/warranty-invoices/:id` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoicePage.tsx` |
+| `/warranty-invoices/:id/serials` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoiceSerialsPage.tsx` |
+| `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` |
+| `/reports` | `pages/Reports/ReportPage.tsx` |
+| `/admin` | `pages/Admin/AdminPage.tsx` |
+| `/admin?section=product-sync` | `pages/ProductSync/ProductSyncCard.tsx` |
+| `/admin/users/:id/edit` | `pages/Admin/EditUserPage.tsx` |
+| `/admin/roles/:id/edit` | `pages/Admin/EditRolePage.tsx` |
 | any other URL | `NotFoundPage` from `components/StatusView.tsx` |
 
 Backend: `GP-ERP-Server` (API docs at http://localhost:3000/docs). Set `VITE_API_URL=http://localhost:3000/api/v1` in `.env`.
@@ -477,21 +389,14 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 
 ## Not built yet
 
-**Done: branches, warehouses, stock transfers and the new document numbers** (2026-12-05), from
-`../GP-ERP-Server/docs/plans/warehouses.md` (both repos): its §2 holds the owner's decisions and §8 the work log.
-Anything about stock, branches or numbering follows that plan.
+- Delivery notes: "Delivered", dispatch date and delivery method (the PDF prints them empty).
+- The old system's serial-number data import.
+- Tests, role delete (the API has none), a user deactivate button (set Status to Inactive on the edit page).
 
-**After sales is built up to issuing a warranty replacement** (the plan's steps 1 to 10), with its guards (step 12, D27: permission keys a screen checks with `can(…)` to lock a field or hide a button, the server refusing too: `REPAIRS.NO_CHARGE`, `REPAIR_INVOICES.CHANGE_PRICES`, `WARRANTY_INVOICES.CHANGE_FEE`, `REPAIR_RECEIVED_NOTES.CANCEL_COMPLETED`, `WARRANTY_INVOICES.REVERSE_ISSUE`, `TROUBLESHOOTS.RESEND_EMAIL`): repair received notes, repairs,
-repair invoices, troubleshoots (warranty claims) and their warranty invoices (sidebar section After sales). A claim's or
-repair's invoice has its own page; `/invoices/:id` sends a link that knows only an invoice's id there (the server answers
-409 `WARRANTY_INVOICE` / `REPAIR_INVOICE`), and a delivery note links its invoice by `invoice.warrantyClaimId`. The note is the head
-of its repair job (plan D20): its status follows the repair (`repairCreated`, `repairCompleted`) and its invoice
-(`issued` once finalized, D22), and Cancel / Reopen (`REPAIR_RECEIVED_NOTES.CANCEL` / `.REOPEN`) act on the whole job
-(not once issued, nor while the repair has a draft invoice). They are planned in `../GP-ERP-Server/docs/plans/after-sales.md`
-(repairs and warranty replacements). Sales quotations and invoices are sales only (its step 11): the invoice's type,
-charge and references (`InvoiceType`, `fieldsOfType` in `pages/MoneyDocuments/Invoices/types.ts`) are only for repair and warranty
-claims' invoices and imported old ones. Serial numbers are built (`../GP-ERP-Server/docs/plans/serial-numbers.md`, its §C: stock is counted, serials are optional at the GRN and recorded at sale; the old data import is still to come). Delivery notes exist up to issuing, with their PDF (customer and warehouse copy, `DeliveryNoteDocument.tsx`); "Delivered", dispatch date and delivery method aren't built yet (the PDF prints them empty).
+Plans for stock, branches and numbering: `../GP-ERP-Server/docs/plans/warehouses.md`; after sales:
+`after-sales.md`; serial numbers: `serial-numbers.md` (same folder). Quotations and invoices are sales only; repairs and
+warranty claims have their own invoices and pages.
 
-No tests, no role delete (the API has none), no user deactivate button (set Status to Inactive on the edit page). Permissions are defined in the backend code, not created from the UI. Create pages are always `/<feature>/create`.
+## Roles and branches
 
 The system role (Super Admin, `Role.isSystem`, `useMe().data.isSuperAdmin`): one role, one user, at the top. The server gives it every permission, and nobody can change it or give it to a user. Every other role has a managing role (`parentRoleId`); an admin manages the roles below their own role and the users in them (`canManage` on each role and user from the API), can give only permissions their own role has, and never Settings, Dropdowns, Approvals or Branches (`superAdminOnly` from `GET /permissions`; only the Super Admin gives those). Every user belongs to one branch (`useMe().data.branch`, shown in the profile menu; picked on the user forms from `useBranches()` in `pages/Admin/api.ts`, which any user may read). Every document (quotation, invoice, delivery note, IR, PO, GRN, and the sales and procurement orders) carries `branchId`, set by the server from its creator; its detail page shows the name with `useBranchName(branchId)` (`pages/Admin/api.ts`). Everyone can change their own name, email and password, not their own role, branch or status. The Admin link shows with any of `adminPermissions` (`app/layout/navigation.ts`); each card needs its own VIEW. The server's errors (`SYSTEM_ROLE`, `OUTSIDE_BRANCH`, `NOT_GRANTABLE`, `PARENT_CHANGE`, `OWN_ACCOUNT`, `SUPER_ADMIN_USER`) reach the user as toasts with its message.

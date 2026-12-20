@@ -4,10 +4,10 @@ import {
   CheckIcon,
   PencilIcon,
   Undo2Icon,
-  type LucideIcon,
 } from "lucide-react"
 import { type ReactNode } from "react"
 import { useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -32,6 +32,7 @@ import {
   useRepairInvoice,
   useUndoRepairInvoiceConfirmation,
 } from "./api"
+import { ConfirmAction } from "./ConfirmAction"
 import { amountInWords, ssclNote, supplier } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
@@ -224,7 +225,7 @@ export function RepairInvoicePage() {
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-5 p-5 text-sm sm:p-8">
-            <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+            <img src="/invoice-logo.png" alt={company.name} className="w-56 sm:w-72" />
             <h2 className="text-center text-base font-semibold tracking-widest">{isDraft ? "DRAFT INVOICE" : "TAX INVOICE"}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <Box>
@@ -427,44 +428,6 @@ export function RepairInvoicePage() {
       </Card>
     </div>
   )
-}
-
-// A confirmation the payment method doesn't allow is shown disabled, saying why, instead of failing on the server. Also
-// used by the warranty invoice page.
-export function ConfirmAction({
-  icon,
-
-  label,
-
-  blocker,
-
-  title,
-
-  description,
-
-  pending,
-
-  onConfirm,
-}: {
-
-  icon: LucideIcon
-
-  label: string
-
-  blocker: string | null
-
-  title: string
-
-  description: string
-
-  pending: boolean
-
-  onConfirm: (close: () => void) => void
-}) {
-
-  if (blocker) return <TopBarButton icon={icon} label={label} disabled title={blocker} />
-
-  return <ConfirmButton icon={icon} label={label} primary title={title} description={description} pending={pending} onConfirm={onConfirm} />
 }
 
 // One bordered box of the sheet, as the printed invoice draws them.

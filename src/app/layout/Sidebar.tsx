@@ -2,6 +2,7 @@ import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
 import { Fragment } from "react"
 import { NavLink } from "react-router-dom"
 
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { appPages, canOpen } from "@/app/layout/navigation"
 import { cn } from "@/lib/utils"
@@ -24,12 +25,12 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {/* Icons-only shows just the left (panel) part of the logo. Dark mode has its own logo, readable on dark. */}
         <img
           src="/logo.webp"
-          alt="Gunda Power"
+          alt={company.name}
           className={cn("h-9 w-9 object-cover object-left dark:hidden", !collapsed && "md:h-10 md:w-auto md:object-contain")}
         />
         <img
           src="/logo-dark.png"
-          alt="Gunda Power"
+          alt={company.name}
           className={cn("hidden h-9 w-9 object-cover object-left dark:block", !collapsed && "md:h-10 md:w-auto md:object-contain")}
         />
       </div>

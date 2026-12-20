@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -316,13 +317,13 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                    184, Buthgamuwa Road
+                    {company.street}
                     <br />
-                    Rajagiriya, Sri Lanka
+                    {company.city}, {company.country}
                     <br />
-                    0112 805 005 / 0761 399 060
+                    {company.phones}
                   </address>
                 </div>
                 <div className="w-full sm:w-80">

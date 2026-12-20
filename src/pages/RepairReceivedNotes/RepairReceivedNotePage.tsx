@@ -1,6 +1,7 @@
 import { BanIcon, HammerIcon, PencilIcon, RotateCcwIcon, WrenchIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -14,7 +15,6 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/components/ReasonButton"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { useCancelRepairReceivedNote, useConfirmRepair, useRepairReceivedNote, useReopenRepairReceivedNote } from "./api"
 import { JobHistoryCard } from "./JobHistoryCard"
@@ -170,9 +170,9 @@ export function RepairReceivedNotePage() {
                 and who brought it in on the right. */}
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+                <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
                 <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  {company.map((line) => (
+                  {company.purchasingLetterhead.map((line) => (
                     <span key={line} className="block">
                       {line}
                     </span>

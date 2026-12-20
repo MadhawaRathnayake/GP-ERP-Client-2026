@@ -5,6 +5,7 @@ import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -22,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { InvoiceLookup } from "@/pages/MoneyDocuments/Invoices/InvoiceFinder"
 import type { InvoicePick } from "@/pages/MoneyDocuments/Invoices/types"
@@ -439,9 +439,9 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
               {/* Letterhead: the logo and company on the left, the note's details on the right, as on the printed note. */}
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                    {company.map((line) => (
+                    {company.purchasingLetterhead.map((line) => (
                       <span key={line} className="block">
                         {line}
                       </span>
@@ -537,7 +537,7 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                     </p>
                     <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
                       {[
-                        { label: "Gunda Power sale", value: false },
+                        { label: `${company.name} sale`, value: false },
                         { label: "Bought elsewhere", value: true },
                       ].map((option) => (
                         <button
@@ -656,7 +656,7 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
                   Add another item
                 </button>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  A serial Gunda Power sold must be one of the purchase found above; it is linked to its unit when saved, which sets the product.
+                  A serial {company.name} sold must be one of the purchase found above; it is linked to its unit when saved, which sets the product.
                 </p>
                 <ProductPickerDialog
                   open={productFor !== null}
@@ -697,31 +697,19 @@ export function RepairReceivedNoteForm({ title, submitLabel, back, pending, note
 
 function TextField({
   form,
-
   name,
-
   label,
-
   required,
-
   placeholder,
-
   inputMode,
 }: {
-
   form: UseFormReturn<NoteValues>
-
   name: TextName
-
   label: string
-
   required?: boolean
-
   placeholder: string
-
   inputMode?: "tel" | "email"
 }) {
-
   return (
     <FormField
       control={form.control}

@@ -3,6 +3,7 @@ import { CheckIcon, ListChecksIcon, SaveIcon } from "lucide-react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useMe } from "@/app/auth"
 import { useAddressCountry } from "@/app/countries"
 import { useSettings } from "@/app/settings"
@@ -20,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
-import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
+import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useSuppliers } from "@/pages/Suppliers/api"
 import { useAddDelivery, useCreateGoodsReceivedNote, useOrderReceipt } from "./api"
@@ -233,9 +234,9 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
               {/* Letterhead: the logo and company on the left, the GRN's details on the right. */}
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                    {company.map((line) => (
+                    {company.purchasingLetterhead.map((line) => (
                       <span key={line} className="block">
                         {line}
                       </span>

@@ -1,5 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
+import { company } from "@/app/company"
 import type { RepairReceivedNote } from "@/pages/RepairReceivedNotes/types"
 import { repairCustomerName, type Repair } from "./types"
 
@@ -40,7 +40,7 @@ export function RepairDocument({ repair, note }: { repair: Repair; note: RepairR
           <View style={styles.header}>
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
-              {company.map((line) => (
+              {company.purchasingLetterhead.map((line) => (
                 <Text key={line}>{line}</Text>
               ))}
             </View>

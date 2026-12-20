@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useMe } from "@/app/auth"
 import { useAddressCountry } from "@/app/countries"
 import { useFormat, useSettings } from "@/app/settings"
@@ -228,7 +229,7 @@ export function InternalRequisitionForm({ title, submitLabel, pending, requisiti
             <div className="flex flex-col gap-7 p-5 text-sm sm:p-8">
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="w-full max-w-md space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <FormField
                     control={form.control}
                     name="supplierId"

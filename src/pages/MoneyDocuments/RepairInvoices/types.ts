@@ -1,3 +1,4 @@
+import { company } from "@/app/company"
 import type { InvoiceCustomer, InvoiceItem, InvoiceStatus, PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
 import type { RepairReceivedNoteStatus } from "@/pages/RepairReceivedNotes/types"
 import type { RepairStatus } from "@/pages/Repairs/types"
@@ -119,19 +120,17 @@ export interface NewRepairInvoice extends RepairInvoiceFields {
 
 export type RepairInvoiceUpdate = Partial<RepairInvoiceFields> & { id: number }
 
-// Company details on the printed repair invoice (RepairInvoiceDocument.tsx) and its page, as hard-coded in the old
-// system.
+// The company's details (app/company.ts) as the printed repair invoice (RepairInvoiceDocument.tsx) and its page lay them out.
 export const supplier = {
-  tin: "101171507",
-  name: "Gunda Power (Pvt) Ltd",
-  address: "No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  email: "info@gundapower.com",
-  placeOfSupply: "Buthgamuwa Road, Mahaniyara Junction",
+  tin: company.tin,
+  name: company.legalName,
+  address: `${company.street}, ${company.city}, ${company.country}`,
+  tel: company.phones,
+  email: company.email,
+  placeOfSupply: company.placeOfSupply,
 }
 
-export const ssclNote =
-  "* Social Security Contribution Levy (SSCL) imposed with effective from October 01, 2022, at the rate of 2.5% is included in the price."
+export const ssclNote = company.priceTaxNote
 
 const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
 const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]

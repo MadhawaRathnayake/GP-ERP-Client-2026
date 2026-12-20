@@ -1,6 +1,7 @@
 import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon } from "lucide-react"
 import { Fragment, type ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -17,9 +18,9 @@ import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
-import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNotesPage"
+import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNoteStatus"
 import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
-import { InvoiceProgress, InvoiceStatusLabel } from "./InvoicesPage"
+import { InvoiceProgress, InvoiceStatusLabel } from "./InvoiceStatus"
 import {
   fieldsOfType,
   invoiceNumberOf,
@@ -42,14 +43,14 @@ const glassEdgeClass =
 // The error code /invoices/:id answers for an invoice that lives on another page, and that page.
 const ownPages: Partial<Record<string, string>> = { REPAIR_INVOICE: "/repair-invoices", WARRANTY_INVOICE: "/warranty-invoices" }
 
-// Company details, as hard-coded in the old system; the same as on the quotation page (QuotationPage.tsx).
+// The company's details (app/company.ts), as this document lays them out.
 const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  vatRegistration: "VAT Registration No: 101171507-7000",
-  tin: "TIN No: 101171507",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  web: "info@gundapower.com / www.gundapower.com",
+  address: company.street,
+  city: `${company.city}, ${company.country}`,
+  vatRegistration: `VAT Registration No: ${company.vatNumber}`,
+  tin: `TIN No: ${company.tin}`,
+  tel: company.phones,
+  web: `${company.email} / ${company.website}`,
 }
 
 // VAT applies from 8 January 2024, as in the old system.
@@ -243,7 +244,7 @@ export function InvoicePage() {
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
             {/* Letterhead: the logo, the company on the left, the invoice's details on the right. */}
-            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="space-y-5">
                 <address className="text-xs leading-relaxed not-italic text-muted-foreground">

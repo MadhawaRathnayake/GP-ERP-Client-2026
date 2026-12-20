@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
@@ -29,7 +30,7 @@ import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useSuppliers } from "@/pages/Suppliers/api"
 import { SupplierPicker } from "@/pages/Suppliers/SupplierPicker"
 import { useCreatePurchaseOrder } from "./api"
-import { company, deliverTo, type PurchaseOrder, type PurchaseOrderFields } from "./types"
+import { deliverTo, type PurchaseOrder, type PurchaseOrderFields } from "./types"
 
 // The preview sums of lines.ts, with the unit price typed on the line.
 const amountsOf = (line: Pick<LineValues, "quantity" | "unitPrice" | "discount" | "discountType">, vatRate: number) =>
@@ -295,9 +296,9 @@ export function PurchaseOrderForm({ title, submitLabel, pending, requisition, or
               {/* Letterhead: the logo and company on the left, the order's details on the right. */}
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                    {company.map((line) => (
+                    {company.purchasingLetterhead.map((line) => (
                       <span key={line} className="block">
                         {line}
                       </span>

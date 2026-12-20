@@ -1,6 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { company } from "@/app/company"
 import { formatDateTime } from "@/pages/InternalRequisitions/types"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { RepairReceivedNote } from "./types"
 
 // The printed repair received note the customer gets for their item: the old system's layout
@@ -32,7 +32,7 @@ export function RepairReceivedNoteDocument({ note }: { note: RepairReceivedNote 
           <View style={styles.header}>
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
-              {company.map((line) => (
+              {company.purchasingLetterhead.map((line) => (
                 <Text key={line}>{line}</Text>
               ))}
             </View>

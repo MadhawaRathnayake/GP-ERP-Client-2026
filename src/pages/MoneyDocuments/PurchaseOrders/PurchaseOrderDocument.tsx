@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { company } from "@/app/company"
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
-import { company, deliverTo, type PurchaseOrder, type PurchaseOrderItem } from "./types"
+import { deliverTo, type PurchaseOrder, type PurchaseOrderItem } from "./types"
 
 // The printed purchase order, ported point for point from the old system's (GP-System-Client/src/components/
 // purchaseOrders/poPdfGenerator.js), so it looks the same to suppliers. Keep the layout, styles and wording as they are
@@ -45,7 +46,7 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
             {/* The old letterhead logo, from public/. */}
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
-              {company.map((line) => (
+              {company.purchasingLetterhead.map((line) => (
                 <Text key={line}>{line}</Text>
               ))}
             </View>
@@ -161,7 +162,7 @@ export function PurchaseOrderDocument({ order, countryName }: { order: PurchaseO
         <View style={styles.footer}>
           <Text>If you have any questions on the Purchase Order, please contact</Text>
           <Text>
-            Gunda Power (Pvt) Ltd. Phone # +94 761399060 / +94 777275628 / +94 112 872 395 , email: info@gundapower.com
+            {company.legalName}. Phone # {company.purchaseOrderPhones} , email: {company.email}
           </Text>
         </View>
         {/* Page Number */}

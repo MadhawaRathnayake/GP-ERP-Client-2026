@@ -1,5 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 import { localDay, type Troubleshoot } from "./types"
+import { company } from "@/app/company"
 
 // The manufacturer's "Request for Warranty Replacement" (the old system's warrantyReplacementPDF.js), sent once the
 // replacement is approved. Each value is printed over the blank form's picture (public/after-sales/warranty-form-*.png)
@@ -25,7 +26,7 @@ export function WarrantyReplacementDocument({ troubleshoot: ts, contact }: Warra
           <At top={303} left={285}>{ts.installerName}</At>
           <At top={303} left={630}>{ts.country}</At>
           <At top={303} left={905}>{ts.city}</At>
-          <At top={330} left={330}>{ts.oldInvoiceNumber && `Sold by Gunda Power – Invoice No – ${ts.oldInvoiceNumber}`}</At>
+          <At top={330} left={330}>{ts.oldInvoiceNumber && `Sold by ${company.name} – Invoice No – ${ts.oldInvoiceNumber}`}</At>
           <At top={403} left={275} small>{ts.model}</At>
           <At top={403} left={580}>{ts.serialNumber}</At>
           <At top={403} left={940}>{ts.installationDate}</At>

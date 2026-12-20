@@ -4,6 +4,7 @@ import { useMemo, type BaseSyntheticEvent, type ReactNode } from "react"
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useCan, useMe } from "@/app/auth"
 import { useSettings } from "@/app/settings"
 import { PageLoader } from "@/components/PageLoader"
@@ -402,7 +403,7 @@ function InvoiceSheet({
       <Card className={glassCardClass}>
         <div className={glassEdgeClass} />
         <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
-          <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+          <img src="/invoice-logo.png" alt={company.name} className="w-56 sm:w-72" />
           <h2 className="text-center text-base font-semibold tracking-widest">DRAFT INVOICE</h2>
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <SheetRow label="Date of Invoice" boxed>
@@ -414,11 +415,11 @@ function InvoiceSheet({
           </div>
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <div className="space-y-0.5 leading-relaxed rounded-md border border-foreground/60 p-3">
-              <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: 101171507</p>
-              <p className="font-semibold">Gunda Power (Pvt) Ltd</p>
-              <p>No.184, Buthgamuwa Road, Rajagiriya, Sri Lanka</p>
-              <p>0112 805 005 / 0761 399 060 / 0761 399 063</p>
-              <p>info@gundapower.com</p>
+              <p className="mb-2 text-xs text-muted-foreground">Supplier’s TIN: {company.tin}</p>
+              <p className="font-semibold">{company.legalName}</p>
+              <p>{company.street}, {company.city}, {company.country}</p>
+              <p>{company.phones}</p>
+              <p>{company.email}</p>
             </div>
             {header ? (
               <div className="space-y-2 rounded-md border border-foreground/60 p-3">
@@ -472,7 +473,7 @@ function InvoiceSheet({
                 )}
               />
             </SheetRow>
-            <SheetRow label="Place of Supply" boxed>Buthgamuwa Road, Mahaniyara Junction</SheetRow>
+            <SheetRow label="Place of Supply" boxed>{company.placeOfSupply}</SheetRow>
           </div>
           <div className="space-y-3 rounded-md border border-foreground/60 p-3">
             <p className="font-medium">Additional Information</p>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch, type Control } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { FormSection, RequiredMark } from "@/components/FormSection"
@@ -340,7 +341,7 @@ export function WarrantyInvoiceForm({ title, submitLabel, back, pending, claim, 
             </div>
             <div className="space-y-1 text-sm">
               <p className="text-muted-foreground">Sold on</p>
-              <p>{claim.oldInvoiceNumber ? `${claim.oldInvoiceNumber}${claim.soldOn ? `, ${format.date(claim.soldOn)}` : ""}` : "Not sold by Gunda Power"}</p>
+              <p>{claim.oldInvoiceNumber ? `${claim.oldInvoiceNumber}${claim.soldOn ? `, ${format.date(claim.soldOn)}` : ""}` : `Not sold by ${company.name}`}</p>
             </div>
             <div className="space-y-1 text-sm">
               <p className="text-muted-foreground">Its warranty ends</p>

@@ -1,3 +1,4 @@
+import { company } from "@/app/company"
 import type { InvoiceCustomer, InvoiceItem, InvoiceSerialPick, InvoiceStatus, PaymentMethod, WarrantyChoice } from "@/pages/MoneyDocuments/Invoices/types"
 import type { TroubleshootStatus } from "@/pages/Troubleshoots/types"
 
@@ -162,7 +163,7 @@ export interface WarrantyFacts {
 
 export function unavailableBecause(choice: WarrantyChoice, facts: WarrantyFacts, formatDate: (day: string) => string): string | null {
   if (choice === "rest") {
-    if (facts.faultyEndsAt === null) return "No Gunda Power sale with a warranty for this unit"
+    if (facts.faultyEndsAt === null) return `No ${company.name} sale with a warranty for this unit`
     // Still offered on its last day, as the server does.
     if (facts.faultyEndsAt < facts.today) return `Ended on ${formatDate(facts.faultyEndsAt)}`
   }

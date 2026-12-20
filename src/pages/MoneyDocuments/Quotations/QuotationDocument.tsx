@@ -1,5 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 import { type DocumentCustomer, type Quotation } from "./types"
+import { company } from "@/app/company"
 
 // The printed quotation, ported point for point from the old system's PDF (GP-System-Client/src/components/
 // pdfGenerator.js, document "quotation"), so it looks the same to customers. Keep the layout, styles and wording as
@@ -9,14 +10,14 @@ import { type DocumentCustomer, type Quotation } from "./types"
 // old hard-coded "Suntree DC & AC cables" warranty line. A service quotation prints the old service layout: the
 // received-items table (# / SKU / Model / Category / Serial Number) and a Service Charge / VAT / Total summary. The items
 // come from the repair received note, and the Repairs module isn't built yet, so for now only the table's header prints.
-// Company details, as hard-coded in the old system (the quotation page shows them too).
+// The company's details (app/company.ts), as this document lays them out.
 const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  vatRegistration: "VAT Registration No: 101171507-7000",
-  tin: "TIN No: 101171507",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  web: "info@gundapower.com / www.gundapower.com",
+  address: company.street,
+  city: `${company.city}, ${company.country}`,
+  vatRegistration: `VAT Registration No: ${company.vatNumber}`,
+  tin: `TIN No: ${company.tin}`,
+  tel: company.phones,
+  web: `${company.email} / ${company.website}`,
 }
 
 // VAT applies to quotations dated from 8 January 2024, as in the old system.
@@ -24,31 +25,26 @@ const VAT_FROM = "2024-01-08"
 
 const warrantyTerms = [
   "* Invoice / Warranty card must be produced for warranty claims.",
-  "* For warranty claims, contact Gunda Power (Pvt) Ltd on 0777 275 626 / 0112872395",
+  `* For warranty claims, contact ${company.legalName} on ${company.warrantyPhones}`,
   "* Good sold are not refundable / returned or exchangeable under any circumstances.",
   "* Wear and tear on wiring, scratches, stains, etc..that do not affect the function of goods, wiring & other accessories on equipment cannot be claimed under warranty.",
-  "* Natural perils, misuse of equipment, burnt marks, repairs made by 3rd party other than Gunda Power (Pvt) Ltd. and any tampering or misuse of equipment renders the warranty void.",
-  '* Installers and End Consumers are advised to insure the Solar System under "General Insurance Policy", as under no circumstances will Gunda Power (Pvt) Ltd be liable for consequential, special, direct/indirect, incidental, punitive damages, losses or expenses occurred in any such situations.',
-  "* Anyone installing batteries that are not compatible with Solis will take the risk of warranty not being honored by the manufacturer company. Similarly we Gunda Power will also not issue replacements if Manufacturer does not advice us to offer this.",
+  `* Natural perils, misuse of equipment, burnt marks, repairs made by 3rd party other than ${company.legalName}. and any tampering or misuse of equipment renders the warranty void.`,
+  `* Installers and End Consumers are advised to insure the Solar System under "General Insurance Policy", as under no circumstances will ${company.legalName} be liable for consequential, special, direct/indirect, incidental, punitive damages, losses or expenses occurred in any such situations.`,
+  `* Anyone installing batteries that are not compatible with Solis will take the risk of warranty not being honored by the manufacturer company. Similarly we ${company.name} will also not issue replacements if Manufacturer does not advice us to offer this.`,
 ]
 
 const paymentTerms = [
   "* This quotation is only valid for 3 days.",
-  "* Cheques should be made payable to - Gunda Power (Pvt) Ltd",
-  "* Forward scanned copy of direct bank deposit slip to : info@gundapower.com",
-  "* For any querries contact our Accountnatnt on email - info@gundapower.com",
+  `* Cheques should be made payable to - ${company.legalName}`,
+  `* Forward scanned copy of direct bank deposit slip to : ${company.email}`,
+  `* For any querries contact our Accountnatnt on email - ${company.email}`,
   "* Delayed / Overdue payment will be subject to 3% per month on outstanding balances",
   "* Price on items may change according to International Foreign Currency Exchange Rates",
 ]
 
-const bankAccounts = [
-  "* Gunda Power (Pvt) Ltd. - Pan Asia Banking Corporation PLC - Borella Branch -103111002175",
-  "* Gunda Power (Pvt) Ltd. - Bank of Ceylon - Rajagiriya Branch - 0085933705",
-  "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
-  "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
-]
-
-const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
+const bankLines = company.bankAccounts.map((account) => `* ${company.legalName}. - ${account}`)
+const bankAccounts = bankLines.slice(0, -1)
+const lastBankAccount = bankLines.at(-1)
 
 // 1234.5 → "1,234.50"
 const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
@@ -246,7 +242,7 @@ export function QuotationDocument({ quotation, countryName }: { quotation: Quota
                 * Stock will be reserved on a *first-come, first-served basis* upon receipt of the *full payment*.
               </Text>
               <Text style={styles.notesText}>
-                * Once the payment is received and confirmed by Gunda Power, the stock will be officially reserved for
+                * Once the payment is received and confirmed by {company.name}, the stock will be officially reserved for
                 your order.
               </Text>
             </View>

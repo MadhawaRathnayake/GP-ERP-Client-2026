@@ -5,6 +5,7 @@ import { useFieldArray, useForm, useWatch, type UseFormReturn } from "react-hook
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useFormat } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -110,7 +111,7 @@ function emptyValues(): TroubleshootValues {
     installationDate: "",
     installerName: "",
     // The server's default too: Gunda Power distributes what it sells.
-    distributorName: "Gunda Power (Private) Limited",
+    distributorName: company.distributorName,
     country: "Sri Lanka",
     city: "",
     gridStandard: "",
@@ -490,7 +491,7 @@ export function TroubleshootForm({ title, submitLabel, back, pending, troublesho
                 </p>
                 <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Where it was bought">
                   {[
-                    { label: "Gunda Power sale", value: false },
+                    { label: `${company.name} sale`, value: false },
                     { label: "Bought elsewhere", value: true },
                   ].map((option) => (
                     <button
@@ -560,7 +561,7 @@ export function TroubleshootForm({ title, submitLabel, back, pending, troublesho
                     TROUBLESHOOTING PROCEDURES{" "}
                     <span className="font-normal text-muted-foreground">/ {troubleshoot?.troubleshootNumber ?? "number given when saved"}</span>
                   </h2>
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+                  <img src="/document-logo.png" alt={company.name} className="w-32" />
                 </div>
                 <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
                   <Box label="1.0 Report Date" required>

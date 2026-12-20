@@ -1,6 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { company } from "@/app/company"
 import { formatDateTime } from "@/pages/InternalRequisitions/types"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { statusLabels, type StockTransfer } from "./types"
 
 // The printed stock transfer, which travels with the goods. New (the old system had none), so it follows the printed
@@ -30,7 +30,7 @@ export function StockTransferDocument({ transfer, from, to, branch }: { transfer
             {/* The letterhead logo, from public/. */}
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
-              {company.map((line) => (
+              {company.purchasingLetterhead.map((line) => (
                 <Text key={line}>{line}</Text>
               ))}
             </View>

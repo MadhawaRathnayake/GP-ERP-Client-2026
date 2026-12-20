@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useCan, useMe } from "@/app/auth"
 import { useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -26,7 +27,6 @@ import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductP
 import type { ProductRow } from "@/pages/Products/types"
 import { cn } from "@/lib/utils"
 import { fillable, optionalAmount, plainAmount, withCommas } from "@/pages/MoneyDocuments/lineForm"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { useRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { canCreateRepair, customerNameOf } from "@/pages/RepairReceivedNotes/types"
 import { useCreateRepair, useRepairTechnicians } from "./api"
@@ -315,9 +315,9 @@ export function RepairForm({ title, submitLabel, back, pending, note, repair, su
               {/* Letterhead: the logo and company on the left, the report's details on the right, as on the printed report. */}
               <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
                 <div className="space-y-4">
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-56" />
+                  <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-56" />
                   <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                    {company.map((line) => (
+                    {company.purchasingLetterhead.map((line) => (
                       <span key={line} className="block">
                         {line}
                       </span>

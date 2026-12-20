@@ -1,6 +1,7 @@
 import { ArrowLeftRightIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -28,7 +29,7 @@ import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/MoneyDocuments/Invoices/types"
 import { useDeliveryNote, useItemIssuers, useItemVerifiers, useSetItemIssuer, useSetItemVerifier } from "./api"
-import { DeliveryNoteProgress, DeliveryNoteStatusLabel } from "./DeliveryNotesPage"
+import { DeliveryNoteProgress, DeliveryNoteStatusLabel } from "./DeliveryNoteStatus"
 import { type DropdownUser } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
@@ -38,12 +39,14 @@ const glassCardClass =
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
-// Company details, as hard-coded in the old system; the same as on the quotation and invoice pages.
+// The company's details (app/company.ts), as this document lays them out.
 const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
-  web: "info@gundapower.com / www.gundapower.com",
+  address: company.street,
+  city: `${company.city}, ${company.country}`,
+  vatRegistration: `VAT Registration No: ${company.vatNumber}`,
+  tin: `TIN No: ${company.tin}`,
+  tel: company.phones,
+  web: `${company.email} / ${company.website}`,
 }
 
 interface PersonDialogProps {
@@ -220,7 +223,7 @@ export function DeliveryNotePage() {
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
             {/* Letterhead: the logo, the company on the left, the note's details on the right. */}
-            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <address className="text-xs leading-relaxed not-italic text-muted-foreground">
                 {sender.address}

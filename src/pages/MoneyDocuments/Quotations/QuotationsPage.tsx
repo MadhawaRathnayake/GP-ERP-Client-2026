@@ -282,19 +282,13 @@ export function QuotationsPage() {
 // Milestone bar for a quotation's status. compact = one line for the list; otherwise step names and the status below.
 export function QuotationProgress({
   status,
-
   isDeleted = false,
-
   compact = false,
 }: {
-
   status: QuotationStatus
-
   isDeleted?: boolean
-
   compact?: boolean
 }) {
-
   const { reached, stopped, fill, text, ring } = progressOf(status)
 
   const label = statusLabels[status] + (isDeleted ? " (deleted)" : "")

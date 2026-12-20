@@ -14,6 +14,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
+import { company } from "@/app/company"
 import { useCan, useMe } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailCard, DetailSkeleton } from "@/components/DetailCard"
@@ -223,7 +224,7 @@ export function TroubleshootPage() {
                   <h2 className="text-sm font-semibold tracking-wide">
                     TROUBLESHOOTING PROCEDURES <span className="font-normal text-muted-foreground">/ {number}</span>
                   </h2>
-                  <img src="/document-logo.png" alt="Gunda Power" className="w-32" />
+                  <img src="/document-logo.png" alt={company.name} className="w-32" />
                 </div>
                 <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-foreground/30 [&>div:not(:nth-child(4n))]:border-r">
                   <Box label="1.0 Report Date">{format.date(troubleshoot.reportedAt)}</Box>

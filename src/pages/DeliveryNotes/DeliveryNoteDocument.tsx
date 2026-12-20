@@ -1,5 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 import type { DeliveryNote } from "./types"
+import { company } from "@/app/company"
 
 // The printed delivery note, ported point for point from the old system's PDF (GP-System-Client/src/components/
 // deliveryNotes/deliverNotePdf.js), so it matches the old PDFs to the millimetre. One layout, printed twice: the
@@ -8,11 +9,14 @@ import type { DeliveryNote } from "./types"
 // (the old react-pdf ignored both for the built-in Helvetica, so the old PDFs have neither); "Order Date" is the
 // invoice's date; Dispatch Date and Delivery Method aren't built yet, so they print empty; a unit's accessories print as
 // "(<accessory> Serial: <serial>)", which is the old "(WiFi Stick Serial: …)" for an inverter's WiFi stick.
-// Company details, as hard-coded in the old system.
+// The company's details (app/company.ts), as this document lays them out.
 const sender = {
-  address: "184, Buthgamuwa Road",
-  city: "Rajagiriya, Sri Lanka",
-  tel: "0112 805 005 / 0761 399 060 / 0761 399 063",
+  address: company.street,
+  city: `${company.city}, ${company.country}`,
+  vatRegistration: `VAT Registration No: ${company.vatNumber}`,
+  tin: `TIN No: ${company.tin}`,
+  tel: company.phones,
+  web: `${company.email} / ${company.website}`,
 }
 
 export type Copy = "Customer" | "Warehouse"
@@ -61,7 +65,7 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
               <Text>{sender.address}</Text>
               <Text>{sender.city}</Text>
               <Text>{sender.tel}</Text>
-              <Text>info@gundapower.com / www.gundapower.com</Text>
+              <Text>{company.email} / {company.website}</Text>
             </View>
           </View>
           <View style={{ marginLeft: "auto", minWidth: 225 }}>
@@ -193,7 +197,7 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
         <View style={styles.terms}>
           <Text style={{ textAlign: "center", fontSize: 10, marginBottom: 2 }}>Terms &amp; Conditions</Text>
           <Text style={{ fontSize: 9 }}>
-            Upon receiving the goods, any product damages or shortages should be reported immediately to Gunda Power (Pvt) Ltd.
+            Upon receiving the goods, any product damages or shortages should be reported immediately to {company.legalName}.
           </Text>
         </View>
         {hasSerials && (

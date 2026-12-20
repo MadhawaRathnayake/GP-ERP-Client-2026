@@ -1,4 +1,5 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { company } from "@/app/company"
 import { invoiceNumberOf, paymentMethodLabels, type InvoiceCustomer } from "@/pages/MoneyDocuments/Invoices/types"
 import { warrantyLabel } from "@/pages/Products/types"
 import { amountInWords, ssclNote, supplier, type RepairInvoice } from "./types"
@@ -15,21 +16,16 @@ Font.register({
 
 // The printed terms, as hard-coded in the old system.
 const paymentTerms = [
-  "* Cheques should be made payable to - Gunda Power (Pvt) Ltd",
-  "* Forward scanned copy of direct bank deposit slip to : info@gundapower.com",
-  "* For any queries, contact our Accountant via email: info@gundapower.com",
+  `* Cheques should be made payable to - ${company.legalName}`,
+  `* Forward scanned copy of direct bank deposit slip to : ${company.email}`,
+  `* For any queries, contact our Accountant via email: ${company.email}`,
   "* Delayed / Overdue payment will be subject to 3% per month on outstanding balances",
   "* Price of items may change according to International Foreign Currency Exchange Rates",
 ]
 
-const bankAccounts = [
-  "* Gunda Power (Pvt) Ltd. - Pan Asia Banking Corporation PLC - Borella Branch -103111002175",
-  "* Gunda Power (Pvt) Ltd. - Bank of Ceylon - Rajagiriya Branch - 0085933705",
-  "* Gunda Power (Pvt) Ltd. - Hatton National Bank - Head Office Branch - 003010544539",
-  "* Gunda Power (Pvt) Ltd. - Commercial Bank of Ceylon PLC - Corporate Branch - 1000367087",
-]
-
-const lastBankAccount = "* Gunda Power (Pvt) Ltd. - Nations Trust Bank - Gothatuwa Branch - 200 770 066 897"
+const bankLines = company.bankAccounts.map((account) => `* ${company.legalName}. - ${account}`)
+const bankAccounts = bankLines.slice(0, -1)
+const lastBankAccount = bankLines.at(-1)
 
 // 1234.5 → "1,234.50"
 const formatNumber = (value: number) => value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")

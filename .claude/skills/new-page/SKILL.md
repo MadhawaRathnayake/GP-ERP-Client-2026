@@ -33,18 +33,7 @@ export function InvoicesPage() {
 
 ### File layout (every page)
 
-Follow "Page file layout" in `AGENTS.md`; the reference is `src/pages/Customers/CreateCustomerPage.tsx`. In order:
-
-1. Imports.
-2. Supporting plain functions (formatting, parsing, converting), each page its own copy.
-3. Constants: zod schema, option lists, long class strings.
-4. Types and interfaces, including every component's props.
-5. The main (exported) function; a shared form follows the page that uses it. Inside it: variables from props → the
-   app's own hooks (`useSettings`, `useCan`, …) → standard hooks (`useForm`, `useState`, `useNavigate`, …) → API hooks
-   from `api.ts` → values worked out from those hooks → the functions that do the work → one single `return`.
-6. Components that return extra UI (sections, fields, dialogs, confirmations), after the main function.
-
-Names say what each thing does, so the file reads without comments.
+Follow the `frontend-code` skill (`.claude/skills/frontend-code/SKILL.md`); the reference is `src/pages/Suppliers/CreateSupplierPage.tsx`.
 
 ## 2. Add the route
 
@@ -98,7 +87,7 @@ They then appear in the role editor automatically. Super Admin has them at once;
 - **Edit page:** copy `src/pages/Admin/EditRolePage.tsx`.
 - **Detail page:** copy `src/pages/Customers/CustomerPage.tsx` (see "Detail page" below).
 
-Follow "Design system", "Components: when to split" and "Performance" in `AGENTS.md`: theme tokens only, actions in
+Follow "Design system" and "Performance" in `AGENTS.md` and the `frontend-code` skill: theme tokens only, actions in
 the top bar, phone width first, and only `lazy(…)` pages in the router.
 
 ## Detail page

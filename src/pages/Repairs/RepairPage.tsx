@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton, Empty } from "@/components/DetailCard"
@@ -23,8 +24,7 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { ReasonButton } from "@/components/ReasonButton"
-import { company } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoicesPage"
+import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoiceStatus"
 import { invoiceNumberOf, isCancelled } from "@/pages/MoneyDocuments/Invoices/types"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { fetchRepairReceivedNote, useCancelRepairReceivedNote, useReopenRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
@@ -190,9 +190,9 @@ export function RepairPage() {
                 the customer on the right. */}
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="space-y-4">
-                <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+                <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
                 <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  {company.map((line) => (
+                  {company.purchasingLetterhead.map((line) => (
                     <span key={line} className="block">
                       {line}
                     </span>

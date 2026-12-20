@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 import { type ReactNode } from "react"
 import { useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -23,7 +24,7 @@ import { useAddressCountry } from "@/app/countries"
 import { ReasonButton } from "@/components/ReasonButton"
 import { invoiceNumberOf, isCancelled, paymentMethodLabels, serialProgress, serialsStillNeeded, statusLabels, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 import { ConfirmButton } from "@/components/ConfirmButton"
-import { ConfirmAction } from "@/pages/MoneyDocuments/RepairInvoices/RepairInvoicePage"
+import { ConfirmAction } from "@/pages/MoneyDocuments/RepairInvoices/ConfirmAction"
 import { amountInWords, ssclNote, supplier } from "@/pages/MoneyDocuments/RepairInvoices/types"
 import {
   useCancelWarrantyInvoice,
@@ -243,7 +244,7 @@ export function WarrantyInvoicePage() {
         <Card className={glassCardClass}>
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-5 p-5 text-sm sm:p-8">
-            <img src="/invoice-logo.png" alt="Gunda Power" className="w-56 sm:w-72" />
+            <img src="/invoice-logo.png" alt={company.name} className="w-56 sm:w-72" />
             <h2 className="text-center text-base font-semibold tracking-widest">{isDraft ? "DRAFT INVOICE" : "TAX INVOICE"}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <Box>

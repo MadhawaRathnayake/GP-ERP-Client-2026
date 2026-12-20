@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
+import { company } from "@/app/company"
 import { useLogin, useMe } from "@/app/auth"
 import { applyScene, clearScene, scenes, sceneBlur, sceneImage, useAppearance, type Scene } from "@/app/theme"
 import { Button } from "@/components/ui/button"
@@ -79,15 +80,15 @@ export function LoginPage() {
           />
           <figcaption className="absolute bottom-6 left-6 rounded-2xl bg-card/80 px-5 py-3.5 text-card-foreground">
             <p className="text-lg font-semibold tracking-tight">{greeting()}</p>
-            <p className="text-sm text-muted-foreground">Gunda Power ERP · {scene.name}</p>
+            <p className="text-sm text-muted-foreground">{company.name} ERP · {scene.name}</p>
           </figcaption>
         </figure>
       </div>
       <main className="flex w-full p-4 lg:w-[30rem] lg:pl-0">
         <div className="flex w-full flex-col justify-between gap-10 rounded-3xl border border-card/60 bg-card/65 p-8 shadow-card sm:p-10">
           <div className="flex items-center justify-between">
-            <img src="/logo.webp" alt="Gunda Power" className="h-10 w-auto dark:hidden" />
-            <img src="/logo-dark.png" alt="Gunda Power" className="hidden h-10 w-auto dark:block" />
+            <img src="/logo.webp" alt={company.name} className="h-10 w-auto dark:hidden" />
+            <img src="/logo-dark.png" alt={company.name} className="hidden h-10 w-auto dark:block" />
             <Button
               type="button"
               variant="ghost"
@@ -145,7 +146,7 @@ export function LoginPage() {
               </form>
             </Form>
           </div>
-          <p className="text-center text-xs text-muted-foreground">Gunda Power (Pvt) Ltd</p>
+          <p className="text-center text-xs text-muted-foreground">{company.legalName}</p>
         </div>
       </main>
     </div>

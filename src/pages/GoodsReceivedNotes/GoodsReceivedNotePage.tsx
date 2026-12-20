@@ -1,6 +1,7 @@
 import { ScanBarcodeIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
-import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
+import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useGoodsReceivedNote, useOrderReceipt } from "./api"
 import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
@@ -128,10 +129,10 @@ export function GoodsReceivedNotePage() {
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
             {/* Letterhead, as on the printed GRN: the logo and the company on the left, the GRN's details on the right. */}
-            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                {company.map((line) => (
+                {company.purchasingLetterhead.map((line) => (
                   <span key={line} className="block">
                     {line}
                   </span>

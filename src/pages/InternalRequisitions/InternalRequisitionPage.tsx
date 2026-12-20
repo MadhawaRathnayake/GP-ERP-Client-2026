@@ -1,6 +1,7 @@
 import { BanIcon, CheckIcon, PencilIcon, ShoppingCartIcon, XIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
+import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { ApprovalHistory } from "@/components/ApprovalHistory"
@@ -13,7 +14,7 @@ import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
-import { PurchaseOrderStatusLabel } from "@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrdersPage"
+import { PurchaseOrderStatusLabel } from "@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrderStatus"
 import { isCancelled as isCancelledOrder } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
@@ -167,17 +168,17 @@ export function InternalRequisitionPage() {
           <div className={glassEdgeClass} />
           <div className="flex flex-col gap-6 p-5 text-sm sm:p-8">
             {/* Letterhead, as on the printed IR: the logo and the supplier on the left, the IR's details on the right. */}
-            <img src="/document-logo.png" alt="Gunda Power" className="w-48 sm:w-60" />
+            <img src="/document-logo.png" alt={company.name} className="w-48 sm:w-60" />
             <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="space-y-5">
                 <address className="text-xs leading-relaxed not-italic text-muted-foreground">
-                  184, Buthgamuwa Road
+                  {company.street}
                   <br />
-                  Rajagiriya, Sri Lanka
+                  {company.city}, {company.country}
                   <br />
-                  0112 805 005 / 0761 399 060 / 0761 399 063
+                  {company.phones}
                   <br />
-                  info@gundapower.com / www.gundapower.com
+                  {company.email} / {company.website}
                 </address>
                 <div>
                   <p className="mb-1.5 text-xs text-muted-foreground">Supplier:</p>

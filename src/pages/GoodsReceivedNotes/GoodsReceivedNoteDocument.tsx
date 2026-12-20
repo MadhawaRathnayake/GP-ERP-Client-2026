@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { company } from "@/app/company"
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
-import { company, deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
+import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { GoodsReceivedNote } from "./types"
 
 // The printed GRN, ported from the old system's (GP-System-Client/src/components/grn/grnPdfGenerator.js) the way the IR
@@ -25,15 +26,11 @@ const formatDate = (day: string) => {
 // countryName: the supplier's country, by name (the PDF renders outside the app's data hooks).
 export function GoodsReceivedNoteDocument({
   goodsReceivedNote: grn,
-
   countryName,
 }: {
-
   goodsReceivedNote: GoodsReceivedNote
-
   countryName: string
 }) {
-
   const { supplier, internalRequisition } = grn
 
   const lastDelivery = grn.deliveries.at(-1)
@@ -63,7 +60,7 @@ export function GoodsReceivedNoteDocument({
             {/* The old letterhead logo, from public/. */}
             <Image src="/document-logo.png" />
             <View style={styles.companyInfo}>
-              {company.map((line) => (
+              {company.purchasingLetterhead.map((line) => (
                 <Text key={line}>{line}</Text>
               ))}
             </View>
