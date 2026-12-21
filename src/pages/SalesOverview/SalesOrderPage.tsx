@@ -184,6 +184,9 @@ export function SalesOrderPage() {
                 <Field label="Item issuer">{deliveryNote.itemIssuer}</Field>
                 <Field label="Made">{format.dateTime(deliveryNote.createdAt)}</Field>
                 <Field label="Issued">{deliveryNote.issuedAt && format.dateTime(deliveryNote.issuedAt)}</Field>
+                <Field label="Delivered">
+                  {deliveryNote.deliveredAt && `${format.dateTime(deliveryNote.deliveredAt)}${deliveryNote.deliveredBy ? ` by ${deliveryNote.deliveredBy}` : ""}`}
+                </Field>
               </>
             ) : (
               <p className="text-muted-foreground sm:col-span-2">

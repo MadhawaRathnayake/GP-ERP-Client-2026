@@ -16,26 +16,27 @@ import { cn } from "@/lib/utils"
 import { InvoiceProgress } from "./InvoiceStatus"
 import { useInvoiceCount, useInvoiceSearch, useInvoices } from "./api"
 import {
+  hasCancelRequest,
   invoiceNumberOf,
   isCancelled,
   paymentMethodLabels,
   statusLabels,
-  type InvoiceStatus,
   type InvoiceSummary,
   type PaymentMethod,
 } from "./types"
 
 const columnHelper = createColumnHelper<GridFeatures, InvoiceSummary>()
 
-// The status tabs: each groups the statuses that belong together.
+// The status tabs: each groups the statuses that belong together. Cancel requested: the ones waiting for an approver.
 const groups = {
-  draft: { label: "Draft", has: (status: InvoiceStatus) => status === "draft" },
+  draft: { label: "Draft", has: ({ status }: InvoiceSummary) => status === "draft" },
   confirmed: {
     label: "Confirmed",
-    has: (status: InvoiceStatus) => status === "paymentConfirmed" || status === "creditConfirmed",
+    has: ({ status }: InvoiceSummary) => status === "paymentConfirmed" || status === "creditConfirmed",
   },
-  finalized: { label: "Finalized", has: (status: InvoiceStatus) => status === "finalized" },
-  cancelled: { label: "Cancelled", has: isCancelled },
+  finalized: { label: "Finalized", has: ({ status }: InvoiceSummary) => status === "finalized" },
+  cancelRequested: { label: "Cancel requested", has: hasCancelRequest },
+  cancelled: { label: "Cancelled", has: ({ status }: InvoiceSummary) => isCancelled(status) },
 }
 
 const groupKeys = Object.keys(groups) as Group[]
@@ -77,11 +78,11 @@ export function InvoicesPage() {
 
   const rowFilter = useMemo(
     () => (invoice: InvoiceSummary) =>
-      (!group || !groups[group] || groups[group].has(invoice.status)) && matchesOthers(invoice),
+      (!group || !groups[group] || groups[group].has(invoice)) && matchesOthers(invoice),
     [group, matchesOthers],
   )
   const groupCount = (key: Group | undefined) =>
-    rows?.filter((invoice) => (!key || groups[key].has(invoice.status)) && matchesOthers(invoice)).length
+    rows?.filter((invoice) => (!key || groups[key].has(invoice)) && matchesOthers(invoice)).length
   // Status is a searchable column, so typing "draft" or "cancelled" in the search box filters by it.
   const columns = useMemo(
     () =>
@@ -159,9 +160,6 @@ export function InvoicesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
-          <p className="text-sm text-muted-foreground">
-            Sales invoices. Scan the serial numbers, then finalize to send the goods out.
-          </p>
         </div>
         {/* Invoices are made from confirmed quotations; this is only for roles given INVOICES.CREATE_DIRECT. */}
         {can("INVOICES.CREATE_DIRECT") && (

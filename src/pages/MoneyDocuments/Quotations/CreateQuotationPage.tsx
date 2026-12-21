@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, PlusIcon, SaveIcon, TriangleAlertIcon } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
 import { company } from "@/app/company"
 import { useMe } from "@/app/auth"
@@ -30,7 +30,7 @@ import { TotalsChangedDialog } from "@/pages/MoneyDocuments/TotalsChangedDialog"
 import { useTotalsCheck } from "@/pages/MoneyDocuments/totalsCheck"
 import type { DocumentAmounts } from "@/pages/MoneyDocuments/documentAmounts"
 import { useProducts } from "@/pages/Products/api"
-import { useCreateQuotation, useSalesManagers } from "./api"
+import { useCreateQuotation, useQuotation, useSalesManagers } from "./api"
 import { hasSpecialPrice, type NewQuotation, type Quotation, type SalesManager } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
@@ -77,14 +77,35 @@ interface QuotationFormProps {
   pending: boolean
   salesManagers: SalesManager[]
   quotation?: Quotation
+  // A saved quotation whose details fill a new one ("Copy as new"); never with `quotation`.
+  copyOf?: Quotation
   onSubmit: (quotation: NewQuotation) => Promise<unknown>
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
 export function CreateQuotationPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [requestKey] = useState(newRequestKey)
   const createQuotation = useCreateQuotation(requestKey)
   const salesManagers = useSalesManagers()
+
+  const copyFrom = searchParams.get("copyFrom")
+
+  const form = (copyOf?: Quotation) => (
+    <QuotationForm
+      title={copyOf ? `New quotation from ${copyOf.quotationNumber}` : "New quotation"}
+      submitLabel="Create"
+      back={copyOf ? { to: `/quotations/${copyOf.id}`, label: copyOf.quotationNumber } : { to: "/quotations", label: "Quotations" }}
+      pending={createQuotation.isPending}
+      salesManagers={salesManagers.data ?? []}
+      copyOf={copyOf}
+      onSubmit={(quotation) =>
+        createQuotation.mutateAsync(quotation).then((created) => navigate(`/quotations/${created.id}`, { replace: true }))
+      }
+    />
+  )
 
   return (
     <div className="space-y-4">
@@ -99,51 +120,73 @@ export function CreateQuotationPage() {
         <QueryError error={salesManagers.error} />
       ) : salesManagers.data.length === 0 ? (
         <SetupNeeded blocks="create a quotation" list="Sales manager on quotations" />
+      ) : copyFrom ? (
+        <CopiedQuotation id={copyFrom} form={form} />
       ) : (
-        <QuotationForm
-          title="New quotation"
-          submitLabel="Create"
-          back={{ to: "/quotations", label: "Quotations" }}
-          pending={createQuotation.isPending}
-          salesManagers={salesManagers.data}
-          onSubmit={(quotation) =>
-            createQuotation.mutateAsync(quotation).then((created) => navigate(`/quotations/${created.id}`, { replace: true }))
-          }
-        />
+        form()
       )}
     </div>
   )
 }
 
+// Loads the quotation being copied, then the form filled from it.
+function CopiedQuotation({ id, form }: { id: string; form: (copyOf: Quotation) => ReactNode }) {
+  const quotation = useQuotation(id)
+
+  if (quotation.isPending) return <PageLoader />
+
+  if (quotation.isError) return <QueryError error={quotation.error} />
+
+  return form(quotation.data)
+}
+
 // Shared by the create and edit pages. The form is the quotation sheet itself, filled in as the user goes.
-export function QuotationForm({ title, submitLabel, back, pending, salesManagers, quotation, onSubmit }: QuotationFormProps) {
+export function QuotationForm({ title, submitLabel, back, pending, salesManagers, quotation, copyOf, onSubmit }: QuotationFormProps) {
   const format = useFormat()
   const { data: me } = useMe()
   const { data: settings } = useSettings()
   const customers = useCustomers()
   const products = useProducts()
   const totalsCheck = useTotalsCheck<QuotationValues>()
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone })
+  // A copy takes only what can still be sold to: a deleted customer, sales manager or product is left out (and said so
+  // below), and a line is priced at the product's price today unless it had a special price.
+  const [copy] = useState(() => {
+    if (!copyOf) return undefined
+    const days = copyOf.validUntil ? Math.round((Date.parse(copyOf.validUntil) - Date.parse(copyOf.quotationDate)) / DAY_MS) : null
+    const items = copyOf.items.filter((item) => products.data?.some((product) => product.id === item.productId && !product.isDeleted))
+    return {
+      customerId: customers.data?.some((item) => item.id === copyOf.customerId && !item.isDeleted) ? copyOf.customerId : "",
+      salesManagerId: salesManagers.some((manager) => manager.id === copyOf.salesManagerId) ? copyOf.salesManagerId : undefined,
+      // The same validity as the copied one, counted from today.
+      validUntil: days === null ? "" : new Date(Date.parse(today) + days * DAY_MS).toISOString().slice(0, 10),
+      items,
+      dropped: copyOf.items.filter((item) => !items.includes(item)).map((item) => item.product.sku),
+    }
+  })
+  const source = quotation ?? copyOf
   const form = useForm<QuotationValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      customerId: quotation?.customerId ?? "",
+      customerId: copy ? copy.customerId : (quotation?.customerId ?? ""),
       // A new quotation starts with the signed-in user when they're one of the sales managers.
-      salesManagerId: quotation?.salesManagerId ?? salesManagers.find((manager) => manager.id === me?.id)?.id ?? "",
+      salesManagerId:
+        quotation?.salesManagerId ?? copy?.salesManagerId ?? salesManagers.find((manager) => manager.id === me?.id)?.id ?? "",
       // Not on the form: a new quotation is dated today in the company's timezone (YYYY-MM-DD), and an edit keeps the
       // saved date. Still a form value, because "Valid until" can't be before it.
-      quotationDate: quotation?.quotationDate ?? new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone }),
-      expires: Boolean(quotation?.validUntil),
-      validUntil: quotation?.validUntil ?? "",
-      notes: quotation?.notes ?? "",
-      terms: quotation?.terms ?? "",
-      deliveryLocation: quotation?.deliveryLocation ?? "",
-      isPreOrdered: quotation?.isPreOrdered ?? false,
+      quotationDate: quotation?.quotationDate ?? today,
+      expires: Boolean(source?.validUntil),
+      validUntil: copy ? copy.validUntil : (quotation?.validUntil ?? ""),
+      notes: source?.notes ?? "",
+      terms: source?.terms ?? "",
+      deliveryLocation: source?.deliveryLocation ?? "",
+      isPreOrdered: source?.isPreOrdered ?? false,
       lines:
-        quotation?.items.map((item) => ({
+        (copy?.items ?? quotation?.items)?.map((item) => ({
           productId: item.productId,
           sku: item.product.sku,
           description: item.description,
-          price: item.listPrice ?? item.unitPrice,
+          price: copy ? (products.data?.find((product) => product.id === item.productId)?.price ?? item.unitPrice) : (item.listPrice ?? item.unitPrice),
           quantity: String(item.quantity),
           specialPrice: hasSpecialPrice(item) ? String(item.unitPrice) : "",
           discount: item.discountType === "none" ? "" : String(item.discountValue),
@@ -160,7 +203,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
     () =>
       new Set(
         (Object.keys(extras) as Extra[]).filter((key) =>
-          key === "validUntil" ? Boolean(quotation?.validUntil) : Boolean(quotation?.[key]),
+          key === "validUntil" ? Boolean(source?.validUntil) : Boolean(source?.[key]),
         ),
       ),
   )
@@ -288,6 +331,17 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
                 </li>
               ))}
             </ol>
+            {copy && (copy.customerId === "" || copy.dropped.length > 0) && (
+              <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+                <TriangleAlertIcon className="size-4 shrink-0" />
+                {[
+                  copy.customerId === "" && "The customer was deleted: choose one.",
+                  copy.dropped.length > 0 && `Left out, as they were deleted: ${copy.dropped.join(", ")}.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </p>
+            )}
           </div>
           <FormField
             control={form.control}
@@ -442,7 +496,7 @@ export function QuotationForm({ title, submitLabel, back, pending, salesManagers
               <LinesEditor
                 preview={preview}
                 productsById={productsById}
-                savedImage={(productId) => quotation?.items.find((item) => item.productId === productId)?.product.imageUrl}
+                savedImage={(productId) => source?.items.find((item) => item.productId === productId)?.product.imageUrl}
                 shortStock="warning"
                 wholeSpecialPrice
                 highlight={next === "Products"}

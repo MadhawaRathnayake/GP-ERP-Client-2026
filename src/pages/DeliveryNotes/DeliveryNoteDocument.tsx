@@ -7,7 +7,7 @@ import { company } from "@/app/company"
 // customer copy and the warehouse copy differ only in the title. Keep the layout, styles and wording as they are there.
 // Differences, because the data differs: the old `border: true` is a 1pt black border and its `fontWeight` is left out
 // (the old react-pdf ignored both for the built-in Helvetica, so the old PDFs have neither); "Order Date" is the
-// invoice's date; Dispatch Date and Delivery Method aren't built yet, so they print empty; a unit's accessories print as
+// invoice's date; Dispatch Date prints as the old "DD-MM-YYYY" (empty until set); a unit's accessories print as
 // "(<accessory> Serial: <serial>)", which is the old "(WiFi Stick Serial: …)" for an inverter's WiFi stick.
 // The company's details (app/company.ts), as this document lays them out.
 const sender = {
@@ -88,11 +88,11 @@ export function DeliveryNoteDocument({ note, copy, orderDate, countryName }: Del
             </View>
             <View style={styles.row}>
               <Text style={styles.cell1}>Dispatch Date</Text>
-              <Text style={styles.cell2}></Text>
+              <Text style={styles.cell2}>{note.dispatchDate?.split("-").reverse().join("-") ?? ""}</Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.cell1}>Delivery Method</Text>
-              <Text style={styles.cell2}></Text>
+              <Text style={styles.cell2}>{note.deliveryMethod ?? ""}</Text>
             </View>
           </View>
         </View>

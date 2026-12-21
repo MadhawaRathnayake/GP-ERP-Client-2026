@@ -167,9 +167,6 @@ export function InternalRequisitionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Internal requisitions</h1>
-          <p className="text-sm text-muted-foreground">
-            What we need to buy. Approve one, then turn it into a purchase order.
-          </p>
         </div>
         {can("INTERNAL_REQUISITIONS.CREATE") && (
           <Button variant="strong" className="h-10 px-4" asChild>

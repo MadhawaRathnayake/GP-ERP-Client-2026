@@ -15,9 +15,12 @@ import {
   type InvoiceStatus,
   type InvoiceSummary,
   type InvoiceUpdate,
+  hasCancelRequest,
   type NewDirectInvoice,
   type NewInvoice,
 } from "./types"
+
+type CancelDecision = "approve" | "reject" | "withdraw"
 
 // The list's window, without lines: the invoices made in the last 3 months and every older draft, so the grid can
 // search, sort and page them in the browser. Older ones are found with searchInvoices.
@@ -50,8 +53,25 @@ export async function finalizeInvoice(id: number): Promise<Invoice> {
   return data
 }
 
-export async function cancelInvoice(id: number): Promise<Invoice> {
-  const { data } = await http.post<Invoice>(`/invoices/${id}/cancel`)
+// Cancels it, or only asks to when invoice cancellations need approval (Admin → Approvals).
+export async function cancelInvoice({ id, reason }: { id: number; reason: string }): Promise<Invoice> {
+  const { data } = await http.post<Invoice>(`/invoices/${id}/cancel`, { reason })
+  return data
+}
+
+// A decision on a waiting request to cancel: approve (cancels it), reject (with a reason) or withdraw (who asked).
+export async function decideCancel({ id, decision, reason }: { id: number; decision: CancelDecision; reason?: string }): Promise<Invoice> {
+  const { data } = await http.post<Invoice>(`/invoices/${id}/cancel/${decision}`, reason === undefined ? undefined : { reason })
+  return data
+}
+
+export async function setItemPreparer({ id, userId }: { id: number; userId: string }): Promise<Invoice> {
+  const { data } = await http.post<Invoice>(`/invoices/${id}/item-preparer`, { userId })
+  return data
+}
+
+export async function fetchItemPreparers(): Promise<SalesManager[]> {
+  const { data } = await http.get<SalesManager[]>("/invoices/item-preparers")
   return data
 }
 
@@ -231,10 +251,53 @@ export function useCancelInvoice() {
       void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
-      toast.success(`Cancelled invoice ${invoiceNumberOf(invoice)}`)
+      toast.success(
+        hasCancelRequest(invoice)
+          ? `Asked to cancel invoice ${invoiceNumberOf(invoice)}: it waits for approval`
+          : `Cancelled invoice ${invoiceNumberOf(invoice)}`,
+      )
     },
     onError: (error) => {
       toast.error(`Could not cancel invoice: ${error.message}`)
+    },
+  })
+}
+
+const decidedLabels: Record<CancelDecision, string> = {
+  approve: "Cancelled invoice",
+  reject: "Rejected the request to cancel invoice",
+  withdraw: "Withdrew the request to cancel invoice",
+}
+
+export function useDecideCancel() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: decideCancel,
+    onSuccess: (invoice, { decision }) => {
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "quotation"] })
+      void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
+      toast.success(`${decidedLabels[decision]} ${invoiceNumberOf(invoice)}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save the decision: ${error.message}`)
+    },
+  })
+}
+
+export function useSetItemPreparer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: setItemPreparer,
+    onSuccess: (invoice) => {
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
+      toast.success(`Saved the item preparer of ${invoiceNumberOf(invoice)}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save the item preparer: ${error.message}`)
     },
   })
 }
@@ -274,6 +337,10 @@ export function useQuotationInvoices(quotationId: number, enabled: boolean) {
     queryFn: () => fetchQuotationInvoices(quotationId),
     enabled,
   })
+}
+
+export function useItemPreparers(enabled: boolean) {
+  return useQuery({ queryKey: ["invoices", "item-preparers"], queryFn: fetchItemPreparers, enabled, staleTime: 30 * 60_000, gcTime: 60 * 60_000 })
 }
 
 export function useInvoiceSalesManagers(enabled: boolean) {

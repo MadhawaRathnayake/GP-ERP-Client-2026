@@ -23,6 +23,7 @@ const groups = {
   toVerify: { label: "To verify", has: (note: DeliveryNoteSummary) => note.status === "draft" && !note.itemVerifierId },
   toIssue: { label: "To issue", has: (note: DeliveryNoteSummary) => note.status === "draft" && !!note.itemVerifierId },
   issued: { label: "Issued", has: (note: DeliveryNoteSummary) => note.status === "issued" },
+  delivered: { label: "Delivered", has: (note: DeliveryNoteSummary) => note.status === "delivered" },
   cancelled: { label: "Cancelled", has: (note: DeliveryNoteSummary) => note.status === "cancelled" },
 }
 
@@ -161,9 +162,6 @@ export function DeliveryNotesPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Delivery notes</h1>
-        <p className="text-sm text-muted-foreground">
-          Goods leaving the warehouse. Each one comes from a finalized invoice: verify the items, then issue them.
-        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">

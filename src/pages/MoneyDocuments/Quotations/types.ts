@@ -80,6 +80,10 @@ export interface QuotationSummary {
   deliveryLocation: string | null
   isPreOrdered: boolean
   status: QuotationStatus
+  // Why it was last cancelled, by whom and when (the server's reason when autoCancelled); kept when it is reopened.
+  cancelReason: string | null
+  cancelledBy: string | null
+  cancelledAt: string | null
   // The sums of the lines, calculated by the server.
   subtotal: number
   discountTotal: number
@@ -146,7 +150,8 @@ export interface NewQuotation {
 }
 
 // `items` replaces every line. Only an active quotation can change anything but its status and isDeleted.
-export type QuotationUpdate = Partial<NewQuotation & { status: SettableStatus; isDeleted: boolean }> & { id: number }
+// cancelReason is required when cancelling, and refused otherwise.
+export type QuotationUpdate = Partial<NewQuotation & { status: SettableStatus; isDeleted: boolean; cancelReason: string }> & { id: number }
 
 // A saved line was given a special price when its price differs from the product's price kept beside it.
 export function hasSpecialPrice(item: Pick<QuotationItem, "unitPrice" | "listPrice">) {

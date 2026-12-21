@@ -162,9 +162,6 @@ export function PurchaseOrdersPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
-        <p className="text-sm text-muted-foreground">
-          Orders sent to suppliers. Each one is made from an approved local requisition.
-        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">

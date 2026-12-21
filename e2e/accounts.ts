@@ -58,11 +58,14 @@ const warehouseMember = [
   "INVOICES.VIEW",
   "INVOICES.ADD_SERIALS",
   "INVOICES.FINALIZE",
+  "INVOICES.SET_PREPARER",
   "WARRANTY_INVOICES.VIEW",
   "WARRANTY_INVOICES.ADD_SERIALS",
   "DELIVERY_NOTES.VIEW",
   "DELIVERY_NOTES.SET_VERIFIER",
   "DELIVERY_NOTES.SET_ISSUER",
+  "DELIVERY_NOTES.SET_DISPATCH",
+  "DELIVERY_NOTES.CONFIRM_DELIVERED",
   "STOCK_TRANSFERS.VIEW",
   "STOCK_TRANSFERS.CREATE",
   "STOCK_TRANSFERS.EDIT",
@@ -186,6 +189,8 @@ export const directorApprovals = [
   "PURCHASE_ORDERS.REJECT",
   "STOCK_TRANSFERS.APPROVE",
   "STOCK_TRANSFERS.REJECT",
+  "INVOICES.APPROVE_CANCEL",
+  "INVOICES.REJECT_CANCEL",
 ]
 
 // "all": every key, the Super-Admin-only ones included. "director": every VIEW key plus directorApprovals.
@@ -196,7 +201,7 @@ export interface Person {
   email: string
 }
 
-type Dropdown = "SALES_MANAGER" | "ITEM_VERIFIER" | "ITEM_ISSUER" | "TECHNICIAN"
+type Dropdown = "SALES_MANAGER" | "ITEM_VERIFIER" | "ITEM_ISSUER" | "ITEM_PREPARER" | "TECHNICIAN"
 
 export interface Account {
   key: AccountKey
@@ -268,7 +273,7 @@ export const accounts: Account[] = [
     people: people("John Gunda"),
     twin: person("Ruwan Samaraweera"),
     password: "WarehouseLead@2026",
-    dropdowns: ["ITEM_VERIFIER", "ITEM_ISSUER"],
+    dropdowns: ["ITEM_VERIFIER", "ITEM_ISSUER", "ITEM_PREPARER"],
   },
   {
     key: "warehouseMember",
@@ -278,7 +283,7 @@ export const accounts: Account[] = [
     people: people("Dinusha Gunda", "Lakshitha Gunda", "Vidushana Gunda", "Kavindu Gunda"),
     twin: person("Ajith Pushpakumara"),
     password: "WarehouseTeam@2026",
-    dropdowns: ["ITEM_VERIFIER", "ITEM_ISSUER"],
+    dropdowns: ["ITEM_VERIFIER", "ITEM_ISSUER", "ITEM_PREPARER"],
   },
   {
     key: "procurementManager",

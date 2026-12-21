@@ -119,9 +119,6 @@ export function SuppliersPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Suppliers</h1>
-          <p className="text-sm text-muted-foreground">
-            Who you buy from. Open one for its contacts, requisitions and purchase orders.
-          </p>
         </div>
         {can("SUPPLIERS.CREATE") && (
           <Button variant="strong" className="h-10 px-4" asChild>

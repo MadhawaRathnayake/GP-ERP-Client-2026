@@ -88,8 +88,19 @@ export async function openScanPage(page: Page, invoiceId: number, warehouse = MA
   if (!(await select.innerText()).includes(warehouse)) await chooseWarehouse(page, "Warehouse the units come from", warehouse)
 }
 
+// Adds the item preparer (the member who signed in) when the invoice has none, then finalizes it.
 export async function finalizeFromPage(page: Page, invoiceId: number) {
   await page.goto(`/invoices/${invoiceId}`)
+  const addPreparer = page.getByRole("button", { name: "Add item preparer", exact: true })
+  await expect(addPreparer.or(page.getByRole("button", { name: "Change item preparer", exact: true }))).toBeVisible()
+  if (await addPreparer.isVisible()) {
+    await addPreparer.click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("combobox").click()
+    await page.getByRole("option", { name: member.name, exact: true }).click()
+    await dialog.getByRole("button", { name: "Save" }).click()
+    await expect(dialog).toBeHidden()
+  }
   const label = "Finalize & create delivery note"
   await page.getByRole("button", { name: label, exact: true }).click()
   await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click()

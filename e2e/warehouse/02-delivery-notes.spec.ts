@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from "@playwright/test"
 
 import { stateOf } from "../accounts.ts"
+import { confirmAction } from "../quotations/helpers.ts"
 import { STOCKED_SKU, createDraftInvoiceAsSales } from "../invoices/helpers.ts"
 import { api } from "../super-admin/helpers.ts"
 import {
@@ -48,7 +49,7 @@ async function pickPerson(page: Page, button: string, person: string, warehouse?
 }
 
 const noteOf = (page: Page, id: number) =>
-  api(page).get<{ status: string; warehouseId: number | null; itemVerifierId: string | null }>(`/delivery-notes/${id}`)
+  api(page).get<{ status: string; warehouseId: number | null; itemVerifierId: string | null; deliveryMethod: string | null }>(`/delivery-notes/${id}`)
 
 // WM-21 … WM-25, SM-37 / SM-X10.
 test.describe("Warehouse Team: delivery notes", () => {
@@ -90,6 +91,15 @@ test.describe("Warehouse Team: delivery notes", () => {
     await pickPerson(page, "Add issuer", member.name)
     expect((await noteOf(page, id)).status).toBe("issued")
     expect(onHand(await productBySku(page, STOCKED_SKU), store.id)).toBe(onHand(before, store.id) - 1)
+
+    // How it goes out, then that it arrived.
+    await page.getByRole("button", { name: "Set dispatch", exact: true }).click()
+    await page.getByRole("dialog").getByLabel("Delivery method").fill("Company lorry")
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+    await expect(page.getByRole("dialog")).toBeHidden()
+    await confirmAction(page, "Confirm delivered")
+    expect(await noteOf(page, id)).toMatchObject({ status: "delivered", deliveryMethod: "Company lorry" })
+    await expect(page.getByRole("button", { name: /Set dispatch|Change dispatch|Confirm delivered/ })).toHaveCount(0)
   })
 
   test("changes the verifier's warehouse before it's issued, and refuses one without the goods", async ({ page, browser }) => {

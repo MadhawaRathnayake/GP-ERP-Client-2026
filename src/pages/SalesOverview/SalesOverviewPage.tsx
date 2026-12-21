@@ -134,9 +134,6 @@ export function SalesOverviewPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Sales overview</h1>
-        <p className="text-sm text-muted-foreground">
-          Every sale from quotation to delivery, one line each, with where it is now.
-        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Show">

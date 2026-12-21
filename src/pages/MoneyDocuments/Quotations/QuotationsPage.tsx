@@ -215,9 +215,6 @@ export function QuotationsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Quotations</h1>
-          <p className="text-sm text-muted-foreground">
-            Prices offered to customers. Confirm payment or credit, then turn one into an invoice.
-          </p>
         </div>
         {can("QUOTATIONS.CREATE") && (
           <Button variant="strong" className="h-10 px-4" asChild>

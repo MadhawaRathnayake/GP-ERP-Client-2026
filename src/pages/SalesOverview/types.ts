@@ -21,6 +21,7 @@ export type SalesStage =
   | "cancelledAfterInvoiced"
   | "deliveryVerified"
   | "deliveryIssued"
+  | "delivered"
 
 export const stageLabels: Record<SalesStage, string> = {
   quotationCreated: "Quotation created",
@@ -38,9 +39,10 @@ export const stageLabels: Record<SalesStage, string> = {
   cancelledAfterInvoiced: "Cancelled after invoiced",
   deliveryVerified: "Verified for delivery",
   deliveryIssued: "Delivery issued",
+  delivered: "Delivered",
 }
 
-export type SalesStepKey = "quotation" | "confirmed" | "invoiceDraft" | "invoiced" | "verified" | "issued"
+export type SalesStepKey = "quotation" | "confirmed" | "invoiceDraft" | "invoiced" | "verified" | "issued" | "delivered"
 
 export const stepLabels: Record<SalesStepKey, string> = {
   quotation: "Quotation",
@@ -49,6 +51,7 @@ export const stepLabels: Record<SalesStepKey, string> = {
   invoiced: "Invoiced",
   verified: "Verified",
   issued: "Issued",
+  delivered: "Delivered",
 }
 
 export interface SalesStep {
@@ -168,6 +171,8 @@ export interface SalesOrder extends Omit<SalesOrderSummary, "quotation" | "deliv
         createdAt: string
         itemVerifier: string | null
         itemIssuer: string | null
+        deliveredAt: string | null
+        deliveredBy: string | null
       })
     | null
   // The current invoice's lines, else the quotation's.

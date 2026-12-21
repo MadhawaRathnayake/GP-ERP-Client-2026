@@ -220,7 +220,6 @@ export function AdminPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-          <p className="text-sm text-muted-foreground">People, what they can do, and how the company runs the app.</p>
         </div>
         {/* One create button, for the open tab. */}
         {active?.id === "users" && canViewRoles && can("USERS.CREATE") && (

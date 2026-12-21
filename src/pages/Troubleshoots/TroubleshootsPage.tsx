@@ -6,9 +6,10 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
+import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/SearchInput"
 import { StatusPill } from "@/components/StatusPill"
-import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
@@ -105,12 +106,18 @@ export function TroubleshootsPage() {
         <SearchInput placeholder="Search TS no., customer, installer, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
-        {can("TROUBLESHOOTS.CREATE") && <TopBarButton tone="main" to="/troubleshoots/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={troubleshoots.data?.length} total={count.data} label="troubleshoots" />
       </TopBarActions>
-      <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Troubleshoots</h1>
-        <p className="text-sm text-muted-foreground">Warranty claims for faulty inverters, from the report to the replacement.</p>
+        {can("TROUBLESHOOTS.CREATE") && (
+          <Button variant="strong" className="h-10 px-4" asChild>
+            <Link to="/troubleshoots/create">
+              <PlusIcon />
+              New troubleshoot
+            </Link>
+          </Button>
+        )}
       </div>
       <DataGrid
         columns={columns}

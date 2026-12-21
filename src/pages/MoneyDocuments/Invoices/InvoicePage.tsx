@@ -1,16 +1,21 @@
-import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon } from "lucide-react"
-import { Fragment, type ReactNode } from "react"
+import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon, Undo2Icon, UserCheckIcon, XIcon } from "lucide-react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
 import { company } from "@/app/company"
-import { useCan } from "@/app/auth"
+import { useCan, useMe } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { DetailSkeleton } from "@/components/DetailCard"
 import { warrantyLabel } from "@/pages/Products/types"
 import { LineBreakdown } from "@/pages/MoneyDocuments/LineBreakdown"
-import { QueryError } from "@/components/StatusView"
+import { QueryError, SetupNeeded } from "@/components/StatusView"
+import { ApprovalHistory } from "@/components/ApprovalHistory"
+import { ReasonButton } from "@/components/ReasonButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
 import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApiError } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
@@ -19,10 +24,11 @@ import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNoteStatus"
-import { useCancelInvoice, useFinalizeInvoice, useInvoice } from "./api"
+import { useCancelInvoice, useDecideCancel, useFinalizeInvoice, useInvoice, useItemPreparers, useSetItemPreparer } from "./api"
 import { InvoiceProgress, InvoiceStatusLabel } from "./InvoiceStatus"
 import {
   fieldsOfType,
+  hasCancelRequest,
   invoiceNumberOf,
   isCancelled,
   paymentMethodLabels,
@@ -72,10 +78,12 @@ export function InvoicePage() {
   const { id = "" } = useParams()
   const can = useCan()
   const format = useFormat()
+  const { data: me } = useMe()
   const { data: invoice, isPending, isError, error } = useInvoice(id)
   const branchName = useBranchName(invoice?.branchId)
   const finalizeInvoice = useFinalizeInvoice()
   const cancelInvoice = useCancelInvoice()
+  const decideCancel = useDecideCancel()
 
   // A repair's or warranty claim's invoice has its own page. Links that know only an invoice's id (a unit's invoice, a
   // claim's old invoice) land here, and the server says which it is.
@@ -98,7 +106,13 @@ export function InvoicePage() {
 
   const number = invoiceNumberOf(invoice)
 
-  const isDraft = status === "draft"
+  // A waiting request to cancel freezes the invoice until someone decides (the server refuses the rest meanwhile).
+  const cancelAsked = hasCancelRequest(invoice)
+
+  const isDraft = status === "draft" && !cancelAsked
+
+  // A sale is finalized only with its item preparer (the server checks it too).
+  const needsPreparer = invoice.type === "sales" && invoice.itemPreparerId === null
 
   // Who did it and when, e.g. "6 Nov 2026, 10:15 by Nimal".
   const when = (at: string | null, by: { name: string } | null) =>
@@ -178,10 +192,17 @@ export function InvoicePage() {
             label={unscanned > 0 ? `Scan serial numbers (${unscanned} to go)` : "Add serial numbers"}
           />
         )}
-        {isDraft && can("INVOICES.FINALIZE") && unscanned > 0 && (
-          <TopBarButton tone="main" icon={CheckIcon} label={finalizeLabel} disabled title="Every unit of the serial-numbered lines needs its serial scanned first" />
+        {isDraft && can("INVOICES.SET_PREPARER") && <PreparerDialog invoiceId={invoice.id} current={invoice.itemPreparerId} />}
+        {isDraft && can("INVOICES.FINALIZE") && (unscanned > 0 || needsPreparer) && (
+          <TopBarButton
+            tone="main"
+            icon={CheckIcon}
+            label={finalizeLabel}
+            disabled
+            title={unscanned > 0 ? "Every unit of the serial-numbered lines needs its serial scanned first" : "Add the item preparer first"}
+          />
         )}
-        {isDraft && can("INVOICES.FINALIZE") && unscanned === 0 && (
+        {isDraft && can("INVOICES.FINALIZE") && unscanned === 0 && !needsPreparer && (
           <ConfirmButton
             icon={CheckIcon}
             label={finalizeLabel}
@@ -195,20 +216,57 @@ export function InvoicePage() {
             onConfirm={(close) => finalizeInvoice.mutate(invoice.id, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && !invoice.isImported && can("INVOICES.CANCEL") && (isDraft || can("INVOICES.CANCEL_FINALIZED")) && (
-          <ConfirmButton
+        {!isCancelled(status) && !cancelAsked && !invoice.isImported && can("INVOICES.CANCEL") && (
+          <ReasonButton
             icon={BanIcon}
             label="Cancel invoice"
             title={`Cancel ${number}?`}
             description={
-              (isDraft ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
+              "When invoice cancellations need approval, this asks an approver and nothing changes until they decide. " +
+              (status === "draft" ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
               (invoice.deliveryNote ? `Delivery note ${invoice.deliveryNote.deliveryNoteNumber} is cancelled too. ` : "") +
               (quotation ? `Quotation ${quotation.quotationNumber} goes back to its confirmed status and can be invoiced again. ` : "") +
               "This can't be undone."
             }
             destructive
             pending={cancelInvoice.isPending}
-            onConfirm={(close) => cancelInvoice.mutate(invoice.id, { onSuccess: close })}
+            onConfirm={(reason, close) => cancelInvoice.mutate({ id: invoice.id, reason }, { onSuccess: close })}
+          />
+        )}
+        {cancelAsked && can("INVOICES.APPROVE_CANCEL") && (status === "draft" || can("INVOICES.CANCEL_FINALIZED")) && (
+          <ConfirmButton
+            icon={CheckIcon}
+            label="Approve cancel"
+            title={`Cancel ${number}?`}
+            description={
+              `Reason: ${invoice.cancelReason ?? ""}. ` +
+              (status === "draft" ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
+              (invoice.deliveryNote ? `Delivery note ${invoice.deliveryNote.deliveryNoteNumber} is cancelled too. ` : "") +
+              "This can't be undone."
+            }
+            destructive
+            pending={decideCancel.isPending}
+            onConfirm={(close) => decideCancel.mutate({ id: invoice.id, decision: "approve" }, { onSuccess: close })}
+          />
+        )}
+        {cancelAsked && can("INVOICES.REJECT_CANCEL") && (
+          <ReasonButton
+            icon={XIcon}
+            label="Don't cancel"
+            title={`Keep ${number}?`}
+            description="The request is refused and the invoice stays as it is."
+            pending={decideCancel.isPending}
+            onConfirm={(reason, close) => decideCancel.mutate({ id: invoice.id, decision: "reject", reason }, { onSuccess: close })}
+          />
+        )}
+        {cancelAsked && invoice.cancelRequestedBy === me?.id && (
+          <ConfirmButton
+            icon={Undo2Icon}
+            label="Withdraw request"
+            title="Withdraw your request to cancel?"
+            description="The invoice stays as it is."
+            pending={decideCancel.isPending}
+            onConfirm={(close) => decideCancel.mutate({ id: invoice.id, decision: "withdraw" }, { onSuccess: close })}
           />
         )}
         {isDraft && can("INVOICES.EDIT") && (
@@ -226,9 +284,15 @@ export function InvoicePage() {
           />
         )}
       </TopBarActions>
+      {cancelAsked && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <span className="font-medium text-destructive">Waiting for approval to cancel</span>, asked{" "}
+          {when(invoice.cancelRequestedAt, invoice.cancelRequester)}: {invoice.cancelReason}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {isDraft ? "Draft invoice" : "Invoice"} {number}
+          {status === "draft" ? "Draft invoice" : "Invoice"} {number}
         </h1>
         <div className="w-full max-w-md">
           <InvoiceProgress invoice={invoice} />
@@ -449,8 +513,13 @@ export function InvoicePage() {
           {quotation && <Info label="Quotation created">{format.dateTime(quotation.createdAt)}</Info>}
           <Info label="Branch">{branchName}</Info>
           <Info label="Created">{when(invoice.createdAt, invoice.creator)}</Info>
+          {invoice.type === "sales" && <Info label="Item preparer">{invoice.itemPreparer?.name}</Info>}
           <Info label="Finalized">{when(invoice.finalizedAt, invoice.finalizer)}</Info>
+          {isCancelled(status) && invoice.cancelRequestedAt && (
+            <Info label="Cancel requested">{when(invoice.cancelRequestedAt, invoice.cancelRequester)}</Info>
+          )}
           {isCancelled(status) && <Info label="Cancelled">{when(invoice.cancelledAt, invoice.canceller)}</Info>}
+          {isCancelled(status) && <Info label="Cancel reason">{invoice.cancelReason}</Info>}
         </dl>
       </Card>
       {isDraft && unscanned > 0 && (
@@ -458,7 +527,69 @@ export function InvoicePage() {
           {unscanned} unit(s) still need a serial number before the invoice can be finalized.
         </p>
       )}
+      {isDraft && needsPreparer && <p className="text-sm text-destructive">Add the item preparer before the invoice can be finalized.</p>}
+      {invoice.cancelApprovals.length > 0 && <ApprovalHistory approvals={invoice.cancelApprovals} />}
     </div>
+  )
+}
+
+// Picks who prepared the goods, from Admin → Dropdowns (Item preparer on invoices).
+function PreparerDialog({ invoiceId, current }: { invoiceId: number; current: string | null }) {
+  const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState("")
+  const preparers = useItemPreparers(open)
+  const setPreparer = useSetItemPreparer()
+
+  const label = current ? "Change item preparer" : "Add item preparer"
+
+  const onOpenChange = (next: boolean) => {
+    if (next) setPicked(current ?? "")
+    setOpen(next)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <TopBarButton icon={UserCheckIcon} label={label} />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>The person who prepared the items. The invoice can't be finalized without one.</DialogDescription>
+        </DialogHeader>
+        {preparers.error ? (
+          <p className="text-sm text-destructive">Could not load the list: {preparers.error.message}</p>
+        ) : !preparers.data ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : preparers.data.length === 0 ? (
+          <SetupNeeded inline blocks="finalize this invoice" list="Item preparer on invoices" />
+        ) : (
+          <Select value={picked} onValueChange={setPicked}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a person" />
+            </SelectTrigger>
+            <SelectContent>
+              {preparers.data.map((user) => (
+                <SelectItem key={user.id} value={user.id}>
+                  {user.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Back</Button>
+          </DialogClose>
+          <Button
+            disabled={picked === "" || picked === current || setPreparer.isPending}
+            onClick={() => setPreparer.mutate({ id: invoiceId, userId: picked }, { onSuccess: () => setOpen(false) })}
+          >
+            {setPreparer.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

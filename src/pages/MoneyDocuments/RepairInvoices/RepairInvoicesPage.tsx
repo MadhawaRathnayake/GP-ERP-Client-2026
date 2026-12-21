@@ -92,7 +92,6 @@ export function RepairInvoicesPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Repair invoices</h1>
-        <p className="text-sm text-muted-foreground">What customers pay for a completed repair: its parts and service charge.</p>
       </div>
       <DataGrid
         columns={columns}

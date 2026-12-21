@@ -178,9 +178,6 @@ export function GoodsReceivedNotesPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Goods received notes</h1>
-        <p className="text-sm text-muted-foreground">
-          Goods that arrived from suppliers. Record each delivery on its order; serial numbers can be added at any time.
-        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex flex-wrap gap-0.5 p-1")} aria-label="Status">

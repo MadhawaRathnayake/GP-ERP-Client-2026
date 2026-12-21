@@ -162,9 +162,6 @@ export function PurchaseOverviewPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Purchase overview</h1>
-        <p className="text-sm text-muted-foreground">
-          Every order from requisition to goods received, one line each, with where it is now.
-        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className={cn(glass, "flex gap-0.5 p-1")} aria-label="Show">

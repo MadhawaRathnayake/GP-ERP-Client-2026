@@ -1,4 +1,4 @@
-import { BanIcon, CheckIcon, FileTextIcon, PencilIcon, 
+import { BanIcon, CheckIcon, CopyPlusIcon, FileTextIcon, PencilIcon, 
   RotateCcwIcon, Trash2Icon, Undo2Icon } from "lucide-react"
 import { Fragment, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -6,6 +6,7 @@ import { company } from "@/app/company"
 import { useCan, type PermissionKey } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { ConfirmButton } from "@/components/ConfirmButton"
+import { ReasonButton } from "@/components/ReasonButton"
 import { DetailSkeleton } from "@/components/DetailCard"
 import { LineBreakdown } from "@/pages/MoneyDocuments/LineBreakdown"
 import { QueryError } from "@/components/StatusView"
@@ -148,14 +149,16 @@ export function QuotationPage() {
           />
         )}
         {canChangeStatus("QUOTATIONS.CANCEL") && (status === "active" || isConfirmed) && (
-          <ConfirmButton
+          <ReasonButton
             icon={BanIcon}
             label="Cancel quotation"
             title={`Cancel ${number}?`}
-            description="It stays in the list as Cancelled. You can reopen it later."
+            description="It stays in the list as Cancelled. You can reopen it later. Say why it is cancelled."
             destructive
             pending={updateQuotation.isPending}
-            onConfirm={setStatus("cancelled")}
+            onConfirm={(reason, close) =>
+              updateQuotation.mutate({ id: quotation.id, status: "cancelled", cancelReason: reason }, { onSuccess: close })
+            }
           />
         )}
         {isActive && can("QUOTATIONS.DELETE") && (
@@ -181,6 +184,10 @@ export function QuotationPage() {
         )}
         {isActive && can("QUOTATIONS.EDIT") && (
           <TopBarButton to={`/quotations/${quotation.id}/edit`} icon={PencilIcon} label="Edit" />
+        )}
+        {/* A new quotation filled with this one's details, whatever its status. */}
+        {can("QUOTATIONS.CREATE") && (
+          <TopBarButton to={`/quotations/create?copyFrom=${quotation.id}`} icon={CopyPlusIcon} label="Copy as new" />
         )}
         {/* As in the old system, a cancelled quotation has no document to send. */}
         {!isCancelled(status) && (
@@ -238,6 +245,13 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
           <QuotationProgress status={quotation.status} isDeleted={quotation.isDeleted} />
         </div>
       </div>
+      {isCancelled(quotation.status) && quotation.cancelReason && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+          <span className="font-medium text-destructive">Cancelled: </span>
+          {quotation.cancelReason}
+          {quotation.cancelledAt && <span className="text-muted-foreground"> · {format.dateTime(quotation.cancelledAt)}</span>}
+        </p>
+      )}
       <div className="relative pt-3">
         <div aria-hidden className={cn(backCardClass, quotation.isDeleted ? "bg-muted-foreground/40" : statusBand(quotation.status))}>
           <div className={backCardFadeClass} />

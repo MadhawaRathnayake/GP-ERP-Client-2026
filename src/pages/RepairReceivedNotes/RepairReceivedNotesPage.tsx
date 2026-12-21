@@ -6,9 +6,10 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
+import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/SearchInput"
 import { StatusPill } from "@/components/StatusPill"
-import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
@@ -98,12 +99,18 @@ export function RepairReceivedNotesPage() {
         <SearchInput placeholder="Search RRN no., customer, who brought it, model, serial…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
-        {can("REPAIR_RECEIVED_NOTES.CREATE") && <TopBarButton tone="main" to="/repair-received-notes/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={notes.data?.length} total={count.data} label="repair received notes" />
       </TopBarActions>
-      <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Repair received notes</h1>
-        <p className="text-sm text-muted-foreground">Items customers bring in for repair. Confirm one, then create its repair.</p>
+        {can("REPAIR_RECEIVED_NOTES.CREATE") && (
+          <Button variant="strong" className="h-10 px-4" asChild>
+            <Link to="/repair-received-notes/create">
+              <PlusIcon />
+              New repair received note
+            </Link>
+          </Button>
+        )}
       </div>
       <DataGrid
         columns={columns}

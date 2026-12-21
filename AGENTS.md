@@ -389,7 +389,6 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 
 ## Not built yet
 
-- Delivery notes: "Delivered", dispatch date and delivery method (the PDF prints them empty).
 - The old system's serial-number data import.
 - Tests, role delete (the API has none), a user deactivate button (set Status to Inactive on the edit page).
 

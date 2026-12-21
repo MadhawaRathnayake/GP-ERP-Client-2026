@@ -1,17 +1,24 @@
 import { useFormat } from "@/app/settings"
 import { cn } from "@/lib/utils"
 
-// What every approvable document (IR, PO, stock transfer) sends for each decision.
+// What every approvable document (IR, PO, stock transfer, an invoice's cancel requests) sends for each decision.
 interface Approval {
   id: number
-  decision: "approved" | "rejected"
+  decision: "approved" | "rejected" | "requested" | "withdrawn"
   isAutomatic: boolean
   reason: string | null
   createdAt: string
   creator: { name: string } | null
 }
 
-// Every approve and reject decision, oldest first.
+const decisionLabels: Record<Approval["decision"], string> = {
+  approved: "Approved",
+  rejected: "Rejected",
+  requested: "Requested",
+  withdrawn: "Withdrawn",
+}
+
+// Every decision, oldest first.
 export function ApprovalHistory({ approvals }: { approvals: Approval[] }) {
   const format = useFormat()
 
@@ -25,8 +32,14 @@ export function ApprovalHistory({ approvals }: { approvals: Approval[] }) {
           {approvals.map((approval) => (
             <li key={approval.id} className="space-y-1 border-b px-2 py-3">
               <p>
-                <span className={cn("font-medium", approval.decision === "approved" ? "text-status-confirmed" : "text-destructive")}>
-                  {approval.decision === "approved" ? "Approved" : "Rejected"}
+                <span
+                  className={cn(
+                    "font-medium",
+                    approval.decision === "approved" && "text-status-confirmed",
+                    approval.decision === "rejected" && "text-destructive",
+                  )}
+                >
+                  {decisionLabels[approval.decision]}
                 </span>
                 {approval.isAutomatic && <span className="text-muted-foreground"> automatically (approval was off)</span>}{" "}
                 <span className="text-sm text-muted-foreground">

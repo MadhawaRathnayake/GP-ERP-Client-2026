@@ -62,7 +62,7 @@ export interface InternalRequisitionItem {
 // An approve or reject decision; automatic = approved on save because approval was off.
 export interface Approval {
   id: number
-  decision: "approved" | "rejected"
+  decision: "approved" | "rejected" | "requested" | "withdrawn" // the last two only on an invoice's cancel request
   isAutomatic: boolean
   reason: string | null
   createdAt: string

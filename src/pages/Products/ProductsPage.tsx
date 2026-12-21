@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { Link } from "react-router-dom"
 import { useCan } from "@/app/auth"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
+import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/SearchInput"
 import { TopBarButton } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -46,17 +47,23 @@ export function ProductsPage() {
   return (
     <div className="space-y-4">
       <TopBarActions>
-        {/* Hidden on phones: the search box and button need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Products</h1>
         <SearchInput placeholder="Search products…" />
-      {can("CATEGORY.VIEW") && (<TopBarButton to="/products/categories" icon={TagsIcon} label="Categories" />)}
+        {can("CATEGORY.VIEW") && (<TopBarButton to="/products/categories" icon={TagsIcon} label="Categories" />)}
         {can("ACCESSORIES.VIEW") && (
           <TopBarButton to="/products/accessories" icon={CableIcon} label="Accessories" />
         )}
-        {can("PRODUCTS.CREATE") && (
-          <TopBarButton tone="main" to="/products/create" icon={PlusIcon} label="Create new" />
-        )}
       </TopBarActions>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Products</h1>
+        {can("PRODUCTS.CREATE") && (
+          <Button variant="strong" className="h-10 px-4" asChild>
+            <Link to="/products/create">
+              <PlusIcon />
+              New product
+            </Link>
+          </Button>
+        )}
+      </div>
       <DataGrid
         columns={columns}
         query={products}

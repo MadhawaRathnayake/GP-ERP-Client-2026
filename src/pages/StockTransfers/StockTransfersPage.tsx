@@ -6,8 +6,9 @@ import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
 import { BranchFilter } from "@/components/BranchFilter"
 import { DataGrid, type GridFeatures } from "@/components/DataGrid"
+import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/SearchInput"
-import { AdvancedSearchButton, ListWindowInfo, TopBarButton } from "@/components/TopBarButton"
+import { AdvancedSearchButton, ListWindowInfo } from "@/components/TopBarButton"
 import { TopBarActions } from "@/components/TopBarActions"
 import { useAdvancedSearch, useBranchFilter } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
@@ -67,14 +68,22 @@ export function StockTransfersPage() {
   return (
     <div className="space-y-4">
       <TopBarActions>
-        {/* Hidden on phones: the search box and buttons need the room, and the sidebar names the page. */}
-        <h1 className="mr-2 hidden text-2xl font-semibold tracking-tight sm:block">Stock transfers</h1>
         <SearchInput placeholder="Search transfer no., warehouse, remarks, status…" />
         <AdvancedSearchButton search={advanced} />
         <BranchFilter filter={branch} />
-        {can("STOCK_TRANSFERS.CREATE") && <TopBarButton tone="main" to="/stock-transfers/create" icon={PlusIcon} label="Create new" />}
         <ListWindowInfo loaded={transfers.data?.length} total={count.data} label="stock transfers" />
       </TopBarActions>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Stock transfers</h1>
+        {can("STOCK_TRANSFERS.CREATE") && (
+          <Button variant="strong" className="h-10 px-4" asChild>
+            <Link to="/stock-transfers/create">
+              <PlusIcon />
+              New stock transfer
+            </Link>
+          </Button>
+        )}
+      </div>
       <DataGrid
         columns={columns}
         query={transfers}

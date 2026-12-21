@@ -87,7 +87,6 @@ export function WarrantyInvoicesPage() {
       </TopBarActions>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Warranty invoices</h1>
-        <p className="text-sm text-muted-foreground">Replacement units issued for confirmed warranty claims, and any fee.</p>
       </div>
       <DataGrid
         columns={columns}

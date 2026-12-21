@@ -2,6 +2,7 @@ import type { TrackingType } from "@/pages/Products/types"
 import type { VatMethod } from "@/pages/MoneyDocuments/documentAmounts"
 import type { DiscountType, QuotationItemInput, QuotationStatus, SalesManager } from "@/pages/MoneyDocuments/Quotations/types"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
+import type { Approval } from "@/pages/InternalRequisitions/types"
 
 // Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; finalizing gives it its invoice
 // number and commits its products (no longer available; issuing the delivery note takes them out of the warehouse);
@@ -20,6 +21,10 @@ export const statusLabels: Record<InvoiceStatus, string> = {
 }
 
 export const isCancelled = (status: InvoiceStatus) => status === "cancelled" || status === "cancelledAfterFinalized"
+
+// A request to cancel it waits for a decision: nothing else can be done to it meanwhile.
+export const hasCancelRequest = (invoice: Pick<InvoiceSummary, "status" | "cancelRequestedAt">) =>
+  invoice.cancelRequestedAt !== null && !isCancelled(invoice.status)
 
 // Mirrors SalesDocumentType in GP-ERP-Server/prisma/schema.prisma. The invoices made here (pages/Invoices) are sales;
 // service is a repair's invoice (pages/RepairInvoices), warranty a warranty claim's (pages/WarrantyInvoices), or either
@@ -218,6 +223,14 @@ export interface InvoiceSummary {
   finalizedAt: string | null
   cancelledBy: string | null
   cancelledAt: string | null
+  // Why it was cancelled, or why a waiting request asks to.
+  cancelReason: string | null
+  // A request to cancel waits for a decision while these are set and it isn't cancelled (Admin → Approvals); kept once
+  // approved.
+  cancelRequestedBy: string | null
+  cancelRequestedAt: string | null
+  // Who prepared the goods: a sales invoice needs one to be finalized.
+  itemPreparerId: string | null
   // Imported from the old system: read only, it can't be cancelled here (its stock is as the old system left it).
   isImported: boolean
   // The branch of the user who made it (useBranchName in pages/Admin/api.ts).
@@ -281,6 +294,10 @@ export interface Invoice extends Omit<InvoiceSummary, "customer" | "quotation"> 
   creator: Person | null
   finalizer: Person | null
   canceller: Person | null
+  cancelRequester: Person | null
+  itemPreparer: Person | null
+  // Decisions on requests to cancel it, oldest first.
+  cancelApprovals: Approval[]
 }
 
 // What can change on a draft. The rest comes from the quotation.

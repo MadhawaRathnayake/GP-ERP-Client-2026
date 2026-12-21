@@ -1,9 +1,10 @@
-import { ArrowLeftRightIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
+import { PackageCheckIcon, TruckIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
 import { cn } from "@/lib/utils"
@@ -28,9 +30,17 @@ import { useBranchName, useWarehouses } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/MoneyDocuments/Invoices/types"
-import { useDeliveryNote, useItemIssuers, useItemVerifiers, useSetItemIssuer, useSetItemVerifier } from "./api"
+import {
+  useConfirmDelivered,
+  useDeliveryNote,
+  useItemIssuers,
+  useItemVerifiers,
+  useSetDispatch,
+  useSetItemIssuer,
+  useSetItemVerifier,
+} from "./api"
 import { DeliveryNoteProgress, DeliveryNoteStatusLabel } from "./DeliveryNoteStatus"
-import { type DropdownUser } from "./types"
+import { type DeliveryNote, type DropdownUser } from "./types"
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
 const backCardFadeClass = "h-full bg-linear-to-r from-transparent via-card/35 to-card/70"
@@ -90,10 +100,14 @@ export function DeliveryNotePage() {
 
   const canSetIssuer = isDraft && note.itemVerifierId !== null && note.warehouseId !== null && can("DELIVERY_NOTES.SET_ISSUER")
 
+  // As in the old system: once issued (both people added) and until it is confirmed delivered.
+  const isIssued = note?.status === "issued"
+
   const verifiers = useItemVerifiers(canSetVerifier)
   const issuers = useItemIssuers(canSetIssuer)
   const setVerifier = useSetItemVerifier()
   const setIssuer = useSetItemIssuer()
+  const confirmDelivered = useConfirmDelivered()
 
   if (isPending || isError) {
     return (
@@ -124,6 +138,8 @@ export function DeliveryNotePage() {
     ["Order Date", invoice.finalizedAt ? format.date(invoice.finalizedAt) : "-"],
     ["Delivery Note No.", note.deliveryNoteNumber],
     ["Customer Code", customer.code],
+    ["Dispatch Date", note.dispatchDate ? format.date(note.dispatchDate) : "-"],
+    ["Delivery Method", note.deliveryMethod ?? "-"],
     ...(invoice.type !== "sales" ? ([["Type", typeLabels[invoice.type]]] satisfies [string, string][]) : []),
   ]
 
@@ -133,9 +149,9 @@ export function DeliveryNotePage() {
 
   const band = note.status === "cancelled"
     ? "bg-destructive"
-    : note.status === "issued"
+    : note.status === "delivered"
       ? "bg-status-done"
-      : note.itemVerifierId
+      : note.status === "issued" || note.itemVerifierId
         ? "bg-status-confirmed"
         : "bg-status-open"
 
@@ -180,12 +196,18 @@ export function DeliveryNotePage() {
             onSave={(userId, _warehouseId, close) => setIssuer.mutate({ id: note.id, userId }, { onSuccess: close })}
           />
         )}
-        {/* A note is issued from one warehouse: goods elsewhere are moved there first, still sold to this invoice
-            (warehouses plan, decision 10). The transfer form loads the invoice from /invoices, which leaves a warranty
-            claim's out, so not for those. */}
-        {isDraft && invoice.warrantyClaimId === null && can("STOCK_TRANSFERS.CREATE") && can("INVOICES.VIEW") && (
-          <TopBarButton to={`/stock-transfers/create?invoiceId=${invoice.id}`} icon={ArrowLeftRightIcon} label="Move goods to another warehouse" />
+        {isIssued && can("DELIVERY_NOTES.CONFIRM_DELIVERED") && (
+          <ConfirmButton
+            icon={PackageCheckIcon}
+            label="Confirm delivered"
+            title="Confirm delivered"
+            description={`Mark delivery note ${note.deliveryNoteNumber} as delivered to ${customer.name}. Its dispatch date and delivery method can't be changed after this.`}
+            primary
+            pending={confirmDelivered.isPending}
+            onConfirm={(close) => confirmDelivered.mutate(note.id, { onSuccess: close })}
+          />
         )}
+        {isIssued && can("DELIVERY_NOTES.SET_DISPATCH") && <DispatchDialog note={note} />}
         {/* Two copies of the same note, as in the old system. A cancelled note has none. */}
         {note.status !== "cancelled" &&
           (["Customer", "Warehouse"] as const).map((copy) => (
@@ -205,6 +227,18 @@ export function DeliveryNotePage() {
               }
             />
           ))}
+        {/* As in the old system: once delivered, for the lines that carry a warranty. */}
+        {note.status === "delivered" && invoice.items.some((item) => item.warrantyMonths > 0) && (
+          <PdfButtons
+            name="warranty card"
+            fileName={`${note.deliveryNoteNumber} ${customer.name} (Warranty Card).pdf`}
+            document={() =>
+              import("./WarrantyCardDocument").then((module) => (
+                <module.WarrantyCardDocument note={note} invoiceDate={orderDate} countryName={addressCountry(customer.country)} />
+              ))
+            }
+          />
+        )}
       </TopBarActions>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
@@ -398,6 +432,7 @@ export function DeliveryNotePage() {
             </Info>
           )}
           <Info label="Issued">{note.issuedAt && `${format.dateTime(note.issuedAt)}${note.itemIssuer ? ` by ${note.itemIssuer.name}` : ""}`}</Info>
+          <Info label="Delivered">{note.deliveredAt && `${format.dateTime(note.deliveredAt)}${note.deliveredBy ? ` by ${note.deliveredBy.name}` : ""}`}</Info>
           <Info label="Modified">{note.modifiedAt && format.dateTime(note.modifiedAt)}</Info>
         </dl>
       </Card>
@@ -411,6 +446,66 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="break-words whitespace-pre-line">{children || "—"}</dd>
     </div>
+  )
+}
+
+// The dispatch date and delivery method, both changeable until the note is delivered. The method is free text, as in
+// the old system.
+function DispatchDialog({ note }: { note: DeliveryNote }) {
+  const setDispatch = useSetDispatch()
+  const [open, setOpen] = useState(false)
+  const [dispatchDate, setDispatchDate] = useState("")
+
+  const [deliveryMethod, setDeliveryMethod] = useState("")
+
+  const canSave = dispatchDate !== "" && !setDispatch.isPending
+
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      // Today, in the browser's day, when none is set yet.
+      setDispatchDate(note.dispatchDate ?? new Date().toLocaleDateString("en-CA"))
+      setDeliveryMethod(note.deliveryMethod ?? "")
+    }
+    setOpen(next)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <TopBarButton icon={TruckIcon} label={note.dispatchDate ? "Change dispatch" : "Set dispatch"} />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Dispatch details</DialogTitle>
+          <DialogDescription>When the items are sent and how. Both print on the delivery note.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="dispatch-date">Dispatch date</Label>
+          <Input id="dispatch-date" type="date" value={dispatchDate} onChange={(event) => setDispatchDate(event.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="delivery-method">Delivery method</Label>
+          <Input
+            id="delivery-method"
+            value={deliveryMethod}
+            maxLength={200}
+            placeholder="Company lorry"
+            onChange={(event) => setDeliveryMethod(event.target.value)}
+          />
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Back</Button>
+          </DialogClose>
+          <Button
+            disabled={!canSave}
+            onClick={() => setDispatch.mutate({ id: note.id, dispatchDate, deliveryMethod }, { onSuccess: () => setOpen(false) })}
+          >
+            {setDispatch.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

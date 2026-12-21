@@ -27,6 +27,17 @@ export async function setItemIssuer({ id, userId }: { id: number; userId: string
   return data
 }
 
+// Both are sent each time; an empty method clears it.
+export async function setDispatch({ id, ...body }: { id: number; dispatchDate: string; deliveryMethod: string }): Promise<DeliveryNote> {
+  const { data } = await http.post<DeliveryNote>(`/delivery-notes/${id}/dispatch`, body)
+  return data
+}
+
+export async function confirmDelivered(id: number): Promise<DeliveryNote> {
+  const { data } = await http.post<DeliveryNote>(`/delivery-notes/${id}/delivered`)
+  return data
+}
+
 export async function fetchItemVerifiers(): Promise<DropdownUser[]> {
   const { data } = await http.get<DropdownUser[]>("/delivery-notes/item-verifiers")
   return data
@@ -123,6 +134,39 @@ export function useSetItemIssuer() {
     },
     onError: (error) => {
       toast.error(`Could not save the item issuer: ${error.message}`)
+    },
+  })
+}
+
+export function useSetDispatch() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: setDispatch,
+    onSuccess: (note) => {
+      queryClient.setQueryData<DeliveryNoteSummary[]>(["delivery-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
+      toast.success(`Saved the dispatch details on delivery note ${note.deliveryNoteNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save the dispatch details: ${error.message}`)
+    },
+  })
+}
+
+export function useConfirmDelivered() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: confirmDelivered,
+    onSuccess: (note) => {
+      queryClient.setQueryData<DeliveryNoteSummary[]>(["delivery-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
+      toast.success(`Delivery note ${note.deliveryNoteNumber} is delivered`)
+    },
+    onError: (error) => {
+      toast.error(`Could not confirm the delivery: ${error.message}`)
     },
   })
 }
