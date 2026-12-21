@@ -392,6 +392,11 @@ section Procurement: internal requisitions, purchase orders and GRNs are built (
 - The old system's serial-number data import.
 - Tests, role delete (the API has none), a user deactivate button (set Status to Inactive on the edit page).
 
+Reports, summaries and AI reports (sidebar Analytics): `../GP-ERP-Server/docs/plans/reports.md` and the `new-report`
+skill. A report is a simple screen made live from the database (no cache, nothing stored): the server gives correct
+data, the page shows it, with PDF and Excel export. Each report has its own `<NAME>_REPORT.VIEW`; `REPORTS.VIEW` only
+shows the sidebar sections.
+
 Plans for stock, branches and numbering: `../GP-ERP-Server/docs/plans/warehouses.md`; after sales:
 `after-sales.md`; serial numbers: `serial-numbers.md` (same folder). Quotations and invoices are sales only; repairs and
 warranty claims have their own invoices and pages.

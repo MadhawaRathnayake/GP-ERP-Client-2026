@@ -2,7 +2,7 @@ import { ArrowLeftRightIcon, BarChart3Icon, HammerIcon, ShieldAlertIcon, Receipt
 
 import type { PermissionKey } from "@/app/auth"
 
-interface AppPage {
+export interface AppPage {
   label: string
   to: string
   icon: LucideIcon
@@ -11,6 +11,9 @@ interface AppPage {
   permission: PermissionKey | readonly PermissionKey[]
   // Sidebar heading this link sits under. Keep links of one section next to each other.
   section?: string
+  // Links folded under this one in the sidebar; it opens and closes them instead of opening a page. It shows with its
+  // own `permission`, even when the user may open none of them.
+  children?: AppPage[]
 }
 
 // The admin screen shows a card for each of these the user has, so its link needs any one of them.
@@ -43,7 +46,18 @@ export const appPages: AppPage[] = [
   { label: "Repair invoices", to: "/repair-invoices", icon: ReceiptIcon, end: false, permission: "REPAIR_INVOICES.VIEW", section: "After sales" },
   { label: "Troubleshoots", to: "/troubleshoots", icon: ShieldAlertIcon, end: false, permission: "TROUBLESHOOTS.VIEW", section: "After sales" },
   { label: "Warranty invoices", to: "/warranty-invoices", icon: ShieldCheckIcon, end: false, permission: "WARRANTY_INVOICES.VIEW", section: "After sales" },
-  { label: "Reports", to: "/reports", icon: BarChart3Icon, end: false, permission: "REPORTS.VIEW", section: "Analysis" },
+  {
+    label: "Reports",
+    to: "/reports",
+    icon: BarChart3Icon,
+    end: false,
+    permission: "REPORTS.VIEW",
+    section: "Analytics",
+    children: [
+      { label: "Invoice report", to: "/reports/invoices", icon: FileTextIcon, end: true, permission: "INVOICE_REPORT.VIEW" },
+      { label: "Quotation report", to: "/reports/quotations", icon: ReceiptTextIcon, end: true, permission: "QUOTATION_REPORT.VIEW" },
+    ],
+  },
 ]
 
 // Where to send a user who lands somewhere they cannot go: their first sidebar screen (none if their role has no screens).
