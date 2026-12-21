@@ -7,6 +7,9 @@ import { RequirePermission } from "@/app/RequirePermission"
 import { NotFoundPage } from "@/components/StatusView"
 import { LoginPage } from "@/pages/Login/LoginPage"
 
+const InvoiceReportPage = lazy(() =>
+  import("@/pages/Reports/InvoiceReport/InvoiceReportPage").then((m) => ({ default: m.InvoiceReportPage })),
+)
 const AdminPage = lazy(() => import("@/pages/Admin/AdminPage").then((m) => ({ default: m.AdminPage })))
 const EditRolePage = lazy(() => import("@/pages/Admin/EditRolePage").then((m) => ({ default: m.EditRolePage })))
 const EditUserPage = lazy(() => import("@/pages/Admin/EditUserPage").then((m) => ({ default: m.EditUserPage })))
@@ -714,6 +717,14 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="REPORTS.VIEW">
             <ReportPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "reports/invoices",
+        element: (
+          <RequirePermission permission="INVOICE_REPORT.VIEW">
+            <InvoiceReportPage />
           </RequirePermission>
         ),
       },
