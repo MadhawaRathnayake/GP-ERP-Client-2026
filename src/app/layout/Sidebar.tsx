@@ -54,9 +54,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                 cn(
                   "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                   !collapsed && "md:justify-start",
-                  // The current page is a plain raised tile over the scene: white in light, a light wash in dark.
                   isActive
-                    ? "bg-card/85 font-semibold text-foreground shadow-xs dark:bg-foreground/8"
+                    ? "relative bg-card/85 font-semibold text-foreground shadow-card before:absolute before:top-1/2 before:left-1 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-primary dark:bg-foreground/8"
                     : "text-muted-foreground hover:bg-card/50 hover:text-foreground dark:hover:bg-foreground/5",
                 )
               }

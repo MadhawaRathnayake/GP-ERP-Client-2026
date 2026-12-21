@@ -17,8 +17,8 @@ export async function fetchPurchaseOrder(id: string): Promise<PurchaseOrder> {
   return data
 }
 
-export async function createPurchaseOrder(body: NewPurchaseOrder): Promise<PurchaseOrder> {
-  const { data } = await http.post<PurchaseOrder>("/purchase-orders", body)
+export async function createPurchaseOrder(body: NewPurchaseOrder, requestKey: string): Promise<PurchaseOrder> {
+  const { data } = await http.post<PurchaseOrder>("/purchase-orders", body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -106,11 +106,12 @@ export function usePurchaseOrder(id: string) {
   return useQuery({ queryKey: ["purchase-orders", "detail", id], queryFn: () => fetchPurchaseOrder(id) })
 }
 
-export function useCreatePurchaseOrder() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreatePurchaseOrder(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createPurchaseOrder,
+    mutationFn: (body: NewPurchaseOrder) => createPurchaseOrder(body, requestKey),
     onSuccess: (order) => {
       // Creating approves the IR, and cancelling cancels it and its open GRN: refresh all three.
       queryClient.setQueryData<PurchaseOrderSummary[]>(["purchase-orders", "list"], (list) => list && mergeRows(list, [order], madeSinceWindow))

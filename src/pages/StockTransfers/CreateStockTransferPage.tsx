@@ -15,6 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { WarehouseSelect } from "@/components/WarehouseSelect"
+import { newRequestKey } from "@/lib/http"
 import { useWarehouseName } from "@/pages/Admin/api"
 import { useInvoice } from "@/pages/MoneyDocuments/Invoices/api"
 import type { Invoice } from "@/pages/MoneyDocuments/Invoices/types"
@@ -104,7 +105,9 @@ export function CreateStockTransferPage() {
 
   const invoiceId = searchParams.get("invoiceId")
 
-  const createTransfer = useCreateStockTransfer()
+  const [requestKey] = useState(newRequestKey)
+
+  const createTransfer = useCreateStockTransfer(requestKey)
 
   const save = (transfer: NewStockTransfer) =>
     createTransfer.mutate(transfer, { onSuccess: (created) => navigate(`/stock-transfers/${created.id}`, { replace: true }) })

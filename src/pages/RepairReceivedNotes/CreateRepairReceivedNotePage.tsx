@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { InvoiceLookup } from "@/pages/MoneyDocuments/Invoices/InvoiceFinder"
@@ -204,7 +205,8 @@ interface ItemRowProps {
 export function CreateRepairReceivedNotePage() {
   const navigate = useNavigate()
   const technicians = useTechnicians()
-  const createNote = useCreateRepairReceivedNote()
+  const [requestKey] = useState(newRequestKey)
+  const createNote = useCreateRepairReceivedNote(requestKey)
 
   const back = { to: "/repair-received-notes", label: "Repair received notes" }
 

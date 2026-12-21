@@ -1,6 +1,8 @@
+import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { PageLoader } from "@/components/PageLoader"
 import { QueryError } from "@/components/StatusView"
+import { newRequestKey } from "@/lib/http"
 import { useReceiveGoods, useStockTransfer } from "./api"
 import { TransferBatchForm } from "./StockTransferShipmentPage"
 
@@ -10,7 +12,8 @@ export function StockTransferReceiptPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
   const transfer = useStockTransfer(id)
-  const receive = useReceiveGoods()
+  const [requestKey] = useState(newRequestKey)
+  const receive = useReceiveGoods(requestKey)
 
   if (transfer.isPending) return <PageLoader />
 

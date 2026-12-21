@@ -75,7 +75,7 @@ export interface SerialNumberCheck {
   existing: { serialItemId: number; sku: string } | null
 }
 
-// A product's stock and units, over every warehouse (stockWithoutSerial in the server's serial-items.units.ts).
+// A product's stock and units, over every warehouse (stockWithoutSerial in the server's serial-items.service.units.ts).
 export interface StockCheckRow {
   productId: string
   sku: string

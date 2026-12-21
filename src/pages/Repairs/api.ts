@@ -19,8 +19,8 @@ export async function fetchRepair(id: string): Promise<Repair> {
 }
 
 // Its parts are held (committed) at once; the note becomes repairCreated.
-export async function createRepair(body: NewRepair): Promise<Repair> {
-  const { data } = await http.post<Repair>("/repairs", body)
+export async function createRepair(body: NewRepair, requestKey: string): Promise<Repair> {
+  const { data } = await http.post<Repair>("/repairs", body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -125,11 +125,12 @@ export function useRepair(id: string) {
   return useQuery({ queryKey: ["repairs", "detail", id], queryFn: () => fetchRepair(id) })
 }
 
-export function useCreateRepair() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateRepair(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createRepair,
+    mutationFn: (body: NewRepair) => createRepair(body, requestKey),
     onSuccess: (repair) => {
       queryClient.setQueryData<RepairSummary[]>(["repairs", "list"], (list) => list && mergeRows(list, [repair], madeSinceWindow))
       // The note now has its repair.

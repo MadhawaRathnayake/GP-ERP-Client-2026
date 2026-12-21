@@ -18,8 +18,8 @@ export async function fetchRepairReceivedNote(id: string): Promise<RepairReceive
   return data
 }
 
-export async function createRepairReceivedNote(body: NewRepairReceivedNote): Promise<RepairReceivedNote> {
-  const { data } = await http.post<RepairReceivedNote>("/repair-received-notes", body)
+export async function createRepairReceivedNote(body: NewRepairReceivedNote, requestKey: string): Promise<RepairReceivedNote> {
+  const { data } = await http.post<RepairReceivedNote>("/repair-received-notes", body, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -109,11 +109,12 @@ export function useRepairReceivedNote(id: string) {
   return useQuery({ queryKey: ["repair-received-notes", "detail", id], queryFn: () => fetchRepairReceivedNote(id) })
 }
 
-export function useCreateRepairReceivedNote() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateRepairReceivedNote(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createRepairReceivedNote,
+    mutationFn: (body: NewRepairReceivedNote) => createRepairReceivedNote(body, requestKey),
     onSuccess: (note) => {
       queryClient.setQueryData<RepairReceivedNoteSummary[]>(["repair-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       toast.success(`Created repair received note ${note.repairReceivedNoteNumber}`)

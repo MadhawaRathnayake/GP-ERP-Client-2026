@@ -15,7 +15,7 @@ import { typeLabels, type FoundInvoice, type FoundInvoiceLine, type FoundUnit, t
 // Finding the invoice an item was sold on, from whatever the customer remembers (finalized invoices only, of any age,
 // the old system's too). InvoiceLookup is the quick box: one exact number, usually a scanned serial. InvoiceFinderDialog
 // is Advanced search: any details together, and a card per matching invoice to pick the item from. Used by the screens
-// that take an item back (repair received notes); the server lets in their permissions (invoices.find.ts).
+// that take an item back (repair received notes); the server lets in their permissions (invoices.service.find.ts).
 const MIN_TEXT = 3
 
 // ─── Quick lookup ───

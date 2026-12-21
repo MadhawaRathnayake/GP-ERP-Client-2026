@@ -19,6 +19,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { invoiceNumberOf, paymentDetailsLabels, paymentMethodLabels, type PaymentMethod, type WarrantyChoice } from "@/pages/MoneyDocuments/Invoices/types"
 import { useProducts } from "@/pages/Products/api"
@@ -164,7 +165,8 @@ export function CreateWarrantyInvoicePage() {
   const claim = useTroubleshoot(troubleshootId)
   const products = useProducts()
   const { data: settings } = useSettings()
-  const createInvoice = useCreateWarrantyInvoice()
+  const [requestKey] = useState(newRequestKey)
+  const createInvoice = useCreateWarrantyInvoice(requestKey)
 
   const back = troubleshootId
     ? { to: `/troubleshoots/${troubleshootId}`, label: claim.data?.troubleshootNumber ?? "Troubleshoot" }

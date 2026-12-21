@@ -26,6 +26,7 @@ import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog, ProductThumbnail } from "@/pages/Products/ProductPicker"
 import type { ProductRow } from "@/pages/Products/types"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { fillable, optionalAmount, plainAmount, withCommas } from "@/pages/MoneyDocuments/lineForm"
 import { useRepairReceivedNote } from "@/pages/RepairReceivedNotes/api"
 import { canCreateRepair, customerNameOf } from "@/pages/RepairReceivedNotes/types"
@@ -122,7 +123,9 @@ export function CreateRepairPage() {
 
   const technicians = useRepairTechnicians()
 
-  const createRepair = useCreateRepair()
+  const [requestKey] = useState(newRequestKey)
+
+  const createRepair = useCreateRepair(requestKey)
 
   const back = noteId
     ? { to: `/repair-received-notes/${noteId}`, label: note.data?.repairReceivedNoteNumber ?? "Repair received note" }

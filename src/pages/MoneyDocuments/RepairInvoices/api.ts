@@ -19,8 +19,8 @@ export async function fetchRepairInvoice(id: string): Promise<RepairInvoice> {
 }
 
 // A draft for a completed repair: one line per spare part and the service charge (both default to the repair's).
-export async function createRepairInvoice(body: NewRepairInvoice): Promise<RepairInvoice> {
-  const { data } = await http.post<RepairInvoice>("/repair-invoices", body)
+export async function createRepairInvoice(body: NewRepairInvoice, requestKey: string): Promise<RepairInvoice> {
+  const { data } = await http.post<RepairInvoice>("/repair-invoices", body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -128,11 +128,12 @@ export function useRepairInvoice(id: string) {
   return useQuery({ queryKey: ["repair-invoices", "detail", id], queryFn: () => fetchRepairInvoice(id) })
 }
 
-export function useCreateRepairInvoice() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateRepairInvoice(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createRepairInvoice,
+    mutationFn: (body: NewRepairInvoice) => createRepairInvoice(body, requestKey),
     onSuccess: (invoice) => {
       queryClient.setQueryData<RepairInvoiceSummary[]>(["repair-invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       // The repair and its note now show the invoice.

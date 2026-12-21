@@ -18,8 +18,8 @@ export async function fetchWarrantyInvoice(id: string): Promise<WarrantyInvoice>
 }
 
 // A draft for a claim confirmed for replacement (emailed or not): the replacement lines at 0.00 with their warranty, and the claim's fee unless sent.
-export async function createWarrantyInvoice(body: NewWarrantyInvoice): Promise<WarrantyInvoice> {
-  const { data } = await http.post<WarrantyInvoice>("/warranty-invoices", body)
+export async function createWarrantyInvoice(body: NewWarrantyInvoice, requestKey: string): Promise<WarrantyInvoice> {
+  const { data } = await http.post<WarrantyInvoice>("/warranty-invoices", body, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -128,11 +128,12 @@ export function useWarrantyInvoice(id: string) {
   return useQuery({ queryKey: ["warranty-invoices", "detail", id], queryFn: () => fetchWarrantyInvoice(id) })
 }
 
-export function useCreateWarrantyInvoice() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateWarrantyInvoice(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createWarrantyInvoice,
+    mutationFn: (body: NewWarrantyInvoice) => createWarrantyInvoice(body, requestKey),
     onSuccess: (invoice) => {
       queryClient.setQueryData<WarrantyInvoiceSummary[]>(["warranty-invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       // The claim now shows the invoice and its two ticks.

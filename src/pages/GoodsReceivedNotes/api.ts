@@ -18,13 +18,13 @@ export async function fetchGoodsReceivedNote(id: string): Promise<GoodsReceivedN
 }
 
 // The order's first delivery, which makes its GRN.
-export async function createGoodsReceivedNote(body: NewGoodsReceivedNote): Promise<GoodsReceivedNote> {
-  const { data } = await http.post<GoodsReceivedNote>("/goods-received-notes", body)
+export async function createGoodsReceivedNote(body: NewGoodsReceivedNote, requestKey: string): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>("/goods-received-notes", body, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
-export async function addDelivery({ id, ...delivery }: DeliveryFields & { id: number }): Promise<GoodsReceivedNote> {
-  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/deliveries`, delivery)
+export async function addDelivery({ id, ...delivery }: DeliveryFields & { id: number }, requestKey: string): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/deliveries`, delivery, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -102,11 +102,12 @@ export function useGoodsReceivedNote(id: string) {
   return useQuery({ queryKey: ["goods-received-notes", "detail", id], queryFn: () => fetchGoodsReceivedNote(id) })
 }
 
-export function useCreateGoodsReceivedNote() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateGoodsReceivedNote(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createGoodsReceivedNote,
+    mutationFn: (body: NewGoodsReceivedNote) => createGoodsReceivedNote(body, requestKey),
     onSuccess: (note) => {
       // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
       queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
@@ -122,11 +123,12 @@ export function useCreateGoodsReceivedNote() {
   })
 }
 
-export function useAddDelivery() {
+// requestKey: one per open delivery form, so a second press doesn't record the same delivery twice.
+export function useAddDelivery(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: addDelivery,
+    mutationFn: (delivery: DeliveryFields & { id: number }) => addDelivery(delivery, requestKey),
     onSuccess: (note) => {
       // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
       queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))

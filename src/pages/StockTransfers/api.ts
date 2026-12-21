@@ -18,8 +18,8 @@ export async function fetchStockTransfer(id: string): Promise<StockTransfer> {
   return data
 }
 
-export async function createStockTransfer(body: NewStockTransfer): Promise<StockTransfer> {
-  const { data } = await http.post<StockTransfer>("/stock-transfers", body)
+export async function createStockTransfer(body: NewStockTransfer, requestKey: string): Promise<StockTransfer> {
+  const { data } = await http.post<StockTransfer>("/stock-transfers", body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -48,14 +48,14 @@ export async function cancelStockTransfer({ id, reason }: { id: number; reason: 
   return data
 }
 
-export async function sendShipment({ id, ...body }: BatchInput): Promise<StockTransfer> {
-  const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/shipments`, body)
+export async function sendShipment({ id, ...body }: BatchInput, requestKey: string): Promise<StockTransfer> {
+  const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/shipments`, body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
 
-export async function receiveGoods({ id, ...body }: BatchInput): Promise<StockTransfer> {
-  const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/receipts`, body)
+export async function receiveGoods({ id, ...body }: BatchInput, requestKey: string): Promise<StockTransfer> {
+  const { data } = await http.post<StockTransfer>(`/stock-transfers/${id}/receipts`, body, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -120,11 +120,12 @@ export function useStockTransfer(id: string) {
 }
 
 // Every action changes stock, which updates by itself (live stock); serial units move with shipments and receipts.
-export function useCreateStockTransfer() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateStockTransfer(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createStockTransfer,
+    mutationFn: (body: NewStockTransfer) => createStockTransfer(body, requestKey),
     onSuccess: (transfer) => {
       queryClient.setQueryData<StockTransferSummary[]>(["stock-transfers", "list"], (list) => list && mergeRows(list, [transfer], madeSinceWindow))
       toast.success(`Created stock transfer ${transfer.stockTransferNumber}`)
@@ -199,11 +200,12 @@ export function useCancelStockTransfer() {
   })
 }
 
-export function useSendShipment() {
+// requestKey: one per open shipment form, so a second press doesn't record the same shipment twice.
+export function useSendShipment(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: sendShipment,
+    mutationFn: (batch: BatchInput) => sendShipment(batch, requestKey),
     onSuccess: (transfer) => {
       queryClient.setQueryData<StockTransferSummary[]>(["stock-transfers", "list"], (list) => list && mergeRows(list, [transfer], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["stock-transfers", "detail"] })
@@ -216,11 +218,12 @@ export function useSendShipment() {
   })
 }
 
-export function useReceiveGoods() {
+// requestKey: one per open receipt form, so a second press doesn't record the same receipt twice.
+export function useReceiveGoods(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: receiveGoods,
+    mutationFn: (batch: BatchInput) => receiveGoods(batch, requestKey),
     onSuccess: (transfer) => {
       queryClient.setQueryData<StockTransferSummary[]>(["stock-transfers", "list"], (list) => list && mergeRows(list, [transfer], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["stock-transfers", "detail"] })

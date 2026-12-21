@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { InvoiceLookup } from "@/pages/MoneyDocuments/Invoices/InvoiceFinder"
@@ -328,7 +329,8 @@ type ChoicePath = "dcInsulation" | "display" | "gridPhase" | "gridSystem"
 
 export function CreateTroubleshootPage() {
   const navigate = useNavigate()
-  const createTroubleshoot = useCreateTroubleshoot()
+  const [requestKey] = useState(newRequestKey)
+  const createTroubleshoot = useCreateTroubleshoot(requestKey)
 
   return (
     <TroubleshootForm

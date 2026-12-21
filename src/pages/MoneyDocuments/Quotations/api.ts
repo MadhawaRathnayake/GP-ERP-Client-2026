@@ -18,8 +18,8 @@ export async function fetchQuotation(id: string): Promise<Quotation> {
   return data
 }
 
-export async function createQuotation(newQuotation: NewQuotation): Promise<Quotation> {
-  const { data } = await http.post<Quotation>("/quotations", newQuotation)
+export async function createQuotation(newQuotation: NewQuotation, requestKey: string): Promise<Quotation> {
+  const { data } = await http.post<Quotation>("/quotations", newQuotation, { headers: { "Idempotency-Key": requestKey } })
 
   return data
 }
@@ -101,11 +101,12 @@ export function useQuotation(id: string) {
   return useQuery({ queryKey: ["quotations", "detail", id], queryFn: () => fetchQuotation(id) })
 }
 
-export function useCreateQuotation() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateQuotation(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createQuotation,
+    mutationFn: (newQuotation: NewQuotation) => createQuotation(newQuotation, requestKey),
     onSuccess: (quotation) => {
       queryClient.setQueryData<QuotationSummary[]>(["quotations", "list"], (list) => list && mergeRows(list, [quotation], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["quotations", "detail"] })

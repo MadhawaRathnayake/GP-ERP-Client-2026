@@ -30,13 +30,13 @@ export async function fetchInvoice(id: string): Promise<Invoice> {
   return data
 }
 
-export async function createInvoice(newInvoice: NewInvoice): Promise<Invoice> {
-  const { data } = await http.post<Invoice>("/invoices", newInvoice)
+export async function createInvoice(newInvoice: NewInvoice, requestKey: string): Promise<Invoice> {
+  const { data } = await http.post<Invoice>("/invoices", newInvoice, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
-export async function createDirectInvoice(newInvoice: NewDirectInvoice): Promise<Invoice> {
-  const { data } = await http.post<Invoice>("/invoices/direct", newInvoice)
+export async function createDirectInvoice(newInvoice: NewDirectInvoice, requestKey: string): Promise<Invoice> {
+  const { data } = await http.post<Invoice>("/invoices/direct", newInvoice, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -141,10 +141,11 @@ export function useInvoice(id: string) {
 
 // Creating and cancelling also change the quotation's status, and finalizing and cancelling the delivery note. Stock
 // needs nothing here: live stock updates it.
-export function useCreateInvoice() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateInvoice(requestKey: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: createInvoice,
+    mutationFn: (newInvoice: NewInvoice) => createInvoice(newInvoice, requestKey),
     onSuccess: (invoice) => {
       queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
@@ -161,10 +162,11 @@ export function useCreateInvoice() {
   })
 }
 
-export function useCreateDirectInvoice() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateDirectInvoice(requestKey: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: createDirectInvoice,
+    mutationFn: (newInvoice: NewDirectInvoice) => createDirectInvoice(newInvoice, requestKey),
     onSuccess: (invoice) => {
       queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })

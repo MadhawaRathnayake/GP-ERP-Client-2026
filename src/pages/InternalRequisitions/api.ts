@@ -21,8 +21,8 @@ export async function fetchInternalRequisition(id: string): Promise<InternalRequ
   return data
 }
 
-export async function createInternalRequisition(body: NewInternalRequisition): Promise<InternalRequisition> {
-  const { data } = await http.post<InternalRequisition>("/internal-requisitions", body)
+export async function createInternalRequisition(body: NewInternalRequisition, requestKey: string): Promise<InternalRequisition> {
+  const { data } = await http.post<InternalRequisition>("/internal-requisitions", body, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -102,10 +102,11 @@ export function useInternalRequisition(id: string, enabled = true) {
   return useQuery({ queryKey: ["internal-requisitions", "detail", id], queryFn: () => fetchInternalRequisition(id), enabled })
 }
 
-export function useCreateInternalRequisition() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateInternalRequisition(requestKey: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: createInternalRequisition,
+    mutationFn: (body: NewInternalRequisition) => createInternalRequisition(body, requestKey),
     onSuccess: (requisition) => {
       queryClient.setQueryData<InternalRequisitionSummary[]>(["internal-requisitions", "list"], (list) => list && mergeRows(list, [requisition], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })

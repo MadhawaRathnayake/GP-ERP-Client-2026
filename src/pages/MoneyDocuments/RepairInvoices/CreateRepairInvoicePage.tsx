@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { BanknoteIcon, ClipboardListIcon, PackageIcon, SaveIcon, UserIcon } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { newRequestKey } from "@/lib/http"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { invoiceNumberOf, isCancelled, paymentDetailsLabels, paymentMethodLabels, type PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
 import { useProducts } from "@/pages/Products/api"
@@ -79,7 +80,9 @@ export function CreateRepairInvoicePage() {
 
   const { data: settings } = useSettings()
 
-  const createInvoice = useCreateRepairInvoice()
+  const [requestKey] = useState(newRequestKey)
+
+  const createInvoice = useCreateRepairInvoice(requestKey)
 
   const back = repairId ? { to: `/repairs/${repairId}`, label: repair.data?.repairNumber ?? "Repair" } : { to: "/repair-invoices", label: "Repair invoices" }
 

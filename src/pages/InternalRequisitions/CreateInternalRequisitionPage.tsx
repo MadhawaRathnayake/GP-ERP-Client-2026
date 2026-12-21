@@ -18,6 +18,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { useWarehouses } from "@/pages/Admin/api"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { useProducts } from "@/pages/Products/api"
@@ -66,7 +67,8 @@ interface InternalRequisitionFormProps {
 
 export function CreateInternalRequisitionPage() {
   const navigate = useNavigate()
-  const createRequisition = useCreateInternalRequisition()
+  const [requestKey] = useState(newRequestKey)
+  const createRequisition = useCreateInternalRequisition(requestKey)
 
   return (
     <div className="space-y-4">

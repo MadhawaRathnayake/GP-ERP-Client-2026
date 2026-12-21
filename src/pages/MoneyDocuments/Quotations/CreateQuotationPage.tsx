@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { CustomerPicker } from "@/pages/Customers/CustomerPicker"
 import { useCustomers } from "@/pages/Customers/api"
 import { fillable, lineSchema, toItemInput } from "@/pages/MoneyDocuments/lineForm"
@@ -81,7 +82,8 @@ interface QuotationFormProps {
 
 export function CreateQuotationPage() {
   const navigate = useNavigate()
-  const createQuotation = useCreateQuotation()
+  const [requestKey] = useState(newRequestKey)
+  const createQuotation = useCreateQuotation(requestKey)
   const salesManagers = useSalesManagers()
 
   return (

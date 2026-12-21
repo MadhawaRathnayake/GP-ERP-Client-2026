@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { newRequestKey } from "@/lib/http"
 import { useWarehouseName } from "@/pages/Admin/api"
 import { useSendShipment, useStockTransfer } from "./api"
 import { inTransit, toSend, type BatchInput, type StockTransfer, type StockTransferItem } from "./types"
@@ -64,7 +65,8 @@ export function StockTransferShipmentPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
   const transfer = useStockTransfer(id)
-  const send = useSendShipment()
+  const [requestKey] = useState(newRequestKey)
+  const send = useSendShipment(requestKey)
 
   if (transfer.isPending) return <PageLoader />
 

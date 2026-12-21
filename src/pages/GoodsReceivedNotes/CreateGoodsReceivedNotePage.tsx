@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, ListChecksIcon, SaveIcon } from "lucide-react"
+import { useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
@@ -20,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
@@ -105,8 +107,10 @@ export function CreateGoodsReceivedNotePage() {
 function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: string }) {
   const navigate = useNavigate()
   const receipt = useOrderReceipt(internalRequisitionId)
-  const createNote = useCreateGoodsReceivedNote()
-  const addDelivery = useAddDelivery()
+  const [requestKey] = useState(newRequestKey)
+  const createNote = useCreateGoodsReceivedNote(requestKey)
+  // The same key: if the GRN was made but its answer lost, the retry arrives as a delivery on it and is still found.
+  const addDelivery = useAddDelivery(requestKey)
 
   if (receipt.isPending) return <PageLoader />
 

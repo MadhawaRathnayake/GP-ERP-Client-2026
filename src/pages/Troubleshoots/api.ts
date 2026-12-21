@@ -17,8 +17,8 @@ export async function fetchTroubleshoot(id: string): Promise<Troubleshoot> {
   return data
 }
 
-export async function createTroubleshoot(body: NewTroubleshoot): Promise<Troubleshoot> {
-  const { data } = await http.post<Troubleshoot>("/troubleshoots", body)
+export async function createTroubleshoot(body: NewTroubleshoot, requestKey: string): Promise<Troubleshoot> {
+  const { data } = await http.post<Troubleshoot>("/troubleshoots", body, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
@@ -119,11 +119,12 @@ export function useTroubleshoot(id: string) {
   return useQuery({ queryKey: ["troubleshoots", "detail", id], queryFn: () => fetchTroubleshoot(id) })
 }
 
-export function useCreateTroubleshoot() {
+// requestKey: one per open create form, so a second press returns the document the first made.
+export function useCreateTroubleshoot(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createTroubleshoot,
+    mutationFn: (body: NewTroubleshoot) => createTroubleshoot(body, requestKey),
     onSuccess: (troubleshoot) => {
       queryClient.setQueryData<TroubleshootSummary[]>(["troubleshoots", "list"], (list) => list && mergeRows(list, [troubleshoot], madeSinceWindow))
       toast.success(`Created troubleshoot ${troubleshoot.troubleshootNumber}`)

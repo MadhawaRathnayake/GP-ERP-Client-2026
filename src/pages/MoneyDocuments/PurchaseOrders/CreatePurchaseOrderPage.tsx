@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, PlusIcon, SaveIcon, XIcon } from "lucide-react"
-import { useMemo, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAddressCountry } from "@/app/countries"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { useWarehouses } from "@/pages/Admin/api"
 import { useInternalRequisition } from "@/pages/InternalRequisitions/api"
 import type { InternalRequisition } from "@/pages/InternalRequisitions/types"
@@ -117,7 +118,8 @@ function CreateFromRequisition({ requisitionId }: { requisitionId: string }) {
   const can = useCan()
   const navigate = useNavigate()
   const requisition = useInternalRequisition(requisitionId)
-  const createOrder = useCreatePurchaseOrder()
+  const [requestKey] = useState(newRequestKey)
+  const createOrder = useCreatePurchaseOrder(requestKey)
 
   if (requisition.isPending) return <PageLoader />
 

@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, SaveIcon, TriangleAlertIcon } from "lucide-react"
-import { useMemo, type BaseSyntheticEvent, type ReactNode } from "react"
+import { useMemo, useState, type BaseSyntheticEvent, type ReactNode } from "react"
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { z } from "zod"
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { newRequestKey } from "@/lib/http"
 import { useCustomers } from "@/pages/Customers/api"
 import type { DocumentAmounts } from "@/pages/MoneyDocuments/documentAmounts"
 import { fillable, lineSchema, toItemInput } from "@/pages/MoneyDocuments/lineForm"
@@ -124,7 +125,8 @@ export function CreateInvoicePage() {
 function CreateFromQuotation({ quotationId }: { quotationId: string }) {
   const navigate = useNavigate()
   const quotation = useQuotation(quotationId)
-  const createInvoice = useCreateInvoice()
+  const [requestKey] = useState(newRequestKey)
+  const createInvoice = useCreateInvoice(requestKey)
 
   if (quotation.isPending) return <PageLoader />
 
@@ -163,7 +165,8 @@ function CreateFromQuotation({ quotationId }: { quotationId: string }) {
 function CreateDirect() {
   const navigate = useNavigate()
   const salesManagers = useInvoiceSalesManagers(true)
-  const createInvoice = useCreateDirectInvoice()
+  const [requestKey] = useState(newRequestKey)
+  const createInvoice = useCreateDirectInvoice(requestKey)
 
   if (salesManagers.isPending) return <PageLoader />
 
