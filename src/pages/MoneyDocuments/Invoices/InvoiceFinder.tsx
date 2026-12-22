@@ -123,9 +123,6 @@ export function InvoiceFinderDialog({ open, onOpenChange, initial, onPick }: Inv
       <DialogContent className="max-h-[90vh] grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Find the invoice</DialogTitle>
-          <DialogDescription>
-            Fill in whatever the customer remembers. Every detail must match, so each one narrows the list. Only finalized invoices.
-          </DialogDescription>
         </DialogHeader>
         {/* Inside DialogContent, which mounts only while open: every opening starts afresh. */}
         <FinderBody initial={initial} onPick={onPick} />

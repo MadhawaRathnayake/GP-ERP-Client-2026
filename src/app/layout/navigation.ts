@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, BarChart3Icon, HammerIcon, ShieldAlertIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldCheckIcon, ShieldIcon, ShoppingCartIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftRightIcon, BarChart3Icon, BoxesIcon, HammerIcon, ShieldAlertIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldCheckIcon, ShieldIcon, ShoppingCartIcon, SigmaIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
 
 import type { PermissionKey } from "@/app/auth"
 
@@ -56,6 +56,18 @@ export const appPages: AppPage[] = [
     children: [
       { label: "Invoice report", to: "/reports/invoices", icon: FileTextIcon, end: true, permission: "INVOICE_REPORT.VIEW" },
       { label: "Quotation report", to: "/reports/quotations", icon: ReceiptTextIcon, end: true, permission: "QUOTATION_REPORT.VIEW" },
+      { label: "Item report", to: "/reports/items", icon: BoxesIcon, end: true, permission: "ITEM_REPORT.VIEW" },
+    ],
+  },
+  {
+    label: "Summaries",
+    to: "/summaries",
+    icon: SigmaIcon,
+    end: false,
+    permission: "REPORTS.VIEW",
+    section: "Analytics",
+    children: [
+      { label: "Sales summary", to: "/summaries/sales", icon: ChartGanttIcon, end: true, permission: "SALES_SUMMARY.VIEW" },
     ],
   },
 ]

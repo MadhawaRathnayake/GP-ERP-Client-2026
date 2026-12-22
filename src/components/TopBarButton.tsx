@@ -151,10 +151,13 @@ export function PdfButtons({
   fileName: givenName,
   document: load,
   name = "PDF",
+  disabledReason,
 }: {
   fileName: string
   document: () => Promise<ReactElement<DocumentProps>>
   name?: string
+  // Why the PDF can't be made now (e.g. too many rows for the browser): disables both buttons and shows a "!" with this.
+  disabledReason?: string
 }) {
   // A name ending in a full stop ("… (Pvt) Ltd.") would give "Ltd..pdf".
   const fileName = givenName.replace(/\.+\.pdf$/i, ".pdf")
@@ -188,15 +191,33 @@ export function PdfButtons({
       <TopBarButton
         icon={EyeIcon}
         label={busy === "preview" ? "Preparing…" : `Preview ${name}`}
-        disabled={busy !== null}
+        disabled={busy !== null || disabledReason !== undefined}
         onClick={() => void run("preview")}
       />
       <TopBarButton
         icon={DownloadIcon}
         label={busy === "download" ? "Preparing…" : `Download ${name}`}
-        disabled={busy !== null}
+        disabled={busy !== null || disabledReason !== undefined}
         onClick={() => void run("download")}
       />
+      {disabledReason && (
+        // The same hover / focus box as ListWindowInfo above.
+        <div className="group relative flex items-center">
+          <button
+            type="button"
+            aria-label={`Why the ${name} is off`}
+            className="rounded-full text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <CircleAlertIcon className="size-5" />
+          </button>
+          <div
+            role="tooltip"
+            className="invisible absolute top-full left-0 z-20 mt-2 w-80 rounded-md border bg-popover p-3 text-sm text-popover-foreground opacity-0 shadow-card transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+          >
+            {disabledReason}
+          </div>
+        </div>
+      )}
       <Dialog
         open={previewUrl !== null}
         onOpenChange={(open) => {

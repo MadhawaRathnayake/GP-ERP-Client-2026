@@ -149,6 +149,8 @@ export type PermissionKey =
   | "REPORTS.VIEW"
   | "INVOICE_REPORT.VIEW"
   | "QUOTATION_REPORT.VIEW"
+  | "ITEM_REPORT.VIEW"
+  | "SALES_SUMMARY.VIEW"
 
 export interface CurrentUser {
   id: string

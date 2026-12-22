@@ -1,18 +1,16 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 import { company } from "@/app/company"
-import { paymentMethodLabels } from "@/pages/MoneyDocuments/Invoices/types"
+import { paymentMethodLabels, statusLabels } from "@/pages/MoneyDocuments/Invoices/types"
 import { invoiceTypeLabels, type InvoiceReport } from "./types"
-
-// The invoice report's PDF: exactly what the screen shows (its filters, totals, columns and rows), formatted with the
-// screen's own format, so the two always agree. Every detail is in the Excel instead.
 
 const columns = [
   { header: "Invoice No.", width: "15%" },
-  { header: "Type", width: "8%" },
-  { header: "Date", width: "10%" },
-  { header: "Customer", width: "21%" },
-  { header: "Sales person", width: "13%" },
-  { header: "Branch", width: "11%" },
+  { header: "Type", width: "7%" },
+  { header: "Date", width: "9%" },
+  { header: "Status", width: "11%" },
+  { header: "Customer", width: "18%" },
+  { header: "Sales person", width: "11%" },
+  { header: "Branch", width: "8%" },
   { header: "Payment", width: "9%" },
   { header: "Total", width: "13%", right: true },
 ]
@@ -31,7 +29,6 @@ const styles = StyleSheet.create({
 
 interface InvoiceReportDocumentProps {
   report: InvoiceReport
-  // The filters line, as the screen words it.
   period: string
   format: { money: (value: number) => string; date: (iso: string) => string }
 }
@@ -42,7 +39,9 @@ export function InvoiceReportDocument({ report, period, format }: InvoiceReportD
     { label: "Discount", value: format.money(report.totals.discount) },
     { label: "VAT", value: format.money(report.totals.vat) },
     { label: "Total", value: format.money(report.totals.total) },
-    { label: `Cancelled since (${report.cancelled.invoices.toLocaleString()})`, value: format.money(report.cancelled.total) },
+    ...(report.cancelled
+      ? [{ label: `Cancelled since (${report.cancelled.invoices.toLocaleString()})`, value: format.money(report.cancelled.total) }]
+      : []),
   ]
   return (
     <Document title="Invoice report">
@@ -70,7 +69,8 @@ export function InvoiceReportDocument({ report, period, format }: InvoiceReportD
           const cells = [
             row.invoiceNumber,
             invoiceTypeLabels[row.type],
-            format.date(row.finalizedAt),
+            format.date(row.date),
+            statusLabels[row.status],
             row.customerName,
             row.salesManagerName,
             row.branchName,

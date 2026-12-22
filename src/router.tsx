@@ -10,6 +10,12 @@ import { LoginPage } from "@/pages/Login/LoginPage"
 const InvoiceReportPage = lazy(() =>
   import("@/pages/Reports/InvoiceReport/InvoiceReportPage").then((m) => ({ default: m.InvoiceReportPage })),
 )
+const QuotationReportPage = lazy(() =>
+  import("@/pages/Reports/QuotationReport/QuotationReportPage").then((m) => ({ default: m.QuotationReportPage })),
+)
+const ItemReportPage = lazy(() =>
+  import("@/pages/Reports/ItemReport/ItemReportPage").then((m) => ({ default: m.ItemReportPage })),
+)
 const AdminPage = lazy(() => import("@/pages/Admin/AdminPage").then((m) => ({ default: m.AdminPage })))
 const EditRolePage = lazy(() => import("@/pages/Admin/EditRolePage").then((m) => ({ default: m.EditRolePage })))
 const EditUserPage = lazy(() => import("@/pages/Admin/EditUserPage").then((m) => ({ default: m.EditUserPage })))
@@ -725,6 +731,22 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="INVOICE_REPORT.VIEW">
             <InvoiceReportPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "reports/quotations",
+        element: (
+          <RequirePermission permission="QUOTATION_REPORT.VIEW">
+            <QuotationReportPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "reports/items",
+        element: (
+          <RequirePermission permission="ITEM_REPORT.VIEW">
+            <ItemReportPage />
           </RequirePermission>
         ),
       },
