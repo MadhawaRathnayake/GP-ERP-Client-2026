@@ -1,5 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-import { company } from "@/app/company"
+import { ReportPdfHeader, type ReportPdfDetail } from "@/pages/Reports/ReportPdfHeader"
 import type { ItemReport } from "./types"
 
 const columns = [
@@ -15,8 +15,6 @@ const columns = [
 
 const styles = StyleSheet.create({
   page: { padding: 28, fontSize: 8, fontFamily: "Helvetica" },
-  title: { fontSize: 14, fontFamily: "Helvetica-Bold" },
-  muted: { color: "#555555", marginTop: 2 },
   totals: { flexDirection: "row", gap: 16, marginVertical: 10 },
   totalLabel: { color: "#555555" },
   totalValue: { fontSize: 10, fontFamily: "Helvetica-Bold" },
@@ -27,11 +25,11 @@ const styles = StyleSheet.create({
 
 interface ItemReportDocumentProps {
   report: ItemReport
-  period: string
+  details: ReportPdfDetail[]
   format: { money: (value: number) => string; date: (iso: string) => string }
 }
 
-export function ItemReportDocument({ report, period, format }: ItemReportDocumentProps) {
+export function ItemReportDocument({ report, details, format }: ItemReportDocumentProps) {
   const totals = [
     { label: "Lines", value: report.totals.lines.toLocaleString() },
     { label: "Quantity", value: report.totals.quantity.toLocaleString() },
@@ -43,10 +41,7 @@ export function ItemReportDocument({ report, period, format }: ItemReportDocumen
   return (
     <Document title="Item report">
       <Page size="A4" orientation="landscape" style={styles.page}>
-        <Text style={styles.title}>Item report</Text>
-        <Text style={styles.muted}>
-          {company.legalName} · {period}
-        </Text>
+        <ReportPdfHeader title="Item report" details={details} />
         <View style={styles.totals}>
           {totals.map((total) => (
             <View key={total.label}>

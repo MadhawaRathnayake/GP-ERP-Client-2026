@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils"
 import { useBranches } from "@/pages/Admin/api"
 import { ReportTotals } from "@/pages/Reports/ReportTotals"
 import { AdvancedFiltersButton, glass, SharedAdvancedFilters } from "@/pages/Reports/ReportFilters"
-import { reportFileName, useAdvancedFilters, useSharedFilterWords } from "@/pages/Reports/reportFilterParams"
+import { reportFileName, useAdvancedFilters, useSharedFilterDetails } from "@/pages/Reports/reportFilterParams"
 import { downloadQuotationReportExcel, useQuotationReport } from "./api"
 import {
   quotationStatusLabels,
@@ -49,7 +49,7 @@ export function QuotationReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [exporting, setExporting] = useState(false)
   const advanced = useAdvancedFilters()
-  const sharedWords = useSharedFilterWords(advanced)
+  const sharedDetails = useSharedFilterDetails(advanced)
   const [advancedOpen, setAdvancedOpen] = useState(advanced.count > 0)
   // Unlike the lists, a report opens on all branches, so "My branch" is saved as its id.
   const branch =
@@ -117,7 +117,12 @@ export function QuotationReportPage() {
 
   const statusName = status ? quotationStatusLabels[status] : "All statuses"
 
-  const period = [`${format.date(from)} – ${format.date(to)}`, branchName, statusName, ...sharedWords].join(" · ")
+  const details = [
+    { label: "Period", value: `${format.date(from)} – ${format.date(to)}` },
+    { label: "Branch", value: branchName },
+    { label: "Status", value: statusName },
+    ...sharedDetails,
+  ]
 
   const totals = report.data
     ? [
@@ -175,7 +180,16 @@ export function QuotationReportPage() {
               fileName={fileName("pdf")}
               document={() =>
                 import("./QuotationReportDocument").then((module) => (
-                  <module.QuotationReportDocument report={report.data} totals={totals} period={period} format={format} />
+                  <module.QuotationReportDocument
+                    report={report.data}
+                    totals={totals}
+                    details={[
+                      ...details,
+                      { label: "Quotations", value: report.data.rows.length.toLocaleString() },
+                      { label: "Generated", value: format.dateTime(new Date().toISOString()) },
+                    ]}
+                    format={format}
+                  />
                 ))
               }
             />
@@ -213,7 +227,7 @@ export function QuotationReportPage() {
         <AdvancedFiltersButton filters={advanced} open={advancedOpen} onOpenChange={setAdvancedOpen} />
       </div>
       {advancedOpen && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
           <SharedAdvancedFilters filters={advanced} from={from} to={to} payment={false} />
         </div>
       )}

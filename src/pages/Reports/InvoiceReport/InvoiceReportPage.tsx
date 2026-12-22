@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { useBranches } from "@/pages/Admin/api"
 import { ReportTotals } from "@/pages/Reports/ReportTotals"
 import { AdvancedFiltersButton, glass, SharedAdvancedFilters } from "@/pages/Reports/ReportFilters"
-import { reportFileName, useAdvancedFilters, useSharedFilterWords } from "@/pages/Reports/reportFilterParams"
+import { reportFileName, useAdvancedFilters, useSharedFilterDetails } from "@/pages/Reports/reportFilterParams"
 import { InvoiceStatusLabel } from "@/pages/MoneyDocuments/Invoices/InvoiceStatus"
 import { paymentMethodLabels, statusLabels, type InvoiceStatus } from "@/pages/MoneyDocuments/Invoices/types"
 import { downloadInvoiceReportExcel, useInvoiceReport } from "./api"
@@ -53,8 +53,8 @@ export function InvoiceReportPage() {
   // Left out of the URL = Finalized, the default view, so it doesn't count as an advanced filter.
   const statusParam = advanced.get("status")
   const status = statusParam === "all" || (statusParam && statusParam in statusLabels) ? (statusParam as InvoiceStatus | "all") : undefined
-  const statusWords = status === "all" ? "All statuses" : status && statusLabels[status]
-  const sharedWords = [...useSharedFilterWords(advanced), ...(statusWords ? [`Status: ${statusWords}`] : [])]
+  const statusName = status === "all" ? "All statuses" : status ? statusLabels[status] : "Finalized"
+  const sharedDetails = useSharedFilterDetails(advanced)
   const [advancedOpen, setAdvancedOpen] = useState(advanced.count > 0)
   // Unlike the lists, a report opens on all branches, so "My branch" is saved as its id.
   const branch =
@@ -117,7 +117,13 @@ export function InvoiceReportPage() {
   const branchName =
     branch.value === "all" ? "All branches" : (branches?.find((one) => one.id === branch.branchId)?.name ?? "")
 
-  const period = [`${format.date(from)} – ${format.date(to)}`, branchName, type ? invoiceTypeLabels[type] : "All types", ...sharedWords].join(" · ")
+  const details = [
+    { label: "Period", value: `${format.date(from)} – ${format.date(to)}` },
+    { label: "Branch", value: branchName },
+    { label: "Type", value: type ? invoiceTypeLabels[type] : "All types" },
+    { label: "Status", value: statusName },
+    ...sharedDetails,
+  ]
 
   const fileName = (extension: string) => reportFileName(
     "Invoice report",
@@ -167,7 +173,15 @@ export function InvoiceReportPage() {
               fileName={fileName("pdf")}
               document={() =>
                 import("./InvoiceReportDocument").then((module) => (
-                  <module.InvoiceReportDocument report={report.data} period={period} format={format} />
+                  <module.InvoiceReportDocument
+                    report={report.data}
+                    details={[
+                      ...details,
+                      { label: "Invoices", value: report.data.rows.length.toLocaleString() },
+                      { label: "Generated", value: format.dateTime(new Date().toISOString()) },
+                    ]}
+                    format={format}
+                  />
                 ))
               }
             />
@@ -205,7 +219,7 @@ export function InvoiceReportPage() {
         <AdvancedFiltersButton filters={advanced} open={advancedOpen} onOpenChange={setAdvancedOpen} />
       </div>
       {advancedOpen && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
           <SharedAdvancedFilters filters={advanced} from={from} to={to} />
           <Select value={status ?? "finalized"} onValueChange={(value) => advanced.set({ status: value === "finalized" ? "" : value })}>
             <SelectTrigger className={cn(glass, "h-10 w-64")} aria-label="Status">

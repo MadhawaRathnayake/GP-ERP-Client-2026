@@ -294,7 +294,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
   and kept for the session. Never import a page directly into the router. A large library used by one feature (e.g.
   `@react-pdf/renderer`) is lazy-loaded inside that page too (see the PDF documents).
 - **No new dependencies** without the user's approval.
-- **Cheap visuals:** no `backdrop-filter`/blur (exceptions the owner chose: the create/edit forms' glass card and the reports' total cards, `pages/Reports/ReportTotals.tsx`), no
+- **Cheap visuals:** no `backdrop-filter`/blur (exceptions the owner chose: the create/edit forms' glass card and the reports' total cards, `pages/Reports/ReportTotals.tsx`, and the sales summary's chart cards), no
   stacked heavy shadows, animate only `opacity`, `transform` and
   colours. Background images live in the fixed `--app-bg` layer, not on scrolling elements.
 - **Data:** load only what the page shows, in parallel (TanStack Query); lists go through `DataGrid` (paginated), or
@@ -373,6 +373,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
 | `/warranty-invoices/:id/serials` | `pages/MoneyDocuments/WarrantyInvoices/WarrantyInvoiceSerialsPage.tsx` |
 | `/purchase-overview/:id` | `pages/PurchaseOverview/ProcurementOrderPage.tsx` |
 | `/reports` | `pages/Reports/ReportPage.tsx` |
+| `/summaries/sales` | `pages/Reports/SalesSummary/SalesSummaryPage.tsx` |
 | `/admin` | `pages/Admin/AdminPage.tsx` |
 | `/admin?section=product-sync` | `pages/ProductSync/ProductSyncCard.tsx` |
 | `/admin/users/:id/edit` | `pages/Admin/EditUserPage.tsx` |

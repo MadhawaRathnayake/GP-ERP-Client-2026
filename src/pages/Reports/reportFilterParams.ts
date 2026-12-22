@@ -3,6 +3,7 @@ import { useFormat } from "@/app/settings"
 import { useCustomers } from "@/pages/Customers/api"
 import { paymentMethodLabels, type PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
 import { useSalesManagers } from "@/pages/MoneyDocuments/Quotations/api"
+import type { ReportPdfDetail } from "@/pages/Reports/ReportPdfHeader"
 
 const sharedNames = ["customer", "salesManager", "paymentMethod", "minAmount", "maxAmount"]
 
@@ -49,20 +50,22 @@ export function reportFileName(report: string, basics: string[], custom: boolean
   return `${name.replace(/[\\/:*?"<>|]/g, "")}.${extension}`
 }
 
-export function useSharedFilterWords({ values }: AdvancedFilters) {
+export function useSharedFilterDetails({ values }: AdvancedFilters) {
   const format = useFormat()
   const customers = useCustomers()
   const salesManagers = useSalesManagers()
-  const words: string[] = []
-  if (values.customer) words.push(`Customer: ${customers.data?.find((one) => one.id === values.customer)?.name ?? values.customer}`)
-  if (values.salesManager) {
-    words.push(`Sales person: ${salesManagers.data?.find((one) => one.id === values.salesManager)?.name ?? values.salesManager}`)
+  const details: ReportPdfDetail[] = []
+  if (values.customer) {
+    details.push({ label: "Customer", value: customers.data?.find((one) => one.id === values.customer)?.name ?? values.customer })
   }
-  if (values.paymentMethod) words.push(paymentMethodLabels[values.paymentMethod])
+  if (values.salesManager) {
+    details.push({ label: "Sales person", value: salesManagers.data?.find((one) => one.id === values.salesManager)?.name ?? values.salesManager })
+  }
+  if (values.paymentMethod) details.push({ label: "Payment method", value: paymentMethodLabels[values.paymentMethod] })
   if (values.minAmount || values.maxAmount) {
     const min = values.minAmount ? format.money(Number(values.minAmount)) : "any"
     const max = values.maxAmount ? format.money(Number(values.maxAmount)) : "any"
-    words.push(`Amount: ${min} – ${max}`)
+    details.push({ label: "Amount", value: `${min} – ${max}` })
   }
-  return words
+  return details
 }

@@ -25,7 +25,7 @@ import { useProducts } from "@/pages/Products/api"
 import { ProductPickerDialog } from "@/pages/Products/ProductPicker"
 import { ReportTotals } from "@/pages/Reports/ReportTotals"
 import { AdvancedFiltersButton, glass, SharedAdvancedFilters } from "@/pages/Reports/ReportFilters"
-import { reportFileName, useAdvancedFilters, useSharedFilterWords } from "@/pages/Reports/reportFilterParams"
+import { reportFileName, useAdvancedFilters, useSharedFilterDetails } from "@/pages/Reports/reportFilterParams"
 import { downloadItemReportExcel, useItemReport } from "./api"
 import { invoiceTypeLabels, type InvoiceType, type ItemReportRow } from "./types"
 
@@ -51,7 +51,7 @@ export function ItemReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [exporting, setExporting] = useState(false)
   const advanced = useAdvancedFilters(["product", "category"])
-  const sharedWords = useSharedFilterWords(advanced)
+  const sharedDetails = useSharedFilterDetails(advanced)
   const { data: categories } = useCategories()
   const { data: products } = useProducts()
   const [productOpen, setProductOpen] = useState(false)
@@ -121,14 +121,14 @@ export function ItemReportPage() {
 
   const categoryName = category ? (categories?.find((one) => one.id === category)?.name ?? category) : undefined
 
-  const period = [
-    `${format.date(from)} – ${format.date(to)}`,
-    branchName,
-    type ? invoiceTypeLabels[type] : "All types",
-    ...sharedWords,
-    ...(productName ? [`Product: ${productName}`] : []),
-    ...(categoryName ? [`Category: ${categoryName}`] : []),
-  ].join(" · ")
+  const details = [
+    { label: "Period", value: `${format.date(from)} – ${format.date(to)}` },
+    { label: "Branch", value: branchName },
+    { label: "Type", value: type ? invoiceTypeLabels[type] : "All types" },
+    ...sharedDetails,
+    ...(productName ? [{ label: "Product", value: productName }] : []),
+    ...(categoryName ? [{ label: "Category", value: categoryName }] : []),
+  ]
 
   const fileName = (extension: string) => reportFileName(
     "Item report",
@@ -178,7 +178,15 @@ export function ItemReportPage() {
               fileName={fileName("pdf")}
               document={() =>
                 import("./ItemReportDocument").then((module) => (
-                  <module.ItemReportDocument report={report.data} period={period} format={format} />
+                  <module.ItemReportDocument
+                    report={report.data}
+                    details={[
+                      ...details,
+                      { label: "Rows", value: report.data.rows.length.toLocaleString() },
+                      { label: "Generated", value: format.dateTime(new Date().toISOString()) },
+                    ]}
+                    format={format}
+                  />
                 ))
               }
             />
@@ -216,7 +224,7 @@ export function ItemReportPage() {
         <AdvancedFiltersButton filters={advanced} open={advancedOpen} onOpenChange={setAdvancedOpen} />
       </div>
       {advancedOpen && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
           <SharedAdvancedFilters filters={advanced} from={from} to={to} />
           <Button type="button" variant="ghost" className={cn(glass, "h-10 w-72 justify-start px-3")} onClick={() => setProductOpen(true)}>
             <span className="text-muted-foreground">Product:</span>

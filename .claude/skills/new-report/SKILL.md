@@ -67,6 +67,7 @@ the document number as text.
      (see `InvoiceReportPage.tsx`), never a bare red line.
    - `<Name>ReportDocument.tsx`: the PDF, shown with `PdfButtons` (loaded on click).
      Past `MAX_PDF_ROWS = 2_000` rows (about 50 pages), pass `disabledReason` to `PdfButtons` (see `InvoiceReportPage.tsx`).
+     Every report PDF starts with `<ReportPdfHeader title details />` (`pages/Reports/ReportPdfHeader.tsx`), listing every applied filter in plain words (advanced ones only when set; `useSharedFilterDetails`), the row count and when it was generated.
    - Excel: downloaded from the server's `GET /<name>-report/excel` (same filters and limits) with `http.get(…,
      { responseType: "blob" })` in `api.ts`, a toast on error. The server builds it with ExcelJS: every detail, bold
      frozen header, column widths, amounts as numbers with format `#,##0.00`, a totals row with the database's sums,
@@ -76,6 +77,13 @@ the document number as text.
 
 A summary is the same, in `src/pages/Reports/<Name>Summary/`, with charts above its tables. The chart library is
 loaded only on summary pages.
+
+Summaries (reference: `SalesSummary/`):
+- Charts use shadcn's chart (`components/ui/chart.tsx`, recharts, approved 2026-12-22): `ChartContainer` with a
+  `ChartConfig` whose colours are theme tokens (`var(--chart-1)` … `var(--chart-5)`), so light and dark work.
+- On screen, charts and tables sit in glass cards (like `ReportTotals`); the PDF is flat: no shadows, gradients or
+  images, bars drawn with plain `View`s, built-in Helvetica, selectable text.
+- Every number comes from the server; the page only formats it. A summary has no Excel unless asked for.
 
 **Every new library needs the owner's explicit approval** before it is added (an Excel library, a chart library,
 anything). Ask first and wait.

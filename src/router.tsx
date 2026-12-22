@@ -13,6 +13,9 @@ const InvoiceReportPage = lazy(() =>
 const QuotationReportPage = lazy(() =>
   import("@/pages/Reports/QuotationReport/QuotationReportPage").then((m) => ({ default: m.QuotationReportPage })),
 )
+const SalesSummaryPage = lazy(() =>
+  import("@/pages/Reports/SalesSummary/SalesSummaryPage").then((m) => ({ default: m.SalesSummaryPage })),
+)
 const ItemReportPage = lazy(() =>
   import("@/pages/Reports/ItemReport/ItemReportPage").then((m) => ({ default: m.ItemReportPage })),
 )
@@ -747,6 +750,14 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permission="ITEM_REPORT.VIEW">
             <ItemReportPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "summaries/sales",
+        element: (
+          <RequirePermission permission="SALES_SUMMARY.VIEW">
+            <SalesSummaryPage />
           </RequirePermission>
         ),
       },

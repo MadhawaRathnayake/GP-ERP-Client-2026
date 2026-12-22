@@ -1,5 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
-import { company } from "@/app/company"
+import { ReportPdfHeader, type ReportPdfDetail } from "@/pages/Reports/ReportPdfHeader"
 import { quotationStatusLabels, type QuotationReport } from "./types"
 
 const columns = [
@@ -15,8 +15,6 @@ const columns = [
 
 const styles = StyleSheet.create({
   page: { padding: 28, fontSize: 8, fontFamily: "Helvetica" },
-  title: { fontSize: 14, fontFamily: "Helvetica-Bold" },
-  muted: { color: "#555555", marginTop: 2 },
   totals: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginVertical: 10 },
   totalLabel: { color: "#555555" },
   totalValue: { fontSize: 10, fontFamily: "Helvetica-Bold" },
@@ -28,18 +26,15 @@ const styles = StyleSheet.create({
 interface QuotationReportDocumentProps {
   report: QuotationReport
   totals: { label: string; value: string }[]
-  period: string
+  details: ReportPdfDetail[]
   format: { money: (value: number) => string; date: (iso: string) => string }
 }
 
-export function QuotationReportDocument({ report, totals, period, format }: QuotationReportDocumentProps) {
+export function QuotationReportDocument({ report, totals, details, format }: QuotationReportDocumentProps) {
   return (
     <Document title="Quotation report">
       <Page size="A4" orientation="landscape" style={styles.page}>
-        <Text style={styles.title}>Quotation report</Text>
-        <Text style={styles.muted}>
-          {company.legalName} · {period}
-        </Text>
+        <ReportPdfHeader title="Quotation report" details={details} />
         <View style={styles.totals}>
           {totals.map((total) => (
             <View key={total.label}>
