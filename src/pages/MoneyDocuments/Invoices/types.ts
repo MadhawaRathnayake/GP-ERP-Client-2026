@@ -4,23 +4,35 @@ import type { DiscountType, QuotationItemInput, QuotationStatus, SalesManager } 
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
 import type { Approval } from "@/pages/InternalRequisitions/types"
 
-// Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; finalizing gives it its invoice
-// number and commits its products (no longer available; issuing the delivery note takes them out of the warehouse);
-// cancelling makes them available again (finalized only) and gives the quotation
-// its status before it was invoiced. A cancelled draft is cancelled, a cancelled finalized invoice
-// cancelledAfterFinalized. Only a repair invoice is paymentConfirmed or creditConfirmed, between draft and finalized.
-export type InvoiceStatus = "draft" | "paymentConfirmed" | "creditConfirmed" | "finalized" | "cancelled" | "cancelledAfterFinalized"
+// Mirrors InvoiceStatus in GP-ERP-Server/prisma/schema.prisma. A draft can be edited; a sale becomes prepared once its
+// units are scanned and its item preparer added (back to draft when its goods change); finalizing gives it its invoice
+// number and commits its products (issuing the delivery note takes them out of the warehouse). Draft and prepared ones
+// cancel at once (cancelled, cancelledAfterPrepared); a finalized one only once its delivery note is cancelled, through
+// the cancel request when approval is on (cancelledAfterFinalized). Only a repair invoice is paymentConfirmed or
+// creditConfirmed, between draft and finalized.
+export type InvoiceStatus =
+  | "draft"
+  | "prepared"
+  | "paymentConfirmed"
+  | "creditConfirmed"
+  | "finalized"
+  | "cancelled"
+  | "cancelledAfterPrepared"
+  | "cancelledAfterFinalized"
 
 export const statusLabels: Record<InvoiceStatus, string> = {
   draft: "Draft",
+  prepared: "Prepared",
   paymentConfirmed: "Payment confirmed",
   creditConfirmed: "Credit confirmed",
   finalized: "Finalized",
   cancelled: "Cancelled",
+  cancelledAfterPrepared: "Cancelled after prepared",
   cancelledAfterFinalized: "Cancelled after finalized",
 }
 
-export const isCancelled = (status: InvoiceStatus) => status === "cancelled" || status === "cancelledAfterFinalized"
+export const isCancelled = (status: InvoiceStatus) =>
+  status === "cancelled" || status === "cancelledAfterPrepared" || status === "cancelledAfterFinalized"
 
 // A request to cancel it waits for a decision: nothing else can be done to it meanwhile.
 export const hasCancelRequest = (invoice: Pick<InvoiceSummary, "status" | "cancelRequestedAt">) =>

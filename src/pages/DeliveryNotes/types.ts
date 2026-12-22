@@ -2,7 +2,8 @@ import type { InvoiceType } from "@/pages/MoneyDocuments/Invoices/types"
 
 // Mirrors DeliveryNoteStatus in GP-ERP-Server/prisma/schema.prisma. A draft is made when a sales or warranty invoice is
 // finalized; adding the item verifier, then the item issuer (a different user), issues it; then it is confirmed
-// delivered. Cancelling the invoice cancels its note.
+// delivered. Only a draft can be cancelled (nothing moves); its invoice then gets a new note. An issued or delivered one
+// never is: the goods have left.
 export type DeliveryNoteStatus = "draft" | "issued" | "delivered" | "cancelled"
 
 export const deliveryNoteStatusLabels: Record<DeliveryNoteStatus, string> = {
@@ -52,6 +53,10 @@ export interface DeliveryNoteSummary {
   deliveredAt: string | null
   deliveredById: string | null
   deliveredBy: Person | null
+  // Why the draft was cancelled; null on notes cancelled with their invoice before these rules.
+  cancelReason: string | null
+  cancelledBy: string | null
+  cancelledAt: string | null
   // The branch of the user who finalized its invoice (useBranchName in pages/Admin/api.ts).
   branchId: number
   createdBy: string | null
@@ -103,6 +108,7 @@ export interface DeliveryNote extends Omit<DeliveryNoteSummary, "invoice"> {
     }[]
   }
   creator: Person | null
+  canceller: Person | null
 }
 
 // A user offered by the item verifier or item issuer dropdown (Admin → Dropdowns).

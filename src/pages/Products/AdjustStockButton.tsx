@@ -1,6 +1,10 @@
-import { MinusIcon, PackagePlusIcon, PlusIcon, ScanBarcodeIcon } from "lucide-react"
+import { CheckIcon, MinusIcon, PackagePlusIcon, PlusIcon, ScanBarcodeIcon, Undo2Icon, XIcon } from "lucide-react"
 import { useState } from "react"
-import { useCan } from "@/app/auth"
+import { Link } from "react-router-dom"
+import { useCan, useMe } from "@/app/auth"
+import { useFormat } from "@/app/settings"
+import { ConfirmButton } from "@/components/ConfirmButton"
+import { ReasonButton } from "@/components/ReasonButton"
 import { TopBarButton } from "@/components/TopBarButton"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -22,8 +26,8 @@ import { useWarehouseName } from "@/pages/Admin/api"
 import { useSerialItems, useStockCheck } from "@/pages/SerialItems/api"
 import type { UnitInput } from "@/pages/SerialItems/types"
 import { UnitsEditor } from "@/pages/SerialItems/scanning/UnitsEditor"
-import { useAdjustStock } from "./api"
-import { onHandIn, type Product } from "./types"
+import { useAdjustStock, useDecideStockAdjustment, usePendingStockAdjustments } from "./api"
+import { onHandIn, stockAdjustmentStatusLabels, type Product, type SavedStockAdjustment } from "./types"
 
 type Mode = "add" | "remove" | "register"
 
@@ -248,5 +252,84 @@ export function AdjustStockButton({ product }: { product: Product }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// The product's adjustments waiting for approval (Admin → Approvals → Stock adjustments), each with Approve and Reject by
+// permission, and Cancel for the one who asked. Shows nothing when none wait.
+export function PendingStockAdjustments({ product }: { product: Product }) {
+  const can = useCan()
+  const pending = usePendingStockAdjustments(product, can("STOCK_ADJUSTMENTS.VIEW") || can("PRODUCTS.ADJUST_STOCK"))
+
+  const adjustments = pending.data?.data ?? []
+
+  if (adjustments.length === 0) return null
+
+  return (
+    <div className="space-y-2 rounded-xl border bg-card p-4">
+      <p className="font-medium">Stock adjustments waiting for approval</p>
+      <div className="divide-y">
+        {adjustments.map((adjustment) => (
+          <PendingAdjustmentRow key={adjustment.id} adjustment={adjustment} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PendingAdjustmentRow({ adjustment }: { adjustment: SavedStockAdjustment }) {
+  const can = useCan()
+  const me = useMe()
+  const format = useFormat()
+  const decide = useDecideStockAdjustment()
+  const warehouseName = useWarehouseName(adjustment.warehouseId)
+
+  const change = adjustment.stockChange > 0 ? `Add ${adjustment.stockChange}` : adjustment.stockChange < 0 ? `Remove ${-adjustment.stockChange}` : "Register serials"
+
+  const isRequester = adjustment.creator !== null && me.data?.id === adjustment.creator.id
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-0 text-sm">
+        <Link to={`/stock-adjustments/${adjustment.id}`} className="font-medium hover:underline">
+          {change}
+          {warehouseName && ` in ${warehouseName}`}: {adjustment.reason}
+        </Link>
+        <p className="text-muted-foreground">
+          {stockAdjustmentStatusLabels[adjustment.status]}
+          {adjustment.creator && ` · asked by ${adjustment.creator.name}`} on {format.date(adjustment.createdAt)}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {can("STOCK_ADJUSTMENTS.APPROVE") && (
+          <ConfirmButton
+            icon={CheckIcon}
+            label="Approve"
+            title="Approve this stock adjustment?"
+            description={`${change}${warehouseName ? ` in ${warehouseName}` : ""}. Stock changes as soon as it's approved.`}
+            primary
+            pending={decide.isPending}
+            onConfirm={(close) => decide.mutate({ id: adjustment.id, action: "approve" }, { onSuccess: close })}
+          />
+        )}
+        {can("STOCK_ADJUSTMENTS.REJECT") && (
+          <ReasonButton
+            icon={XIcon}
+            label="Reject"
+            title="Reject this stock adjustment?"
+            description="Stock doesn't change. The reason is kept with the request."
+            destructive
+            pending={decide.isPending}
+            onConfirm={(reason, close) => decide.mutate({ id: adjustment.id, action: "reject", reason }, { onSuccess: close })}
+          />
+        )}
+        {isRequester && can("PRODUCTS.ADJUST_STOCK") && (
+          <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ id: adjustment.id, action: "cancel" })}>
+            <Undo2Icon />
+            Cancel request
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }

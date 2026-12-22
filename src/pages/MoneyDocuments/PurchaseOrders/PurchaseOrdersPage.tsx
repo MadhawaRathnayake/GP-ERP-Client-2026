@@ -20,7 +20,7 @@ const columnHelper = createColumnHelper<GridFeatures, PurchaseOrderSummary>()
 const groups = {
   pending: { label: "Pending", has: (status: PurchaseOrderStatus) => status === "pending" },
   approved: { label: "Approved", has: (status: PurchaseOrderStatus) => status === "approved" },
-  completed: { label: "Completed", has: (status: PurchaseOrderStatus) => status === "completed" },
+  grnCreated: { label: "GRN created", has: (status: PurchaseOrderStatus) => status === "grnCreated" },
   rejected: { label: "Rejected", has: (status: PurchaseOrderStatus) => status === "rejected" },
   cancelled: { label: "Cancelled", has: isCancelled },
 }

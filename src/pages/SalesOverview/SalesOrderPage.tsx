@@ -29,7 +29,7 @@ import {
   typeLabels,
 } from "@/pages/MoneyDocuments/Invoices/types"
 import { useSalesOrder } from "./api"
-import { stageLabels, withStepLabels, type SalesOrder, type SalesOrderInvoice } from "./types"
+import { invoiceNote, stageLabels, withStepLabels, type SalesOrder, type SalesOrderInvoice } from "./types"
 
 // Red once stopped, green when every step is done, blue while under way: the bar's own colours.
 function stageTone(order: SalesOrder): PillTone {
@@ -227,7 +227,7 @@ export function SalesOrderPage() {
 }
 
 function InvoiceLink({ invoice }: { invoice: SalesOrderInvoice }) {
-  const note = isInvoiceCancelled(invoice.status) ? "cancelled" : invoice.status === "draft" ? "draft" : undefined
+  const note = invoiceNote(invoice.status)
 
   return (
     <DocumentLink permission="INVOICES.VIEW" to={`/invoices/${invoice.id}`} note={note}>

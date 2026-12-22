@@ -1,20 +1,35 @@
+import type { GoodsReceivedNoteStatus } from "@/pages/GoodsReceivedNotes/types"
 import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import type { Supplier } from "@/pages/Suppliers/types"
 
 // Mirrors InternalRequisitionStatus in GP-ERP-Server/prisma/schema.prisma. Saving makes it pending (or approved at once
 // when Admin → Approvals turns approval off); a pending one is approved or rejected, and editing a rejected one submits
-// it again. Cancelling an approved one gives cancelledAfterApproved, any other cancelled.
-export type InternalRequisitionStatus = "pending" | "approved" | "rejected" | "cancelled" | "cancelledAfterApproved"
+// it again. Its last step is made from it: poCreated (local, its PO saved) or grnCreated (international, its GRN made).
+// Cancelling gives cancelled, cancelledAfterApproved or cancelledAfterFinalized; the server refuses while its PO or GRN
+// is alive.
+export type InternalRequisitionStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "poCreated"
+  | "grnCreated"
+  | "cancelled"
+  | "cancelledAfterApproved"
+  | "cancelledAfterFinalized"
 
 export const statusLabels: Record<InternalRequisitionStatus, string> = {
   pending: "Pending approval",
   approved: "Approved",
   rejected: "Rejected",
+  poCreated: "PO created",
+  grnCreated: "GRN created",
   cancelled: "Cancelled",
   cancelledAfterApproved: "Cancelled after approval",
+  cancelledAfterFinalized: "Cancelled after finalized",
 }
 
-export const isCancelled = (status: InternalRequisitionStatus) => status === "cancelled" || status === "cancelledAfterApproved"
+export const isCancelled = (status: InternalRequisitionStatus) =>
+  status === "cancelled" || status === "cancelledAfterApproved" || status === "cancelledAfterFinalized"
 
 export const isEditable = (status: InternalRequisitionStatus) => status === "pending" || status === "rejected"
 
@@ -96,10 +111,14 @@ export interface InternalRequisition extends Omit<InternalRequisitionSummary, "s
   supplier: DocumentSupplier
   // Local IRs: their purchase order, once made.
   purchaseOrder: { id: number; purchaseOrderNumber: string; status: PurchaseOrderStatus } | null
+  // Its GRN, once made (at most one).
+  goodsReceivedNotes: { id: number; grnNumber: string; status: GoodsReceivedNoteStatus }[]
   items: InternalRequisitionItem[]
   canceller: Person | null
   // Oldest first.
   approvals: Approval[]
+  // Saved while approval was off: its lifecycle has no Approved step.
+  approvedAutomatically: boolean
 }
 
 export interface NewInternalRequisition {

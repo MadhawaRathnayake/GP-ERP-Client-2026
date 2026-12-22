@@ -2,12 +2,14 @@ import { CheckIcon, XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { statusLabels, type PurchaseOrderStatus } from "./types"
 
-// Where a PO sits on the Created → Approved → Completed (by its GRN) line, and its colours. A rejected or cancelled PO
-// stops in red at the step it had reached.
+// Where a PO sits on the Created → Approved → GRN created line, and its colours. A rejected or cancelled PO stops in red
+// at the step it had reached.
 function progressOf(status: PurchaseOrderStatus) {
   switch (status) {
-    case "completed":
+    case "grnCreated":
       return { reached: 2, stopped: false, fill: "bg-status-done", text: "text-status-done", ring: "ring-status-done/25" }
+    case "cancelledAfterFinalized":
+      return { reached: 2, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
     case "approved":
       return { reached: 1, stopped: false, fill: "bg-status-confirmed", text: "text-status-confirmed", ring: "ring-status-confirmed/25" }
     case "cancelledAfterApproved":
@@ -24,22 +26,34 @@ const statusColours: Record<PurchaseOrderStatus, string> = {
   pending: "text-status-open",
   approved: "text-status-confirmed",
   rejected: "text-destructive",
-  completed: "text-status-confirmed",
+  grnCreated: "text-status-done",
   cancelled: "text-destructive",
   cancelledAfterApproved: "text-destructive",
+  cancelledAfterFinalized: "text-destructive",
 }
 
-const progressSteps = ["Created", "Approved", "Completed"]
+const allSteps = ["Created", "Approved", "GRN created"]
 
 export function PurchaseOrderStatusLabel({ status }: { status: PurchaseOrderStatus }) {
   return <span className={cn("font-medium", statusColours[status])}>{statusLabels[status]}</span>
 }
 
 // Milestone bar for a PO's status, like QuotationProgress. compact = one line for the list; otherwise step names and
-// the status below.
-export function PurchaseOrderProgress({ status, compact = false }: { status: PurchaseOrderStatus; compact?: boolean }) {
-  const { reached, stopped, fill, text, ring } = progressOf(status)
+// the status below. A PO saved while approval was off (approvedAutomatically, known on the detail) has no Approved step.
+export function PurchaseOrderProgress({
+  status,
+  compact = false,
+  approvedAutomatically = false,
+}: {
+  status: PurchaseOrderStatus
+  compact?: boolean
+  approvedAutomatically?: boolean
+}) {
+  const progress = progressOf(status)
+  const { stopped, fill, text, ring } = progress
   const label = statusLabels[status]
+  const progressSteps = approvedAutomatically ? allSteps.filter((step) => step !== "Approved") : allSteps
+  const reached = approvedAutomatically && progress.reached > 0 ? progress.reached - 1 : progress.reached
   const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
 
   const bar = (
@@ -78,10 +92,10 @@ export function PurchaseOrderProgress({ status, compact = false }: { status: Pur
   return (
     <div className="space-y-2">
       {bar}
-      <div className="grid grid-cols-3 text-sm text-muted-foreground">
-        <span>{progressSteps[0]}</span>
-        <span className="text-center">{progressSteps[1]}</span>
-        <span className="text-right">{progressSteps[2]}</span>
+      <div className="flex justify-between text-sm text-muted-foreground">
+        {progressSteps.map((step) => (
+          <span key={step}>{step}</span>
+        ))}
       </div>
       <p className="text-center text-sm">
         Status: <span className={cn("font-medium", text)}>{label}</span>

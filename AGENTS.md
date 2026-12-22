@@ -345,7 +345,7 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
 | `/purchase-orders/:id` | `pages/MoneyDocuments/PurchaseOrders/PurchaseOrderPage.tsx` |
 | `/purchase-orders/:id/edit` | `pages/MoneyDocuments/PurchaseOrders/EditPurchaseOrderPage.tsx` |
 | `/goods-received-notes` | `pages/GoodsReceivedNotes/GoodsReceivedNotesPage.tsx` |
-| `/goods-received-notes/create` | `pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage.tsx` |
+| `/goods-received-notes/:id/deliveries/new`, `/:id/deliveries/:deliveryNo/edit` | `pages/GoodsReceivedNotes/GoodsReceivedNoteDeliveryPage.tsx` |
 | `/goods-received-notes/:id` | `pages/GoodsReceivedNotes/GoodsReceivedNotePage.tsx` |
 | `/goods-received-notes/:id/serials` | `pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage.tsx` |
 | `/purchase-overview` | `pages/PurchaseOverview/PurchaseOverviewPage.tsx` |
@@ -354,6 +354,8 @@ pattern is settled (list, form, settings, dashboard), add it here and to the ski
 | `/stock-transfers/:id` | `pages/StockTransfers/StockTransferPage.tsx` |
 | `/stock-transfers/:id/edit` | `pages/StockTransfers/EditStockTransferPage.tsx` |
 | `/stock-transfers/:id/send`, `/:id/receive` | `pages/StockTransfers/StockTransferShipmentPage.tsx` |
+| `/stock-adjustments` | `pages/StockAdjustments/StockAdjustmentsPage.tsx` |
+| `/stock-adjustments/:id` | `pages/StockAdjustments/StockAdjustmentPage.tsx` |
 | `/repair-received-notes` | `pages/RepairReceivedNotes/RepairReceivedNotesPage.tsx` |
 | `/repair-received-notes/create`, `/:id/edit` | `pages/RepairReceivedNotes/CreateRepairReceivedNotePage.tsx` |
 | `/repair-received-notes/:id` | `pages/RepairReceivedNotes/RepairReceivedNotePage.tsx` |

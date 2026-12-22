@@ -2,7 +2,7 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 import { company } from "@/app/company"
 import { formatDateTime, supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
-import type { GoodsReceivedNote } from "./types"
+import { balanceLabel, type GoodsReceivedNote } from "./types"
 
 // The printed GRN, ported from the old system's (GP-System-Client/src/components/grn/grnPdfGenerator.js) the way the IR
 // and PO documents were, so it looks the same. Keep the layout, styles and wording as they are there. The old react-pdf
@@ -15,6 +15,8 @@ import type { GoodsReceivedNote } from "./types"
 // - A GRN now holds every delivery of its order (there is no approval): the date is the latest delivery's, the
 //   supplier invoices are every delivery's, Delivered Qty is the total so far and Remarks joins the deliveries' line
 //   remarks. A line under the table lists the deliveries.
+// - Any quantity may arrive: Delivered Qty adds "Short −N" or "Excess +N" under the number (no new column, so the old
+//   layout holds), Remarks adds why more arrived, and a GRN completed short says why under the table.
 // - The footer isn't `fixed`, as on the printed PO: the old react-pdf printed it once, on the last page.
 // Not yet proven against the old file with the invoices.md §7 method.
 // "2026-11-11" → "11/11/2026", the old moment format "DD/MM/YYYY".
@@ -22,6 +24,9 @@ const formatDate = (day: string) => {
   const [year, month, date] = day.split("-")
   return `${date}/${month}/${year}`
 }
+
+// The built-in Helvetica has no "−" (U+2212): print a plain hyphen.
+const pdfText = (text: string) => text.replace("−", "-")
 
 // countryName: the supplier's country, by name (the PDF renders outside the app's data hooks).
 export function GoodsReceivedNoteDocument({
@@ -37,10 +42,11 @@ export function GoodsReceivedNoteDocument({
 
   const invoices = grn.deliveries.flatMap((delivery) => (delivery.supplierInvoiceNumber ? [delivery.supplierInvoiceNumber] : []))
 
-  const remarks = (productId: string) =>
-    grn.deliveries
-      .flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks))
-      .join("; ")
+  const remarks = (productId: string, excessReason: string | null) =>
+    [
+      ...grn.deliveries.flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks)),
+      ...(excessReason ? [`Excess: ${excessReason}`] : []),
+    ].join("; ")
 
   const infoRows: [string, string | null][] = [
     ["Date", lastDelivery ? formatDate(lastDelivery.receivedDate) : null],
@@ -109,8 +115,11 @@ export function GoodsReceivedNoteDocument({
               <Text style={[styles.tableCell, styles.col1, { textAlign: "left" }]}>{item.product.sku}</Text>
               <Text style={[styles.tableCell, styles.col2, { textAlign: "left" }]}>{item.product.title}</Text>
               <Text style={[styles.tableCell, styles.col3]}>{item.orderedQuantity}</Text>
-              <Text style={[styles.tableCell, styles.col4]}>{item.receivedQuantity}</Text>
-              <Text style={[styles.tableCell, styles.col5, { textAlign: "left" }]}>{remarks(item.productId) || "-"}</Text>
+              <Text style={[styles.tableCell, styles.col4]}>
+                {item.receivedQuantity}
+                {balanceLabel(item) && `\n${pdfText(balanceLabel(item))}`}
+              </Text>
+              <Text style={[styles.tableCell, styles.col5, { textAlign: "left" }]}>{remarks(item.productId, item.excessReason) || "-"}</Text>
             </View>
           ))}
         </View>
@@ -123,6 +132,7 @@ export function GoodsReceivedNoteDocument({
             .map((delivery) => `${delivery.deliveryNo}) ${formatDate(delivery.receivedDate)}${delivery.supplierInvoiceNumber ? ` (${delivery.supplierInvoiceNumber})` : ""}`)
             .join("  ")}
         </Text>
+        {grn.incompleteReason && <Text style={{ fontSize: 8 }}>Completed with goods short: {grn.incompleteReason}</Text>}
         <View style={styles.contactInfo}>
           <Text>I do hereby confirmed that ordered quantity is received same and under good environment.</Text>
         </View>

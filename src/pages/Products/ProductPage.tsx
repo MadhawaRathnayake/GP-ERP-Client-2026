@@ -25,7 +25,7 @@ import { useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
 import { useWarehouses } from "@/pages/Admin/api"
 import { useCategories } from "@/pages/Categories/api"
-import { AdjustStockButton } from "./AdjustStockButton"
+import { AdjustStockButton, PendingStockAdjustments } from "./AdjustStockButton"
 import { useDeleteProduct, useProduct, useStockMovements, useUpdateProduct } from "./api"
 import { ProductUnits } from "./ProductUnits"
 import { stockMovementKindLabels, type Product, type StockMovement, type StockMovementKind } from "./types"
@@ -157,6 +157,7 @@ export function ProductPage() {
           )}
         </div>
       </div>
+      <PendingStockAdjustments product={product} />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-8">
           <Section title="Product">

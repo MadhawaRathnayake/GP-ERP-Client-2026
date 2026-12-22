@@ -46,7 +46,7 @@ const CreatePurchaseOrderPage = lazy(() => import("@/pages/MoneyDocuments/Purcha
 const EditPurchaseOrderPage = lazy(() => import("@/pages/MoneyDocuments/PurchaseOrders/EditPurchaseOrderPage").then((m) => ({ default: m.EditPurchaseOrderPage })))
 const PurchaseOrderPage = lazy(() => import("@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrderPage").then((m) => ({ default: m.PurchaseOrderPage })))
 const PurchaseOrdersPage = lazy(() => import("@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrdersPage").then((m) => ({ default: m.PurchaseOrdersPage })))
-const CreateGoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNotes/CreateGoodsReceivedNotePage").then((m) => ({ default: m.CreateGoodsReceivedNotePage })))
+const GoodsReceivedNoteDeliveryPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNoteDeliveryPage").then((m) => ({ default: m.GoodsReceivedNoteDeliveryPage })))
 const GoodsReceivedNoteSerialsPage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNoteSerialsPage").then((m) => ({ default: m.GoodsReceivedNoteSerialsPage })))
 const GoodsReceivedNotePage = lazy(() => import("@/pages/GoodsReceivedNotes/GoodsReceivedNotePage").then((m) => ({ default: m.GoodsReceivedNotePage })))
 const StockTransfersPage = lazy(() => import("@/pages/StockTransfers/StockTransfersPage").then((m) => ({ default: m.StockTransfersPage })))
@@ -55,6 +55,8 @@ const EditStockTransferPage = lazy(() => import("@/pages/StockTransfers/EditStoc
 const StockTransferPage = lazy(() => import("@/pages/StockTransfers/StockTransferPage").then((m) => ({ default: m.StockTransferPage })))
 const StockTransferShipmentPage = lazy(() => import("@/pages/StockTransfers/StockTransferShipmentPage").then((m) => ({ default: m.StockTransferShipmentPage })))
 const StockTransferReceiptPage = lazy(() => import("@/pages/StockTransfers/StockTransferReceiptPage").then((m) => ({ default: m.StockTransferReceiptPage })))
+const StockAdjustmentsPage = lazy(() => import("@/pages/StockAdjustments/StockAdjustmentsPage").then((m) => ({ default: m.StockAdjustmentsPage })))
+const StockAdjustmentPage = lazy(() => import("@/pages/StockAdjustments/StockAdjustmentPage").then((m) => ({ default: m.StockAdjustmentPage })))
 const RepairReceivedNotesPage = lazy(() => import("@/pages/RepairReceivedNotes/RepairReceivedNotesPage").then((m) => ({ default: m.RepairReceivedNotesPage })))
 const CreateRepairReceivedNotePage = lazy(() => import("@/pages/RepairReceivedNotes/CreateRepairReceivedNotePage").then((m) => ({ default: m.CreateRepairReceivedNotePage })))
 const EditRepairReceivedNotePage = lazy(() => import("@/pages/RepairReceivedNotes/EditRepairReceivedNotePage").then((m) => ({ default: m.EditRepairReceivedNotePage })))
@@ -434,14 +436,6 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: "goods-received-notes/create",
-        element: (
-          <RequirePermission permission="GOODS_RECEIVED_NOTES.CREATE">
-            <CreateGoodsReceivedNotePage />
-          </RequirePermission>
-        ),
-      },
-      {
         path: "goods-received-notes/:id",
         element: (
           <RequirePermission permission="GOODS_RECEIVED_NOTES.VIEW">
@@ -450,10 +444,42 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "goods-received-notes/:id/deliveries/new",
+        element: (
+          <RequirePermission permission="GOODS_RECEIVED_NOTES.EDIT">
+            <GoodsReceivedNoteDeliveryPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "goods-received-notes/:id/deliveries/:deliveryNo/edit",
+        element: (
+          <RequirePermission permission="GOODS_RECEIVED_NOTES.EDIT">
+            <GoodsReceivedNoteDeliveryPage />
+          </RequirePermission>
+        ),
+      },
+      {
         path: "goods-received-notes/:id/serials",
         element: (
           <RequirePermission permission="GOODS_RECEIVED_NOTES.ADD_SERIALS">
             <GoodsReceivedNoteSerialsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-adjustments",
+        element: (
+          <RequirePermission permission={["STOCK_ADJUSTMENTS.VIEW", "PRODUCTS.ADJUST_STOCK"]}>
+            <StockAdjustmentsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "stock-adjustments/:id",
+        element: (
+          <RequirePermission permission={["STOCK_ADJUSTMENTS.VIEW", "PRODUCTS.ADJUST_STOCK"]}>
+            <StockAdjustmentPage />
           </RequirePermission>
         ),
       },

@@ -1,10 +1,11 @@
-import { PackageCheckIcon, TruckIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
+import { BanIcon, PackageCheckIcon, TruckIcon, UserCheckIcon, UserPlusIcon, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat, useSettings } from "@/app/settings"
 import { ConfirmButton } from "@/components/ConfirmButton"
+import { ReasonButton } from "@/components/ReasonButton"
 import { DetailSkeleton } from "@/components/DetailCard"
 import { QueryError, SetupNeeded } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
@@ -31,6 +32,7 @@ import { useAddressCountry } from "@/app/countries"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { typeLabels } from "@/pages/MoneyDocuments/Invoices/types"
 import {
+  useCancelDeliveryNote,
   useConfirmDelivered,
   useDeliveryNote,
   useItemIssuers,
@@ -108,6 +110,7 @@ export function DeliveryNotePage() {
   const setVerifier = useSetItemVerifier()
   const setIssuer = useSetItemIssuer()
   const confirmDelivered = useConfirmDelivered()
+  const cancelNote = useCancelDeliveryNote()
 
   if (isPending || isError) {
     return (
@@ -208,6 +211,17 @@ export function DeliveryNotePage() {
           />
         )}
         {isIssued && can("DELIVERY_NOTES.SET_DISPATCH") && <DispatchDialog note={note} />}
+        {isDraft && invoice.warrantyClaimId === null && can("DELIVERY_NOTES.CANCEL") && (
+          <ReasonButton
+            icon={BanIcon}
+            label="Cancel delivery note"
+            title={`Cancel ${note.deliveryNoteNumber}?`}
+            description="Nothing leaves the warehouse: the invoice keeps its products committed and can get a new delivery note. Say why it is cancelled. This can't be undone."
+            destructive
+            pending={cancelNote.isPending}
+            onConfirm={(reason, close) => cancelNote.mutate({ id: note.id, reason }, { onSuccess: close })}
+          />
+        )}
         {/* Two copies of the same note, as in the old system. A cancelled note has none. */}
         {note.status !== "cancelled" &&
           (["Customer", "Warehouse"] as const).map((copy) => (
@@ -433,6 +447,10 @@ export function DeliveryNotePage() {
           )}
           <Info label="Issued">{note.issuedAt && `${format.dateTime(note.issuedAt)}${note.itemIssuer ? ` by ${note.itemIssuer.name}` : ""}`}</Info>
           <Info label="Delivered">{note.deliveredAt && `${format.dateTime(note.deliveredAt)}${note.deliveredBy ? ` by ${note.deliveredBy.name}` : ""}`}</Info>
+          {note.status === "cancelled" && (
+            <Info label="Cancelled">{note.cancelledAt && `${format.dateTime(note.cancelledAt)}${note.canceller ? ` by ${note.canceller.name}` : ""}`}</Info>
+          )}
+          {note.status === "cancelled" && <Info label="Cancel reason">{note.cancelReason}</Info>}
           <Info label="Modified">{note.modifiedAt && format.dateTime(note.modifiedAt)}</Info>
         </dl>
       </Card>

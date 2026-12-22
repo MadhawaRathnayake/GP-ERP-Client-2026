@@ -2,16 +2,27 @@ import type { DocumentSupplier } from "@/pages/InternalRequisitions/types"
 import type { TrackingType } from "@/pages/Products/types"
 import type { PurchaseOrderStatus } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 
-// Mirrors GoodsReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma, worked out by the server: partiallyCompleted
-// while something ordered is still to come, else finalizedWithoutSerials while a serial-tracked line has fewer serials
-// than it received (serials are optional: it blocks nothing), else completed. There is no approval: a delivery puts
-// every product in stock when it is saved.
-export type GoodsReceivedNoteStatus = "partiallyCompleted" | "finalizedWithoutSerials" | "completed"
+// Mirrors GoodsReceivedNoteStatus in GP-ERP-Server/prisma/schema.prisma. A draft holds entered deliveries with nothing in
+// stock; marking it partially completed puts them into stock (still editable); completed and completedIncomplete (with a
+// reason) are final. Only a draft can be cancelled: goods that went into stock are corrected by a return, not a cancel.
+export type GoodsReceivedNoteStatus = "draft" | "partiallyCompleted" | "completed" | "completedIncomplete" | "cancelled"
 
 export const statusLabels: Record<GoodsReceivedNoteStatus, string> = {
+  draft: "Draft",
   partiallyCompleted: "Partially completed",
-  finalizedWithoutSerials: "Finalized without S/Ns",
   completed: "Completed",
+  completedIncomplete: "Completed (incomplete delivery)",
+  cancelled: "Cancelled",
+}
+
+// Deliveries can be entered and edited until it is completed or cancelled.
+export const isReceiving = (status: GoodsReceivedNoteStatus) => status === "draft" || status === "partiallyCompleted"
+
+// "Short −2", "Excess +3", or "" when what arrived matches the order.
+export function balanceLabel(item: { shortQuantity: number; excessQuantity: number }) {
+  if (item.shortQuantity > 0) return `Short −${item.shortQuantity}`
+  if (item.excessQuantity > 0) return `Excess +${item.excessQuantity}`
+  return ""
 }
 
 interface Person {
@@ -54,10 +65,16 @@ export interface GoodsReceivedNoteItem {
   productId: string
   product: { sku: string; title: string; imageUrl: string | null; trackingType: TrackingType }
   orderedQuantity: number
-  // Over every delivery.
+  // Entered over every delivery, in stock or not yet.
   receivedQuantity: number
-  outstandingQuantity: number
-  // Serial-tracked lines: units with a serial so far, and how many still have none (both 0 for counted lines).
+  // Of receivedQuantity, what is in stock.
+  stockedQuantity: number
+  // Worked out by the server; at most one is above 0.
+  shortQuantity: number
+  excessQuantity: number
+  // Why more than ordered arrived; set whenever excessQuantity > 0.
+  excessReason: string | null
+  // Serial-tracked lines: units with a serial so far, and how many in stock still have none (both 0 for counted lines).
   serialsEntered: number
   serialsMissing: number
 }
@@ -70,8 +87,10 @@ export interface GoodsReceivedNoteDelivery {
   supplierInvoiceNumber: string | null
   remarks: string | null
   // Recorded in the old system: already in stock there, so its units aren't asked for serials (serialsMissing leaves
-  // them out).
+  // them out), and it can't be edited.
   isImported: boolean
+  // When its goods went into stock; null while it is only entered.
+  stockedAt: string | null
   // Where the goods arrived (useWarehouseName gives its name).
   warehouseId: number
   items: { productId: string; product: { sku: string; title: string }; quantity: number; remarks: string | null }[]
@@ -83,6 +102,13 @@ export interface GoodsReceivedNote extends Omit<GoodsReceivedNoteSummary, "suppl
   supplier: DocumentSupplier
   items: GoodsReceivedNoteItem[]
   deliveries: GoodsReceivedNoteDelivery[]
+  // A serial-tracked line has fewer serials than it has in stock (optional, blocks nothing).
+  missesSerials: boolean
+  // Why it was completed with goods still short (completedIncomplete only).
+  incompleteReason: string | null
+  cancelReason: string | null
+  canceller: Person | null
+  cancelledAt: string | null
 }
 
 // What an IR's order (its purchase order, or the IR itself when international) has received on its GRN.
@@ -97,23 +123,28 @@ export interface OrderReceipt {
     productId: string
     product: { sku: string; title: string; imageUrl: string | null; trackingType: TrackingType }
     orderedQuantity: number
+    // Entered so far on the order's GRN.
     receivedQuantity: number
-    outstandingQuantity: number
   }[]
-  // The order's GRN, once its first delivery is recorded.
+  // The order's GRN, once it is created.
   goodsReceivedNote: { id: number; grnNumber: string; status: GoodsReceivedNoteStatus } | null
-  // Why a delivery can't be recorded for the order now; null when it can.
+  // Why the order's GRN can't be created now; null when it can.
   blockedReason: string | null
 }
 
 export interface DeliveryFields {
-  // Where the goods arrived; counted goods go into its stock.
+  // Where the goods arrived; they go into its stock when the GRN is marked partially completed or completed.
   warehouseId: number
   receivedDate: string
   supplierInvoiceNumber: string | null
   remarks: string | null
-  // What came of each product; 0 for what didn't.
-  items: { productId: string; quantity: number; remarks: string | null }[]
+  // What came of each product; 0 for what didn't. excessReason: required once a line's total goes over its ordered
+  // quantity.
+  items: { productId: string; quantity: number; remarks: string | null; excessReason?: string }[]
 }
 
-export type NewGoodsReceivedNote = DeliveryFields & { internalRequisitionId: number }
+// What a GRN is made from: an approved purchase order, or an approved international IR.
+export interface GoodsReceivedNoteSource {
+  document: "purchase-orders" | "internal-requisitions"
+  id: number
+}

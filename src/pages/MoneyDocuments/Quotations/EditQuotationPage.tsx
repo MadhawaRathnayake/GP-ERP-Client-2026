@@ -5,6 +5,7 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton } from "@/components/TopBarButton"
 import { useQuotation, useSalesManagers, useUpdateQuotation } from "./api"
 import { QuotationForm } from "./CreateQuotationPage"
+import type { QuotationStatus } from "./types"
 
 export function EditQuotationPage() {
   const { id = "" } = useParams()
@@ -15,7 +16,7 @@ export function EditQuotationPage() {
 
   // The form puts its own back and save buttons in the top bar.
   const showsForm =
-    quotation.isSuccess && salesManagers.isSuccess && quotation.data.status === "active" && !quotation.data.isDeleted
+    quotation.isSuccess && salesManagers.isSuccess && isEditable(quotation.data.status) && !quotation.data.isDeleted
 
   return (
     <div className="space-y-4">
@@ -30,9 +31,9 @@ export function EditQuotationPage() {
         <QueryError error={quotation.error} />
       ) : salesManagers.isError ? (
         <QueryError error={salesManagers.error} />
-      ) : quotation.data.status !== "active" || quotation.data.isDeleted ? (
+      ) : !isEditable(quotation.data.status) || quotation.data.isDeleted ? (
         // The server refuses the edit too; say why instead of showing a form that can't be saved.
-        <p className="text-sm text-muted-foreground">Only an active quotation that isn't deleted can be edited.</p>
+        <p className="text-sm text-muted-foreground">Only an active or expired quotation that isn't deleted can be edited.</p>
       ) : (
         <QuotationForm
           title={`Edit quotation ${quotation.data.quotationNumber}`}
@@ -48,4 +49,9 @@ export function EditQuotationPage() {
       )}
     </div>
   )
+}
+
+// Expired is only a mark: an expired quotation is edited like an active one.
+function isEditable(status: QuotationStatus) {
+  return status === "active" || status === "expired"
 }

@@ -33,14 +33,17 @@ function progressOf(status: QuotationStatus) {
         ring: "ring-status-confirmed/25",
       }
     case "cancelled":
-    case "autoCancelled":
     case "declined":
     case "rejected":
-    case "expired":
       return { reached: 0, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
     case "cancelledAfterCredit":
     case "cancelledAfterPayment":
       return { reached: 1, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
+    case "cancelledAfterFinalized":
+      return { reached: 2, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
+    // Expired is only a mark: the quotation is still open and can be confirmed.
+    case "expired":
+      return { reached: 0, stopped: false, fill: "bg-chart-3", text: "text-chart-3", ring: "ring-chart-3/25" }
     default:
       return { reached: 0, stopped: false, fill: "bg-status-open", text: "text-status-open", ring: "ring-status-open/25" }
   }
@@ -61,7 +64,7 @@ const statusLabels: Record<QuotationStatus, string> = {
   creditConfirmed: "Credit confirmed",
   paymentConfirmed: "Payment confirmed",
   invoiceCreated: "Invoice created",
-  autoCancelled: "Automatically cancelled",
+  cancelledAfterFinalized: "Cancelled after invoiced",
 }
 
 const progressSteps = ["Created", "Confirmed", "Invoiced"]
@@ -69,7 +72,8 @@ const columnHelper = createColumnHelper<GridFeatures, QuotationSummary>()
 
 // The status tabs: each groups the statuses a salesperson thinks of together.
 const groups = {
-  active: { label: "Active", has: (status: QuotationStatus) => status === "active" },
+  // Expired is only a mark: the quotation is still open work.
+  active: { label: "Active", has: (status: QuotationStatus) => status === "active" || status === "expired" },
   confirmed: {
     label: "Confirmed",
     has: (status: QuotationStatus) => status === "paymentConfirmed" || status === "creditConfirmed" || status === "accepted",
@@ -78,7 +82,7 @@ const groups = {
   cancelled: {
     label: "Cancelled",
     has: (status: QuotationStatus) =>
-      isCancelled(status) || status === "expired" || status === "declined" || status === "rejected",
+      isCancelled(status) || status === "declined" || status === "rejected",
   },
 }
 

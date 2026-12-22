@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, BarChart3Icon, BoxesIcon, HammerIcon, ShieldAlertIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldCheckIcon, ShieldIcon, ShoppingCartIcon, SigmaIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
+import { ArrowLeftRightIcon, ArrowUpDownIcon, BarChart3Icon, BoxesIcon, HammerIcon, ShieldAlertIcon, ReceiptIcon, WrenchIcon, ChartGanttIcon, ClipboardListIcon, FileTextIcon, LayoutDashboardIcon, PackageCheckIcon, PackageIcon, PackageOpenIcon, ReceiptTextIcon, ScanBarcodeIcon, ShieldCheckIcon, ShieldIcon, ShoppingCartIcon, SigmaIcon, TruckIcon, UsersIcon, type LucideIcon } from "lucide-react"
 
 import type { PermissionKey } from "@/app/auth"
 
@@ -41,6 +41,7 @@ export const appPages: AppPage[] = [
   { label: "Goods received notes", to: "/goods-received-notes", icon: PackageOpenIcon, end: false, permission: "GOODS_RECEIVED_NOTES.VIEW", section: "Warehouse" },
   { label: "Serial numbers", to: "/serial-items", icon: ScanBarcodeIcon, end: false, permission: "SERIAL_ITEMS.VIEW", section: "Warehouse" },
   { label: "Stock transfers", to: "/stock-transfers", icon: ArrowLeftRightIcon, end: false, permission: "STOCK_TRANSFERS.VIEW", section: "Warehouse" },
+  { label: "Stock adjustments", to: "/stock-adjustments", icon: ArrowUpDownIcon, end: false, permission: ["STOCK_ADJUSTMENTS.VIEW", "PRODUCTS.ADJUST_STOCK"], section: "Warehouse" },
   { label: "Repair received notes", to: "/repair-received-notes", icon: WrenchIcon, end: false, permission: "REPAIR_RECEIVED_NOTES.VIEW", section: "After sales" },
   { label: "Repairs", to: "/repairs", icon: HammerIcon, end: false, permission: "REPAIRS.VIEW", section: "After sales" },
   { label: "Repair invoices", to: "/repair-invoices", icon: ReceiptIcon, end: false, permission: "REPAIR_INVOICES.VIEW", section: "After sales" },

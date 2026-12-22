@@ -1,4 +1,4 @@
-import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon, Undo2Icon, UserCheckIcon, XIcon } from "lucide-react"
+import { BanIcon, CheckIcon, PencilIcon, ScanBarcodeIcon, TruckIcon, Undo2Icon, UserCheckIcon, XIcon } from "lucide-react"
 import { Fragment, useState, type ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
 import { company } from "@/app/company"
@@ -24,7 +24,15 @@ import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
 import { DeliveryNoteStatusLabel } from "@/pages/DeliveryNotes/DeliveryNoteStatus"
-import { useCancelInvoice, useDecideCancel, useFinalizeInvoice, useInvoice, useItemPreparers, useSetItemPreparer } from "./api"
+import {
+  useCancelInvoice,
+  useCreateNewDeliveryNote,
+  useDecideCancel,
+  useFinalizeInvoice,
+  useInvoice,
+  useItemPreparers,
+  useSetItemPreparer,
+} from "./api"
 import { InvoiceProgress, InvoiceStatusLabel } from "./InvoiceStatus"
 import {
   fieldsOfType,
@@ -65,10 +73,12 @@ const VAT_FROM = "2024-01-08"
 // Same colours as the status progress bar: draft blue, finalized teal, cancelled red.
 const statusBand: Record<Invoice["status"], string> = {
   draft: "bg-status-open",
+  prepared: "bg-status-confirmed",
   paymentConfirmed: "bg-status-confirmed",
   creditConfirmed: "bg-status-confirmed",
   finalized: "bg-status-done",
   cancelled: "bg-destructive",
+  cancelledAfterPrepared: "bg-destructive",
   cancelledAfterFinalized: "bg-destructive",
 }
 
@@ -83,6 +93,7 @@ export function InvoicePage() {
   const branchName = useBranchName(invoice?.branchId)
   const finalizeInvoice = useFinalizeInvoice()
   const cancelInvoice = useCancelInvoice()
+  const createNewDeliveryNote = useCreateNewDeliveryNote()
   const decideCancel = useDecideCancel()
 
   // A repair's or warranty claim's invoice has its own page. Links that know only an invoice's id (a unit's invoice, a
@@ -109,10 +120,23 @@ export function InvoicePage() {
   // A waiting request to cancel freezes the invoice until someone decides (the server refuses the rest meanwhile).
   const cancelAsked = hasCancelRequest(invoice)
 
-  const isDraft = status === "draft" && !cancelAsked
+  const isDraft = (status === "draft" || status === "prepared") && !cancelAsked
 
-  // A sale is finalized only with its item preparer (the server checks it too).
-  const needsPreparer = invoice.type === "sales" && invoice.itemPreparerId === null
+  const isFinalized = status === "finalized"
+
+  // A sale is finalized only once prepared: its units scanned and its item preparer added (the server checks it too).
+  const needsPreparer = invoice.type === "sales" && status !== "prepared"
+
+  // A finalized invoice is cancelled only once its delivery note is (the server refuses and says so otherwise).
+  const liveNote = invoice.deliveryNote && invoice.deliveryNote.status !== "cancelled" ? invoice.deliveryNote : null
+
+  const liveNoteReason = !liveNote
+    ? null
+    : liveNote.status === "draft"
+      ? `Cancel delivery note ${liveNote.deliveryNoteNumber} first`
+      : `Delivery note ${liveNote.deliveryNoteNumber} can't be cancelled: the goods have left. This needs a customer return (not built yet).`
+
+  const needsNewNote = isFinalized && !cancelAsked && invoice.deliveryNote?.status === "cancelled"
 
   // Who did it and when, e.g. "6 Nov 2026, 10:15 by Nimal".
   const when = (at: string | null, by: { name: string } | null) =>
@@ -192,14 +216,14 @@ export function InvoicePage() {
             label={unscanned > 0 ? `Scan serial numbers (${unscanned} to go)` : "Add serial numbers"}
           />
         )}
-        {isDraft && can("INVOICES.SET_PREPARER") && <PreparerDialog invoiceId={invoice.id} current={invoice.itemPreparerId} />}
+        {isDraft && can("INVOICES.SET_PREPARER") && <PreparerDialog invoiceId={invoice.id} current={invoice.itemPreparerId} isPrepared={status === "prepared"} />}
         {isDraft && can("INVOICES.FINALIZE") && (unscanned > 0 || needsPreparer) && (
           <TopBarButton
             tone="main"
             icon={CheckIcon}
             label={finalizeLabel}
             disabled
-            title={unscanned > 0 ? "Every unit of the serial-numbered lines needs its serial scanned first" : "Add the item preparer first"}
+            title={unscanned > 0 ? "Every unit of the serial-numbered lines needs its serial scanned first" : invoice.itemPreparerId ? "Add the item preparer again: the goods changed" : "Add the item preparer first"}
           />
         )}
         {isDraft && can("INVOICES.FINALIZE") && unscanned === 0 && !needsPreparer && (
@@ -216,16 +240,40 @@ export function InvoicePage() {
             onConfirm={(close) => finalizeInvoice.mutate(invoice.id, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && !cancelAsked && !invoice.isImported && can("INVOICES.CANCEL") && (
+        {needsNewNote && can("INVOICES.CREATE_DELIVERY_NOTE") && (
+          <ConfirmButton
+            icon={TruckIcon}
+            label="Create new delivery note"
+            primary
+            title={`Create a new delivery note for ${number}?`}
+            description={`Delivery note ${invoice.deliveryNote?.deliveryNoteNumber} was cancelled. This makes a new draft note for the warehouse to verify and issue. Nothing else changes.`}
+            pending={createNewDeliveryNote.isPending}
+            onConfirm={(close) => createNewDeliveryNote.mutate(invoice.id, { onSuccess: close })}
+          />
+        )}
+        {!isCancelled(status) && !isFinalized && !cancelAsked && !invoice.isImported && can("INVOICES.CANCEL") && (
+          <ReasonButton
+            icon={BanIcon}
+            label="Cancel invoice"
+            title={`Cancel ${number}?`}
+            description="It is cancelled at once and its scanned serial numbers are released. This can't be undone."
+            destructive
+            pending={cancelInvoice.isPending}
+            onConfirm={(reason, close) => cancelInvoice.mutate({ id: invoice.id, reason }, { onSuccess: close })}
+          />
+        )}
+        {isFinalized && !cancelAsked && !invoice.isImported && can("INVOICES.CANCEL") && liveNoteReason && (
+          <TopBarButton tone="danger" icon={BanIcon} label="Cancel invoice" disabled title={liveNoteReason} />
+        )}
+        {isFinalized && !cancelAsked && !invoice.isImported && can("INVOICES.CANCEL") && !liveNoteReason && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel invoice"
             title={`Cancel ${number}?`}
             description={
               "When invoice cancellations need approval, this asks an approver and nothing changes until they decide. " +
-              (status === "draft" ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
-              (invoice.deliveryNote ? `Delivery note ${invoice.deliveryNote.deliveryNoteNumber} is cancelled too. ` : "") +
-              (quotation ? `Quotation ${quotation.quotationNumber} goes back to its confirmed status and can be invoiced again. ` : "") +
+              "Its products become available again. " +
+              (quotation ? `Quotation ${quotation.quotationNumber} stays as it is. ` : "") +
               "This can't be undone."
             }
             destructive
@@ -233,15 +281,14 @@ export function InvoicePage() {
             onConfirm={(reason, close) => cancelInvoice.mutate({ id: invoice.id, reason }, { onSuccess: close })}
           />
         )}
-        {cancelAsked && can("INVOICES.APPROVE_CANCEL") && (status === "draft" || can("INVOICES.CANCEL_FINALIZED")) && (
+        {cancelAsked && can("INVOICES.APPROVE_CANCEL") && (!isFinalized || can("INVOICES.CANCEL_FINALIZED")) && (
           <ConfirmButton
             icon={CheckIcon}
             label="Approve cancel"
             title={`Cancel ${number}?`}
             description={
               `Reason: ${invoice.cancelReason ?? ""}. ` +
-              (status === "draft" ? "" : "Its products become available again (back in the warehouse if the delivery note was issued). ") +
-              (invoice.deliveryNote ? `Delivery note ${invoice.deliveryNote.deliveryNoteNumber} is cancelled too. ` : "") +
+              (isFinalized ? "Its products become available again. " : "") +
               "This can't be undone."
             }
             destructive
@@ -292,7 +339,7 @@ export function InvoicePage() {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {status === "draft" ? "Draft invoice" : "Invoice"} {number}
+          {isDraft ? "Draft invoice" : "Invoice"} {number}
         </h1>
         <div className="w-full max-w-md">
           <InvoiceProgress invoice={invoice} />
@@ -534,13 +581,14 @@ export function InvoicePage() {
 }
 
 // Picks who prepared the goods, from Admin → Dropdowns (Item preparer on invoices).
-function PreparerDialog({ invoiceId, current }: { invoiceId: number; current: string | null }) {
+// A draft whose goods changed after it was prepared keeps its preparer, who may prepare it again.
+function PreparerDialog({ invoiceId, current, isPrepared }: { invoiceId: number; current: string | null; isPrepared: boolean }) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState("")
   const preparers = useItemPreparers(open)
   const setPreparer = useSetItemPreparer()
 
-  const label = current ? "Change item preparer" : "Add item preparer"
+  const label = current && isPrepared ? "Change item preparer" : "Add item preparer"
 
   const onOpenChange = (next: boolean) => {
     if (next) setPicked(current ?? "")
@@ -582,7 +630,7 @@ function PreparerDialog({ invoiceId, current }: { invoiceId: number; current: st
             <Button variant="outline">Back</Button>
           </DialogClose>
           <Button
-            disabled={picked === "" || picked === current || setPreparer.isPending}
+            disabled={picked === "" || (isPrepared && picked === current) || setPreparer.isPending}
             onClick={() => setPreparer.mutate({ id: invoiceId, userId: picked }, { onSuccess: () => setOpen(false) })}
           >
             {setPreparer.isPending ? "Saving…" : "Save"}

@@ -5,7 +5,7 @@ import { mergeRows } from "@/app/liveList"
 import { http } from "@/lib/http"
 import { pick } from "@/lib/utils"
 import { withLatestStock, withLatestStockList } from "./stock"
-import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockLevel, type StockMovementPage } from "./types"
+import { productRowFields, type NewProduct, type Product, type ProductRow, type ProductUpdate, type StockAdjustment, type StockAdjustmentPage, type StockAdjustmentQuery, type StockAdjustmentResult, type StockLevel, type StockMovementPage } from "./types"
 
 // Every active product as a list row, so the grid can search, sort and page them in the browser. The copy saved in the
 // browser plus what changed since, or every row in one request (app/browserStore.ts).
@@ -33,8 +33,33 @@ export async function deleteProduct(id: string): Promise<void> {
   await http.delete(`/products/${id}`)
 }
 
-export async function adjustStock({ id, ...adjustment }: StockAdjustment): Promise<Product> {
-  const { data } = await http.post<Product>(`/products/${id}/stock-adjustments`, adjustment)
+export async function adjustStock({ id, ...adjustment }: StockAdjustment): Promise<StockAdjustmentResult> {
+  const { data } = await http.post<StockAdjustmentResult>(`/products/${id}/stock-adjustments`, adjustment)
+  return data
+}
+
+export async function fetchPendingStockAdjustments(productId: string): Promise<StockAdjustmentPage> {
+  const { data } = await http.get<StockAdjustmentPage>("/products/stock-adjustments", {
+    params: { productId, status: "pending", limit: 50 },
+  })
+  return data
+}
+
+export async function fetchStockAdjustments(query: StockAdjustmentQuery): Promise<StockAdjustmentPage> {
+  const { data } = await http.get<StockAdjustmentPage>("/products/stock-adjustments", { params: query })
+  return data
+}
+
+export async function fetchStockAdjustment(id: number): Promise<StockAdjustmentResult> {
+  const { data } = await http.get<StockAdjustmentResult>(`/products/stock-adjustments/${id}`)
+  return data
+}
+
+type Decision = { id: number; action: "approve" | "cancel" } | { id: number; action: "reject"; reason: string }
+
+export async function decideStockAdjustment(decision: Decision): Promise<StockAdjustmentResult> {
+  const body = decision.action === "reject" ? { reason: decision.reason } : undefined
+  const { data } = await http.post<StockAdjustmentResult>(`/products/stock-adjustments/${decision.id}/${decision.action}`, body)
   return data
 }
 
@@ -146,16 +171,65 @@ export function useAdjustStock() {
 
   return useMutation({
     mutationFn: adjustStock,
-    onSuccess: (product) => {
-      queryClient.setQueryData<ProductRow[]>(["products", "list"], (list) => list && mergeRows(list, [listRow(product)]))
-      void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
-      void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
-      toast.success(`${product.sku}: ${product.stockAvailable} available`)
+    onSuccess: ({ adjustment, product }) => {
+      showAdjustedProduct(queryClient)
+      if (adjustment.status === "pending") toast.success("Sent for approval; stock changes once it's approved")
+      else toast.success(`${adjustment.product.sku}: ${product.stockAvailable} available`)
     },
     onError: (error) => {
       toast.error(`Could not adjust stock: ${error.message}`)
     },
   })
+}
+
+const decisionWords = { approve: "Approved", reject: "Rejected", cancel: "Cancelled" }
+
+// Keyed by the product's stockVersion, so the list reloads when live stock says the product's stock changed.
+export function usePendingStockAdjustments(product: Pick<ProductRow, "id" | "stockVersion">, enabled: boolean) {
+  return useQuery({
+    queryKey: ["products", "stock-adjustments", product.id, product.stockVersion],
+    queryFn: () => fetchPendingStockAdjustments(product.id),
+    enabled,
+  })
+}
+
+export function useStockAdjustments(query: StockAdjustmentQuery) {
+  return useQuery({
+    queryKey: ["products", "stock-adjustments", "list", query],
+    queryFn: () => fetchStockAdjustments(query),
+    // The old page stays on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useStockAdjustment(id: number) {
+  return useQuery({
+    queryKey: ["products", "stock-adjustments", "detail", id],
+    queryFn: () => fetchStockAdjustment(id),
+  })
+}
+
+export function useDecideStockAdjustment() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: decideStockAdjustment,
+    onSuccess: (_result, decision) => {
+      showAdjustedProduct(queryClient)
+      toast.success(`${decisionWords[decision.action]} the stock adjustment`)
+    },
+    onError: (error) => {
+      toast.error(`Could not decide the stock adjustment: ${error.message}`)
+    },
+  })
+}
+
+// The products list's stock follows by itself (live stock).
+function showAdjustedProduct(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ["products", "detail"] })
+  // The product page's pending card, the adjustments list and an open adjustment.
+  void queryClient.invalidateQueries({ queryKey: ["products", "stock-adjustments"] })
+  void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
 }
 
 // Keyed by the product's stockVersion, so the page reloads when live stock says the product's stock changed.

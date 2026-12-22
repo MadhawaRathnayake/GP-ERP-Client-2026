@@ -4,9 +4,9 @@ import { mergeRows } from "@/app/liveList"
 import { fetchAll, http } from "@/lib/http"
 import { listSince, madeSinceWindow } from "@/lib/listParams"
 import type { UnitInput } from "@/pages/SerialItems/types"
-import type { DeliveryFields, GoodsReceivedNote, GoodsReceivedNoteSummary, NewGoodsReceivedNote, OrderReceipt } from "./types"
+import type { DeliveryFields, GoodsReceivedNote, GoodsReceivedNoteSource, GoodsReceivedNoteSummary, OrderReceipt } from "./types"
 
-// The list's window, without lines: the goods received notes made in the last 3 months and every older one with goods or serial numbers still to come, so
+// The list's window, without lines: the goods received notes made in the last 3 months and every older one still open (draft or partially completed), so
 // the grid can search, sort and page them in the browser. Older ones are found with searchGoodsReceivedNotes.
 export function fetchGoodsReceivedNotes(): Promise<GoodsReceivedNoteSummary[]> {
   return fetchAll<GoodsReceivedNoteSummary>("/goods-received-notes", { since: listSince })
@@ -17,14 +17,40 @@ export async function fetchGoodsReceivedNote(id: string): Promise<GoodsReceivedN
   return data
 }
 
-// The order's first delivery, which makes its GRN.
-export async function createGoodsReceivedNote(body: NewGoodsReceivedNote, requestKey: string): Promise<GoodsReceivedNote> {
-  const { data } = await http.post<GoodsReceivedNote>("/goods-received-notes", body, { headers: { "Idempotency-Key": requestKey } })
+// The draft GRN of an approved purchase order or international IR; that document becomes "GRN created".
+export async function createGoodsReceivedNote({ document, id }: GoodsReceivedNoteSource, requestKey: string): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/${document}/${id}/goods-received-note`, undefined, { headers: { "Idempotency-Key": requestKey } })
   return data
 }
 
 export async function addDelivery({ id, ...delivery }: DeliveryFields & { id: number }, requestKey: string): Promise<GoodsReceivedNote> {
   const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/deliveries`, delivery, { headers: { "Idempotency-Key": requestKey } })
+  return data
+}
+
+// Once in stock, the server moves the difference, or refuses when what comes out has been sold, committed or moved.
+export async function editDelivery({ id, deliveryNo, ...delivery }: DeliveryFields & { id: number; deliveryNo: number }): Promise<GoodsReceivedNote> {
+  const { data } = await http.put<GoodsReceivedNote>(`/goods-received-notes/${id}/deliveries/${deliveryNo}`, delivery)
+  return data
+}
+
+export async function markPartiallyCompleted(id: number): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/mark-partially-completed`)
+  return data
+}
+
+export async function completeGoodsReceivedNote(id: number): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/complete`)
+  return data
+}
+
+export async function completeIncompleteGoodsReceivedNote({ id, reason }: { id: number; reason: string }): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/complete-incomplete`, { reason })
+  return data
+}
+
+export async function cancelGoodsReceivedNote({ id, reason }: { id: number; reason: string }): Promise<GoodsReceivedNote> {
+  const { data } = await http.post<GoodsReceivedNote>(`/goods-received-notes/${id}/cancel`, { reason })
   return data
 }
 
@@ -102,23 +128,22 @@ export function useGoodsReceivedNote(id: string) {
   return useQuery({ queryKey: ["goods-received-notes", "detail", id], queryFn: () => fetchGoodsReceivedNote(id) })
 }
 
-// requestKey: one per open create form, so a second press returns the document the first made.
+// requestKey: one per open page, so a second press returns the GRN the first made.
 export function useCreateGoodsReceivedNote(requestKey: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (body: NewGoodsReceivedNote) => createGoodsReceivedNote(body, requestKey),
+    mutationFn: (source: GoodsReceivedNoteSource) => createGoodsReceivedNote(source, requestKey),
     onSuccess: (note) => {
-      // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
+      // Its purchase order or IR is now "GRN created".
       queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
-      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
-      void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
-      toast.success(`Delivery recorded on ${note.grnNumber}`)
+      void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
+      toast.success(`Created draft GRN ${note.grnNumber}`)
     },
     onError: (error) => {
-      toast.error(`Could not record the delivery: ${error.message}`)
+      toast.error(`Could not create the GRN: ${error.message}`)
     },
   })
 }
@@ -130,16 +155,105 @@ export function useAddDelivery(requestKey: string) {
   return useMutation({
     mutationFn: (delivery: DeliveryFields & { id: number }) => addDelivery(delivery, requestKey),
     onSuccess: (note) => {
-      // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
+      // Once in stock, a delivery moves stock and serials make units. Stock updates by itself (live stock).
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
+      void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
+      toast.success(`Delivery entered on ${note.grnNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save the delivery: ${error.message}`)
+    },
+  })
+}
+
+export function useEditDelivery() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: editDelivery,
+    onSuccess: (note) => {
+      // Stock updates by itself (live stock).
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
+      void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
+      toast.success(`Delivery saved on ${note.grnNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not save the delivery: ${error.message}`)
+    },
+  })
+}
+
+export function useMarkPartiallyCompleted() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: markPartiallyCompleted,
+    onSuccess: (note) => {
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
+      toast.success(`${note.grnNumber} marked partially completed: the entered goods are in stock`)
+    },
+    onError: (error) => {
+      toast.error(`Could not mark the GRN partially completed: ${error.message}`)
+    },
+  })
+}
+
+export function useCompleteGoodsReceivedNote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: completeGoodsReceivedNote,
+    onSuccess: (note) => {
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
+      toast.success(`Completed ${note.grnNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not complete the GRN: ${error.message}`)
+    },
+  })
+}
+
+export function useCompleteIncompleteGoodsReceivedNote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: completeIncompleteGoodsReceivedNote,
+    onSuccess: (note) => {
+      queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
+      toast.success(`Completed ${note.grnNumber} as an incomplete delivery`)
+    },
+    onError: (error) => {
+      toast.error(`Could not complete the GRN: ${error.message}`)
+    },
+  })
+}
+
+export function useCancelGoodsReceivedNote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: cancelGoodsReceivedNote,
+    onSuccess: (note) => {
+      // Its purchase order or IR stays "GRN created" and can now be cancelled.
       queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
       void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
-      void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
-      toast.success(`Delivery recorded on ${note.grnNumber}`)
+      void queryClient.invalidateQueries({ queryKey: ["internal-requisitions", "detail"] })
+      toast.success(`Cancelled ${note.grnNumber}`)
     },
     onError: (error) => {
-      toast.error(`Could not record the delivery: ${error.message}`)
+      toast.error(`Could not cancel the GRN: ${error.message}`)
     },
   })
 }
@@ -150,11 +264,10 @@ export function useAddSerials() {
   return useMutation({
     mutationFn: addSerials,
     onSuccess: (note) => {
-      // A delivery can complete the purchase order; serials make units. Stock updates by itself (live stock).
+      // Once in stock, a delivery moves stock and serials make units. Stock updates by itself (live stock).
       queryClient.setQueryData<GoodsReceivedNoteSummary[]>(["goods-received-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["goods-received-notes", "order"] })
-      void queryClient.invalidateQueries({ queryKey: ["purchase-orders", "detail"] })
       void queryClient.invalidateQueries({ queryKey: ["serial-items"] })
       toast.success(`Serial numbers saved on ${note.grnNumber}`)
     },

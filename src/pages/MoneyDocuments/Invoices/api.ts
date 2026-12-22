@@ -65,6 +65,12 @@ export async function decideCancel({ id, decision, reason }: { id: number; decis
   return data
 }
 
+// A new draft delivery note for a finalized invoice whose note was cancelled.
+export async function createNewDeliveryNote(id: number): Promise<Invoice> {
+  const { data } = await http.post<Invoice>(`/invoices/${id}/delivery-note`)
+  return data
+}
+
 export async function setItemPreparer({ id, userId }: { id: number; userId: string }): Promise<Invoice> {
   const { data } = await http.post<Invoice>(`/invoices/${id}/item-preparer`, { userId })
   return data
@@ -283,6 +289,23 @@ export function useDecideCancel() {
     },
     onError: (error) => {
       toast.error(`Could not save the decision: ${error.message}`)
+    },
+  })
+}
+
+export function useCreateNewDeliveryNote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createNewDeliveryNote,
+    onSuccess: (invoice) => {
+      queryClient.setQueryData<InvoiceSummary[]>(["invoices", "list"], (list) => list && mergeRows(list, [invoice], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "list"] })
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
+      toast.success(`Made a new delivery note for invoice ${invoiceNumberOf(invoice)}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not make a new delivery note: ${error.message}`)
     },
   })
 }

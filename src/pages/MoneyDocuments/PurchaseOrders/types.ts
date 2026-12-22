@@ -3,25 +3,34 @@ import type { Approval, DocumentSupplier } from "@/pages/InternalRequisitions/ty
 
 // Mirrors PurchaseOrderStatus in GP-ERP-Server/prisma/schema.prisma. Saving makes it pending (or approved at once when
 // Admin → Approvals turns approval off); a pending one is approved or rejected, and editing a rejected one submits it
-// again. completed will be set by the GRN (not built yet). Cancelling an approved one gives cancelledAfterApproved,
-// any other cancelled; either cancels the IR too.
-export type PurchaseOrderStatus = "pending" | "approved" | "rejected" | "completed" | "cancelled" | "cancelledAfterApproved"
+// again. Its last step, grnCreated, is made from it ("Create draft GRN"). Cancelling gives cancelled,
+// cancelledAfterApproved or cancelledAfterFinalized and never touches its IR; the server refuses while its GRN is alive.
+export type PurchaseOrderStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "grnCreated"
+  | "cancelled"
+  | "cancelledAfterApproved"
+  | "cancelledAfterFinalized"
 
 export const statusLabels: Record<PurchaseOrderStatus, string> = {
   pending: "Pending approval",
   approved: "Approved",
   rejected: "Rejected",
-  completed: "Completed",
+  grnCreated: "GRN created",
   cancelled: "Cancelled",
   cancelledAfterApproved: "Cancelled after approval",
+  cancelledAfterFinalized: "Cancelled after finalized",
 }
 
-export const isCancelled = (status: PurchaseOrderStatus) => status === "cancelled" || status === "cancelledAfterApproved"
+export const isCancelled = (status: PurchaseOrderStatus) =>
+  status === "cancelled" || status === "cancelledAfterApproved" || status === "cancelledAfterFinalized"
 
 export const isEditable = (status: PurchaseOrderStatus) => status === "pending" || status === "rejected"
 
 // The printed PO shows who approved it, so it's printed once approved, as in the old system.
-export const isPrintable = (status: PurchaseOrderStatus) => status === "approved" || status === "completed"
+export const isPrintable = (status: PurchaseOrderStatus) => status === "approved" || status === "grnCreated"
 
 // Where suppliers deliver: the PO's "Deliver To", the GRN's "Received By".
 export const deliverTo = [company.legalName, company.street, company.city, company.deliveryPhone]
@@ -86,6 +95,8 @@ export interface PurchaseOrder extends Omit<PurchaseOrderSummary, "supplier"> {
   canceller: Person | null
   // Oldest first.
   approvals: Approval[]
+  // Saved while approval was off: its lifecycle has no Approved step.
+  approvedAutomatically: boolean
 }
 
 export interface PurchaseOrderFields {

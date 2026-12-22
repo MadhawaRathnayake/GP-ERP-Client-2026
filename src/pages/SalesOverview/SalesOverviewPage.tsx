@@ -11,9 +11,8 @@ import { TopBarActions } from "@/components/TopBarActions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBranchFilter, useListParams } from "@/lib/listParams"
 import { cn } from "@/lib/utils"
-import { isCancelled as isInvoiceCancelled } from "@/pages/MoneyDocuments/Invoices/types"
 import { useSalesOrders } from "./api"
-import { showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type SalesOrderSummary } from "./types"
+import { invoiceNote, showLabels, sortLabels, stageLabels, stepSlots, withStepLabels, type SalesOrderSummary } from "./types"
 
 // The frosted look of the filter controls over the scene band.
 const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
@@ -75,7 +74,7 @@ export function SalesOverviewPage() {
               <DocumentLink
                 permission="INVOICES.VIEW"
                 to={`/invoices/${invoice.id}`}
-                note={isInvoiceCancelled(invoice.status) ? "cancelled" : invoice.status === "draft" ? "draft" : undefined}
+                note={invoiceNote(invoice.status)}
               >
                 {invoice.number}
               </DocumentLink>

@@ -1,10 +1,12 @@
-import { ScanBarcodeIcon } from "lucide-react"
+import { BanIcon, CheckCheckIcon, CheckIcon, PackageCheckIcon, PencilIcon, PlusIcon, ScanBarcodeIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { company } from "@/app/company"
 import { useCan } from "@/app/auth"
 import { useFormat } from "@/app/settings"
+import { ConfirmButton } from "@/components/ConfirmButton"
 import { DetailSkeleton } from "@/components/DetailCard"
+import { ReasonButton } from "@/components/ReasonButton"
 import { QueryError } from "@/components/StatusView"
 import { TopBarActions } from "@/components/TopBarActions"
 import { BackButton, PdfButtons, TopBarButton } from "@/components/TopBarButton"
@@ -15,15 +17,21 @@ import { useAddressCountry } from "@/app/countries"
 import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { useGoodsReceivedNote, useOrderReceipt } from "./api"
+import {
+  useCancelGoodsReceivedNote,
+  useCompleteGoodsReceivedNote,
+  useCompleteIncompleteGoodsReceivedNote,
+  useGoodsReceivedNote,
+  useMarkPartiallyCompleted,
+} from "./api"
 import { GoodsReceivedNoteStatusLabel } from "./GoodsReceivedNotesPage"
-import { CreateGoodsReceivedNoteButton } from "./OrderReceiptSection"
-import type { GoodsReceivedNoteStatus } from "./types"
+import { balanceLabel, isReceiving, type GoodsReceivedNoteStatus } from "./types"
 
 // Same colours as the status label.
 function statusBand(status: GoodsReceivedNoteStatus) {
-  if (status === "completed") return "bg-status-done"
-  if (status === "finalizedWithoutSerials") return "bg-muted-foreground"
+  if (status === "completed" || status === "completedIncomplete") return "bg-status-done"
+  if (status === "cancelled") return "bg-destructive"
+  if (status === "draft") return "bg-muted-foreground"
   return "bg-status-open"
 }
 
@@ -34,8 +42,9 @@ const glassCardClass =
 const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
-// One order's GRN: every order line with what has arrived over its deliveries, the serials still to add, and each
-// delivery. Recording another delivery and adding serials are the actions; there is no approval.
+// One order's GRN: every order line with what has arrived over its deliveries (short or excess), the serials still to
+// add, and each delivery. While it is a draft or partially completed its deliveries are entered and edited, then it is
+// marked partially completed (goods into stock) and completed. Only a draft is cancelled; there is no approval.
 export function GoodsReceivedNotePage() {
   const { id = "" } = useParams()
   const addressCountry = useAddressCountry()
@@ -44,8 +53,10 @@ export function GoodsReceivedNotePage() {
   const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
   const branchName = useBranchName(note?.branchId)
   const { data: warehouses } = useWarehouses()
-  // For "Record delivery" while something is still to come.
-  const receipt = useOrderReceipt(String(note?.internalRequisitionId), note !== undefined)
+  const markPartiallyCompleted = useMarkPartiallyCompleted()
+  const complete = useCompleteGoodsReceivedNote()
+  const completeIncomplete = useCompleteIncompleteGoodsReceivedNote()
+  const cancel = useCancelGoodsReceivedNote()
 
   if (isPending || isError) {
     return (
@@ -71,15 +82,28 @@ export function GoodsReceivedNotePage() {
 
   const serialsMissing = note.items.reduce((total, item) => total + item.serialsMissing, 0)
 
-  const canAddSerials = can("GOODS_RECEIVED_NOTES.ADD_SERIALS") && serialsMissing > 0
+  const canAddSerials = can("GOODS_RECEIVED_NOTES.ADD_SERIALS") && status !== "cancelled" && serialsMissing > 0
+
+  const receiving = isReceiving(status)
+
+  const canEdit = receiving && can("GOODS_RECEIVED_NOTES.EDIT")
+
+  const canComplete = receiving && can("GOODS_RECEIVED_NOTES.COMPLETE")
+
+  const hasEntered = note.deliveries.length > 0
+
+  const hasNotInStock = note.deliveries.some((delivery) => !delivery.stockedAt)
+
+  const isShort = note.items.some((item) => item.shortQuantity > 0)
 
   const warehouseName = (id: number) => warehouses?.find((warehouse) => warehouse.id === id)?.name ?? "…"
 
-  // As the PDF: a line's remarks from every delivery.
-  const remarks = (productId: string) =>
-    note.deliveries
-      .flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks))
-      .join("; ")
+  // As the PDF: a line's remarks from every delivery, and why more than ordered arrived.
+  const remarks = (productId: string, excessReason: string | null) =>
+    [
+      ...note.deliveries.flatMap((delivery) => delivery.items.filter((item) => item.productId === productId && item.remarks).map((item) => item.remarks)),
+      ...(excessReason ? [`Excess: ${excessReason}`] : []),
+    ].join("; ")
 
   const lastDelivery = note.deliveries.at(-1)
 
@@ -104,7 +128,49 @@ export function GoodsReceivedNotePage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <TopBarActions>
         <BackButton to="/goods-received-notes" label="Goods received notes" />
-        <CreateGoodsReceivedNoteButton receipt={receipt.data} />
+        {canEdit && <TopBarButton to={`/goods-received-notes/${note.id}/deliveries/new`} icon={PlusIcon} label="Enter delivery" />}
+        {canComplete && hasNotInStock && (
+          <ConfirmButton
+            icon={PackageCheckIcon}
+            label="Mark partially completed"
+            title={`Mark ${number} partially completed?`}
+            description="Every delivery entered so far goes into stock. The GRN stays open: more deliveries can be entered and edited."
+            pending={markPartiallyCompleted.isPending}
+            onConfirm={(close) => markPartiallyCompleted.mutate(note.id, { onSuccess: close })}
+          />
+        )}
+        {canComplete && hasEntered && !isShort && (
+          <ConfirmButton
+            icon={CheckIcon}
+            label="Complete"
+            primary
+            title={`Complete ${number}?`}
+            description="Everything ordered has arrived. What is still only entered goes into stock, and no more deliveries can be entered."
+            pending={complete.isPending}
+            onConfirm={(close) => complete.mutate(note.id, { onSuccess: close })}
+          />
+        )}
+        {canComplete && hasEntered && isShort && (
+          <ReasonButton
+            icon={CheckCheckIcon}
+            label="Complete as incomplete"
+            title={`Complete ${number} with goods still short?`}
+            description="Use this when the rest won't come. What is still only entered goes into stock, and no more deliveries can be entered. Say why."
+            pending={completeIncomplete.isPending}
+            onConfirm={(reason, close) => completeIncomplete.mutate({ id: note.id, reason }, { onSuccess: close })}
+          />
+        )}
+        {status === "draft" && can("GOODS_RECEIVED_NOTES.CANCEL") && (
+          <ReasonButton
+            icon={BanIcon}
+            label="Cancel GRN"
+            title={`Cancel ${number}?`}
+            description="Nothing of it is in stock. Its purchase order or internal requisition stays as it is, and can then be cancelled. This can't be undone."
+            destructive
+            pending={cancel.isPending}
+            onConfirm={(reason, close) => cancel.mutate({ id: note.id, reason }, { onSuccess: close })}
+          />
+        )}
         {canAddSerials && (
           <TopBarButton to={`/goods-received-notes/${note.id}/serials`} icon={ScanBarcodeIcon} label="Add serial numbers" />
         )}
@@ -193,7 +259,7 @@ export function GoodsReceivedNotePage() {
                     <th>Image</th>
                     <th>Ordered Qty</th>
                     <th>Delivered Qty</th>
-                    <th>Outstanding</th>
+                    <th>Short / Excess</th>
                     <th>Serial Numbers</th>
                     <th className="text-left!">Remarks</th>
                   </tr>
@@ -213,11 +279,11 @@ export function GoodsReceivedNotePage() {
                       </td>
                       <td className="tabular-nums">{item.orderedQuantity}</td>
                       <td className="font-medium tabular-nums">{item.receivedQuantity}</td>
-                      <td className="tabular-nums">{item.outstandingQuantity}</td>
+                      <td className={cn("tabular-nums", balanceLabel(item) && "font-medium text-status-open")}>{balanceLabel(item) || "-"}</td>
                       <td className="tabular-nums">
                         {item.product.trackingType === "serial" ? (
                           <>
-                            {item.serialsEntered} / {item.receivedQuantity}
+                            {item.serialsEntered} / {item.stockedQuantity}
                             {item.serialsEntered > 0 && can("SERIAL_ITEMS.VIEW") && (
                               <Link
                                 to={`/serial-items?productId=${item.productId}`}
@@ -231,7 +297,7 @@ export function GoodsReceivedNotePage() {
                           "-"
                         )}
                       </td>
-                      <td className="text-left! whitespace-pre-line">{remarks(item.productId) || "-"}</td>
+                      <td className="text-left! whitespace-pre-line">{remarks(item.productId, item.excessReason) || "-"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -257,10 +323,21 @@ export function GoodsReceivedNotePage() {
             {format.dateTime(note.createdAt)}
             {note.creator && ` by ${note.creator.name}`}
           </Info>
+          {note.incompleteReason && <Info label="Why it was completed incomplete">{note.incompleteReason}</Info>}
+          {status === "cancelled" && (
+            <>
+              <Info label="Cancelled">
+                {note.cancelledAt && format.dateTime(note.cancelledAt)}
+                {note.canceller && ` by ${note.canceller.name}`}
+              </Info>
+              <Info label="Reason for cancelling">{note.cancelReason}</Info>
+            </>
+          )}
         </dl>
       </Card>
       <Card className="gap-3 p-5 text-sm shadow-card">
         <h2 className="text-base font-semibold">Deliveries</h2>
+        {!hasEntered && <p className="text-muted-foreground">No delivery entered yet.</p>}
         <ol className="divide-y">
           {note.deliveries.map((delivery) => (
             <li key={delivery.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
@@ -269,6 +346,18 @@ export function GoodsReceivedNotePage() {
                 {!delivery.isImported && ` · into ${warehouseName(delivery.warehouseId)}`}
                 {delivery.supplierInvoiceNumber && ` · supplier invoice ${delivery.supplierInvoiceNumber}`}
                 {delivery.isImported && <span className="font-normal text-muted-foreground"> · imported from the old system</span>}
+                {!delivery.isImported && (
+                  <span className="font-normal text-muted-foreground"> · {delivery.stockedAt ? "in stock" : "entered, not in stock yet"}</span>
+                )}
+                {canEdit && !delivery.isImported && (
+                  <Link
+                    to={`/goods-received-notes/${note.id}/deliveries/${delivery.deliveryNo}/edit`}
+                    className="ml-3 inline-flex items-center gap-1 text-sm font-normal text-primary hover:underline"
+                  >
+                    <PencilIcon className="size-3.5" />
+                    Edit
+                  </Link>
+                )}
               </p>
               {delivery.remarks && <p className="text-muted-foreground">{delivery.remarks}</p>}
               <ul className="list-disc pl-5">
@@ -286,7 +375,6 @@ export function GoodsReceivedNotePage() {
             </li>
           ))}
         </ol>
-        {receipt.data?.blockedReason && <p className="text-muted-foreground">{receipt.data.blockedReason}.</p>}
       </Card>
     </div>
   )

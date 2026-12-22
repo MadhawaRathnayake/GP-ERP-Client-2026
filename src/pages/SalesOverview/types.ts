@@ -1,6 +1,6 @@
 import type { LifecycleStepState } from "@/components/LifecycleBar"
 import type { DeliveryNoteStatus } from "@/pages/DeliveryNotes/types"
-import type { InvoiceStatus, InvoiceType, PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
+import { isCancelled as isInvoiceCancelled, type InvoiceStatus, type InvoiceType, type PaymentMethod } from "@/pages/MoneyDocuments/Invoices/types"
 import type { QuotationStatus } from "@/pages/MoneyDocuments/Quotations/types"
 
 // A sales order: one sale from its quotation (or a direct invoice) to its delivery note, read from
@@ -10,15 +10,18 @@ export type SalesStage =
   | "paymentConfirmed"
   | "creditConfirmed"
   | "quotationCancelled"
-  | "quotationAutoCancelled"
+  | "quotationExpired"
   | "cancelledAfterPayment"
   | "cancelledAfterCredit"
   | "invoiceCancelled"
   | "invoiceNotLinked"
   | "invoiceDraft"
   | "cancelledAtDraft"
+  | "invoicePrepared"
+  | "cancelledAtPrepared"
   | "invoiced"
   | "cancelledAfterInvoiced"
+  | "deliveryNoteCancelled"
   | "deliveryVerified"
   | "deliveryIssued"
   | "delivered"
@@ -28,26 +31,38 @@ export const stageLabels: Record<SalesStage, string> = {
   paymentConfirmed: "Payment confirmed in quotation",
   creditConfirmed: "Credit confirmed in quotation",
   quotationCancelled: "Quotation cancelled",
-  quotationAutoCancelled: "Quotation automatically cancelled",
+  quotationExpired: "Quotation expired",
   cancelledAfterPayment: "Cancelled after payment confirmed",
   cancelledAfterCredit: "Cancelled after credit confirmed",
   invoiceCancelled: "Invoice cancelled, awaiting a new one",
   invoiceNotLinked: "Invoiced in the old system",
   invoiceDraft: "Draft invoice",
   cancelledAtDraft: "Cancelled at draft invoice",
+  invoicePrepared: "Invoice prepared",
+  cancelledAtPrepared: "Cancelled at prepared invoice",
   invoiced: "Invoiced",
   cancelledAfterInvoiced: "Cancelled after invoiced",
+  deliveryNoteCancelled: "Delivery note cancelled, awaiting a new one",
   deliveryVerified: "Verified for delivery",
   deliveryIssued: "Delivery issued",
   delivered: "Delivered",
 }
 
-export type SalesStepKey = "quotation" | "confirmed" | "invoiceDraft" | "invoiced" | "verified" | "issued" | "delivered"
+export type SalesStepKey =
+  | "quotation"
+  | "confirmed"
+  | "invoiceDraft"
+  | "invoicePrepared"
+  | "invoiced"
+  | "verified"
+  | "issued"
+  | "delivered"
 
 export const stepLabels: Record<SalesStepKey, string> = {
   quotation: "Quotation",
   confirmed: "Confirmed",
   invoiceDraft: "Draft invoice",
+  invoicePrepared: "Prepared",
   invoiced: "Invoiced",
   verified: "Verified",
   issued: "Issued",
@@ -66,6 +81,13 @@ export const withStepLabels = (steps: SalesStep[]) => steps.map((step) => ({ ...
 
 // Every step an order can go through, in order: the overview table's step columns.
 export const stepSlots = Object.entries(stepLabels).map(([key, label]) => ({ key, label }))
+
+// The word beside an invoice's number: it isn't numbered yet, or it is cancelled.
+export function invoiceNote(status: InvoiceStatus) {
+  if (isInvoiceCancelled(status)) return "cancelled"
+  if (status === "draft" || status === "prepared") return status
+  return undefined
+}
 
 export type SalesOrderSort = "order" | "quotation" | "invoice" | "deliveryNote"
 export type SalesOrderShow = "all" | "invoiced" | "delivery"

@@ -15,9 +15,11 @@ import { useGoodsReceivedNotes, useGoodsReceivedNoteCount, useGoodsReceivedNoteS
 import { statusLabels, type GoodsReceivedNoteStatus, type GoodsReceivedNoteSummary } from "./types"
 
 const statusColours: Record<GoodsReceivedNoteStatus, string> = {
+  draft: "text-muted-foreground",
   partiallyCompleted: "text-status-open",
-  finalizedWithoutSerials: "text-muted-foreground",
   completed: "text-status-confirmed",
+  completedIncomplete: "text-status-confirmed",
+  cancelled: "text-destructive",
 }
 
 const columnHelper = createColumnHelper<GridFeatures, GoodsReceivedNoteSummary>()
@@ -26,8 +28,8 @@ const reachLabels = { local: "Local", international: "International" }
 // The frosted look of the filter controls over the scene band.
 const glass = "rounded-xl border border-foreground/10 bg-card/60 shadow-xs"
 
-// No Create button: goods are received against an approved purchase order or an approved international internal
-// requisition ("Record delivery" there).
+// No Create button: a GRN is made from an approved purchase order or an approved international internal requisition
+// ("Create draft GRN" there).
 export function GoodsReceivedNotesPage() {
   const format = useFormat()
   const notes = useGoodsReceivedNotes()

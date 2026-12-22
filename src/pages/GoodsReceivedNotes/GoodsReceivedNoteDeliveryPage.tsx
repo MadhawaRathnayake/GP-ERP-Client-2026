@@ -2,10 +2,9 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckIcon, ListChecksIcon, SaveIcon } from "lucide-react"
 import { useState } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { z } from "zod"
 import { company } from "@/app/company"
-import { useMe } from "@/app/auth"
 import { useAddressCountry } from "@/app/countries"
 import { useSettings } from "@/app/settings"
 import { RequiredMark } from "@/components/FormSection"
@@ -25,15 +24,27 @@ import { newRequestKey } from "@/lib/http"
 import { fillable } from "@/pages/MoneyDocuments/lineForm"
 import { deliverTo } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
-import { useSuppliers } from "@/pages/Suppliers/api"
-import { useAddDelivery, useCreateGoodsReceivedNote, useOrderReceipt } from "./api"
-import type { DeliveryFields, OrderReceipt } from "./types"
+import { supplierTelephone } from "@/pages/InternalRequisitions/types"
+import { useAddDelivery, useEditDelivery, useGoodsReceivedNote } from "./api"
+import {
+  isReceiving,
+  statusLabels,
+  type DeliveryFields,
+  type GoodsReceivedNote,
+  type GoodsReceivedNoteDelivery,
+  type GoodsReceivedNoteStatus,
+} from "./types"
 
-// "purchase order GPPO-0001" or "international IR GPIR-0003": what the goods are received against.
-function orderLabel(receipt: Pick<OrderReceipt, "purchaseOrder" | "internalRequisitionNumber">) {
-  return receipt.purchaseOrder
-    ? `purchase order ${receipt.purchaseOrder.purchaseOrderNumber}`
-    : `international IR ${receipt.internalRequisitionNumber}`
+// What saving does to stock, said under the form.
+function deliveryHint(status: GoodsReceivedNoteStatus, delivery: GoodsReceivedNoteDelivery | undefined) {
+  if (status === "draft") return "Nothing goes into stock until the GRN is marked partially completed or completed."
+  if (delivery?.stockedAt) return "The difference moves in stock when it's saved. Goods already sold, committed or moved can't be taken back."
+  return "The products go into stock when it's saved. Serial numbers can be added on the GRN now or later."
+}
+
+// The quantity this delivery brought of a product (0 when it didn't).
+function quantityIn(delivery: GoodsReceivedNoteDelivery | undefined, productId: string) {
+  return delivery?.items.find((item) => item.productId === productId)?.quantity ?? 0
 }
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
@@ -44,7 +55,8 @@ const glassEdgeClass =
   "pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
 
 const schema = z.object({
-  // Starts empty (null). `: boolean` keeps the field's type number | null, so the form's input and output types match.
+  // Starts empty (null) for a new delivery. `: boolean` keeps the field's type number | null, so the form's input and
+  // output types match.
   warehouseId: z.number().nullable().refine((id): boolean => id !== null, "Choose where the goods arrived"),
   receivedDate: z.string().min(1, "Choose the date"),
   supplierInvoiceNumber: z.string().trim().max(100),
@@ -57,12 +69,14 @@ const schema = z.object({
           // Typed as text and converted on submit.
           quantity: z.string().regex(/^\d{1,7}$/, "Whole number, 0 or more"),
           remarks: z.string().trim().max(500),
-          // What is still outstanding on the order; the server refuses more.
-          outstanding: z.number(),
+          excessReason: z.string().trim().max(500),
+          // The order line's quantity and what the other deliveries brought; the server checks the same.
+          ordered: z.number(),
+          receivedElsewhere: z.number(),
         })
         .superRefine((line, ctx) => {
-          if (Number(line.quantity) > line.outstanding) {
-            ctx.addIssue({ code: "custom", path: ["quantity"], message: `At most ${line.outstanding}` })
+          if (line.receivedElsewhere + Number(line.quantity) > line.ordered && !line.excessReason) {
+            ctx.addIssue({ code: "custom", path: ["excessReason"], message: "More than ordered: say why" })
           }
         }),
     )
@@ -72,105 +86,91 @@ const schema = z.object({
 type DeliveryValues = z.infer<typeof schema>
 
 interface DeliveryFormProps {
-  title: string
+  note: GoodsReceivedNote
+  // The delivery being edited; undefined for a new one.
+  delivery: GoodsReceivedNoteDelivery | undefined
   pending: boolean
-  // The order's lines, with what is still outstanding.
-  receipt: OrderReceipt
   // Shown above the submit button.
-  note: string
+  hint: string
   onSubmit: (fields: DeliveryFields) => Promise<unknown>
 }
 
-// Records a delivery (e.g. one container) of an order: the first one makes the order's GRN, later ones are added to it.
-export function CreateGoodsReceivedNotePage() {
-  const [searchParams] = useSearchParams()
+// Enters a new delivery (e.g. one container) on a GRN, or edits one. In a draft nothing moves; once the GRN is partially
+// completed the server moves the stock, and refuses an edit that would take back goods already sold, committed or moved.
+export function GoodsReceivedNoteDeliveryPage() {
+  const { id = "", deliveryNo } = useParams()
+  const navigate = useNavigate()
+  const { data: note, isPending, isError, error } = useGoodsReceivedNote(id)
+  const [requestKey] = useState(newRequestKey)
+  const addDelivery = useAddDelivery(requestKey)
+  const editDelivery = useEditDelivery()
 
-  const requisitionId = searchParams.get("internalRequisitionId")
+  const delivery = deliveryNo ? note?.deliveries.find((row) => row.deliveryNo === Number(deliveryNo)) : undefined
+
+  const open = () => navigate(`/goods-received-notes/${id}`, { replace: true })
+
+  const save = (fields: DeliveryFields) =>
+    (delivery
+      ? editDelivery.mutateAsync({ id: Number(id), deliveryNo: delivery.deliveryNo, ...fields })
+      : addDelivery.mutateAsync({ id: Number(id), ...fields })
+    ).then(open)
 
   return (
     <div className="space-y-4">
       <TopBarActions>
-        <BackButton to="/goods-received-notes" label="Goods received notes" />
+        <BackButton to={`/goods-received-notes/${id}`} label={note?.grnNumber ?? "GRN"} />
       </TopBarActions>
-      {requisitionId ? (
-        <DeliveryForOrder internalRequisitionId={requisitionId} />
+      {isPending ? (
+        <PageLoader />
+      ) : isError ? (
+        <QueryError error={error} />
+      ) : !isReceiving(note.status) ? (
+        <p className="text-sm text-muted-foreground">{note.grnNumber} is {statusLabels[note.status].toLowerCase()}: its deliveries can't be changed.</p>
+      ) : deliveryNo && (!delivery || delivery.isImported) ? (
+        <p className="text-sm text-muted-foreground">This delivery can't be edited here (it isn't on {note.grnNumber}, or it was imported from the old system).</p>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Goods are received against an approved purchase order or an approved international internal requisition:
-          open it and choose "Record delivery".
-        </p>
+        <DeliveryForm
+          note={note}
+          delivery={delivery}
+          pending={addDelivery.isPending || editDelivery.isPending}
+          hint={deliveryHint(note.status, delivery)}
+          onSubmit={save}
+        />
       )}
     </div>
   )
 }
 
-function DeliveryForOrder({ internalRequisitionId }: { internalRequisitionId: string }) {
-  const navigate = useNavigate()
-  const receipt = useOrderReceipt(internalRequisitionId)
-  const [requestKey] = useState(newRequestKey)
-  const createNote = useCreateGoodsReceivedNote(requestKey)
-  // The same key: if the GRN was made but its answer lost, the retry arrives as a delivery on it and is still found.
-  const addDelivery = useAddDelivery(requestKey)
-
-  if (receipt.isPending) return <PageLoader />
-
-  if (receipt.isError) return <QueryError error={receipt.error} />
-
-  // The server refuses it too; say why instead of showing a form that can't be saved.
-  if (receipt.data.blockedReason) return <p className="text-sm text-muted-foreground">{receipt.data.blockedReason}.</p>
-
-  const existing = receipt.data.goodsReceivedNote
-
-  const open = (id: number) => navigate(`/goods-received-notes/${id}`, { replace: true })
-
-  const hasSerialLines = receipt.data.lines.some((line) => line.product.trackingType === "serial")
-
-  return (
-    <DeliveryForm
-      title={`Record a delivery of ${orderLabel(receipt.data)}${existing ? ` on ${existing.grnNumber}` : ""}`}
-      note={
-        hasSerialLines
-          ? "The products go into stock when it's saved. Serial numbers can be added on the GRN now or later, or when the units are sold."
-          : "The products go into stock when it's saved."
-      }
-      pending={createNote.isPending || addDelivery.isPending}
-      receipt={receipt.data}
-      onSubmit={(fields) =>
-        (existing
-          ? addDelivery.mutateAsync({ id: existing.id, ...fields })
-          : createNote.mutateAsync({ internalRequisitionId: receipt.data.internalRequisitionId, ...fields })
-        ).then((note) => open(note.id))
-      }
-    />
-  )
-}
-
-// Laid out like the printed GRN. One line per order line, as the old form had: what came this time, at most what is
-// still outstanding, 0 for what didn't come. "Prepared by" isn't asked: it's who saves it.
-function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormProps) {
-  const { data: me } = useMe()
+// Laid out like the printed GRN. One line per order line, as the old form had: what came this time, 0 for what didn't
+// come. Any quantity may arrive; more than ordered needs a reason on the line. "Prepared by" isn't asked: it's who saves it.
+function DeliveryForm({ note, delivery, pending, hint, onSubmit }: DeliveryFormProps) {
   const { data: settings } = useSettings()
   const addressCountry = useAddressCountry()
-  const suppliers = useSuppliers()
 
   const form = useForm<DeliveryValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      // Asked every time (decision 7 of the warehouses plan): no default, so goods never land somewhere by accident.
-      warehouseId: null,
+      // Asked for every new delivery (decision 7 of the warehouses plan): no default, so goods never land somewhere by
+      // accident.
+      warehouseId: delivery?.warehouseId ?? null,
       // Dated today (company timezone, YYYY-MM-DD) unless changed.
-      receivedDate: new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone }),
-      supplierInvoiceNumber: "",
-      remarks: "",
-      lines: receipt.lines.map((line) => ({ productId: line.productId, quantity: "0", remarks: "", outstanding: line.outstandingQuantity })),
+      receivedDate: delivery?.receivedDate ?? new Date().toLocaleDateString("en-CA", { timeZone: settings?.timezone }),
+      supplierInvoiceNumber: delivery?.supplierInvoiceNumber ?? "",
+      remarks: delivery?.remarks ?? "",
+      lines: note.items.map((item) => ({
+        productId: item.productId,
+        quantity: String(quantityIn(delivery, item.productId)),
+        remarks: delivery?.items.find((row) => row.productId === item.productId)?.remarks ?? "",
+        excessReason: item.excessReason ?? "",
+        ordered: item.orderedQuantity,
+        receivedElsewhere: item.receivedQuantity - quantityIn(delivery, item.productId),
+      })),
     },
   })
 
   const lines = useFieldArray({ control: form.control, name: "lines" })
   const warehouseId = useWatch({ control: form.control, name: "warehouseId" })
   const lineValues = useWatch({ control: form.control, name: "lines" })
-
-  const supplier = suppliers.data?.find((row) => row.id === receipt.supplier.id)
 
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message
 
@@ -184,9 +184,18 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
 
   const next = steps.find((step) => !step.done)?.label
 
+  const title = delivery ? `Edit delivery ${delivery.deliveryNo} on ${note.grnNumber}` : `Enter a delivery on ${note.grnNumber}`
+
+  const saveLabel = delivery ? "Save delivery" : "Enter delivery"
+
+  const isOver = (index: number) => {
+    const line = lineValues[index]
+    return line !== undefined && line.receivedElsewhere + (Number(line.quantity) || 0) > line.ordered
+  }
+
   const receiveEverything = () =>
-    receipt.lines.forEach((line, index) =>
-      form.setValue(`lines.${index}.quantity`, String(line.outstandingQuantity), { shouldDirty: true, shouldValidate: true }),
+    lineValues.forEach((line, index) =>
+      form.setValue(`lines.${index}.quantity`, String(Math.max(0, line.ordered - line.receivedElsewhere)), { shouldDirty: true, shouldValidate: true }),
     )
 
   // A refusal is already shown by the mutation's toast.
@@ -196,14 +205,19 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
       receivedDate: values.receivedDate,
       supplierInvoiceNumber: values.supplierInvoiceNumber || null,
       remarks: values.remarks || null,
-      items: values.lines.map((line) => ({ productId: line.productId, quantity: Number(line.quantity), remarks: line.remarks || null })),
+      items: values.lines.map((line, index) => ({
+        productId: line.productId,
+        quantity: Number(line.quantity),
+        remarks: line.remarks || null,
+        excessReason: isOver(index) ? line.excessReason : undefined,
+      })),
     }).catch(() => undefined)
 
   return (
     <Form {...form}>
       <TopBarActions>
         {/* The top bar is outside the <form>; the `form` attribute ties the button to it. */}
-        <TopBarButton tone="main" type="submit" form="delivery-form" icon={SaveIcon} label={pending ? "Saving…" : "Record delivery"} disabled={pending} />
+        <TopBarButton tone="main" type="submit" form="delivery-form" icon={SaveIcon} label={pending ? "Saving…" : saveLabel} disabled={pending} />
       </TopBarActions>
       <form id="delivery-form" onSubmit={form.handleSubmit(submit)} className="mx-auto max-w-6xl space-y-5">
         <div className="space-y-2">
@@ -269,11 +283,11 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                       />
                     </dd>
                     <dt className="text-muted-foreground">GRN No.</dt>
-                    <dd className={cn("text-right", !receipt.goodsReceivedNote && "text-muted-foreground")}>
-                      {receipt.goodsReceivedNote?.grnNumber ?? "Given when saved"}
+                    <dd className="text-right">{note.grnNumber}</dd>
+                    <dt className="text-muted-foreground">{note.internalRequisition.purchaseOrder ? "PO No." : "IR No."}</dt>
+                    <dd className="text-right">
+                      {note.internalRequisition.purchaseOrder?.purchaseOrderNumber ?? note.internalRequisition.internalRequisitionNumber}
                     </dd>
-                    <dt className="text-muted-foreground">{receipt.purchaseOrder ? "PO No." : "IR No."}</dt>
-                    <dd className="text-right">{receipt.purchaseOrder?.purchaseOrderNumber ?? receipt.internalRequisitionNumber}</dd>
                     <dt className="text-muted-foreground">Supplier Invoice No.</dt>
                     <dd>
                       <FormField
@@ -296,15 +310,13 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-0.5 rounded-lg border-[1.5px] border-foreground/70 p-4 leading-relaxed">
                   <p className="mb-1 font-semibold">Supplier</p>
-                  <p className="font-medium">{receipt.supplier.name}</p>
-                  <p className="text-muted-foreground">{receipt.supplier.code}</p>
-                  {supplier && (
-                    <>
-                      {(supplier.city || supplier.country) && <p>{[supplier.city, addressCountry(supplier.country)].filter(Boolean).join(", ")}</p>}
-                      {supplier.email && <p>{supplier.email}</p>}
-                      {supplier.phones.length > 0 && <p>{supplier.phones.join(" / ")}</p>}
-                    </>
+                  <p className="font-medium">{note.supplier.name}</p>
+                  <p className="text-muted-foreground">{note.supplier.code}</p>
+                  {(note.supplier.city || note.supplier.country) && (
+                    <p>{[note.supplier.city, addressCountry(note.supplier.country)].filter(Boolean).join(", ")}</p>
                   )}
+                  {note.supplier.email && <p>{note.supplier.email}</p>}
+                  {note.supplier.phones.length > 0 && <p>{supplierTelephone(note.supplier)}</p>}
                 </div>
                 <FormField
                   control={form.control}
@@ -322,7 +334,6 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                           {line}
                         </p>
                       ))}
-                      <p>Prepared By: {me?.name}</p>
                       <FormLabel className="mt-3">
                         Warehouse the goods arrived at
                         <RequiredMark />
@@ -351,33 +362,30 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                         <TableHead>Item description</TableHead>
                         <TableHead className="text-center">Image</TableHead>
                         <TableHead className="text-right">Ordered</TableHead>
-                        <TableHead className="text-right">Received before</TableHead>
-                        <TableHead className="text-right">Outstanding</TableHead>
-                        <TableHead>Received now</TableHead>
+                        <TableHead className="text-right">Other deliveries</TableHead>
+                        <TableHead>This delivery</TableHead>
                         <TableHead>Remarks</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {lines.fields.map((field, index) => {
-                        const line = receipt.lines[index]
-                        if (!line) return null
+                        const item = note.items[index]
+                        if (!item) return null
                         return (
-                          <TableRow key={field.id} className={cn("align-top [&>td]:py-3", line.outstandingQuantity === 0 && "text-muted-foreground")}>
+                          <TableRow key={field.id} className="align-top [&>td]:py-3">
                             <TableCell className="pt-5 text-center text-muted-foreground">{index + 1}</TableCell>
                             <TableCell className="max-w-64 pt-4 whitespace-normal">
-                              <p className="font-medium">{line.product.title}</p>
-                              <p className="font-mono text-xs text-muted-foreground">{line.product.sku}</p>
-                              {line.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers optional</p>}
-                              {line.outstandingQuantity === 0 && <p className="text-xs">All received</p>}
+                              <p className="font-medium">{item.product.title}</p>
+                              <p className="font-mono text-xs text-muted-foreground">{item.product.sku}</p>
+                              {item.product.trackingType === "serial" && <p className="text-xs text-muted-foreground">Serial numbers optional</p>}
                             </TableCell>
                             <TableCell>
                               <span className="flex justify-center">
-                                <ProductThumbnail src={line.product.imageUrl} alt={line.product.title} />
+                                <ProductThumbnail src={item.product.imageUrl} alt={item.product.title} />
                               </span>
                             </TableCell>
-                            <TableCell className="pt-5 text-right tabular-nums">{line.orderedQuantity}</TableCell>
-                            <TableCell className="pt-5 text-right tabular-nums text-muted-foreground">{line.receivedQuantity}</TableCell>
-                            <TableCell className="pt-5 text-right font-medium tabular-nums">{line.outstandingQuantity}</TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums">{item.orderedQuantity}</TableCell>
+                            <TableCell className="pt-5 text-right tabular-nums text-muted-foreground">{item.receivedQuantity - quantityIn(delivery, item.productId)}</TableCell>
                             <TableCell>
                               <FormField
                                 control={form.control}
@@ -388,8 +396,7 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                                       <Input
                                         className={cn(fillable, "w-full text-right")}
                                         inputMode="numeric"
-                                        aria-label="Received now"
-                                        disabled={line.outstandingQuantity === 0}
+                                        aria-label="Received in this delivery"
                                         {...input}
                                         onFocus={(event) => event.currentTarget.select()}
                                         onChange={(event) => input.onChange(event.target.value.replace(/\D/g, ""))}
@@ -413,6 +420,24 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
                                   </FormItem>
                                 )}
                               />
+                              {isOver(index) && (
+                                <FormField
+                                  control={form.control}
+                                  name={`lines.${index}.excessReason`}
+                                  render={({ field: input }) => (
+                                    <FormItem className="mt-2">
+                                      <FormLabel className="text-xs">
+                                        Why more than ordered
+                                        <RequiredMark />
+                                      </FormLabel>
+                                      <FormControl>
+                                        <Input className={cn(fillable, "min-w-40")} maxLength={500} placeholder="e.g. Supplier sent 2 free units" {...input} />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              )}
                             </TableCell>
                           </TableRow>
                         )
@@ -444,10 +469,10 @@ function DeliveryForm({ title, pending, receipt, note, onSubmit }: DeliveryFormP
         </div>
         {/* Also in the top bar: here it's where someone filling the form from top to bottom ends up. */}
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <p className="text-sm text-muted-foreground">{note}</p>
+          <p className="text-sm text-muted-foreground">{hint}</p>
           <Button type="submit" variant="positive" size="lg" disabled={pending}>
             <SaveIcon />
-            {pending ? "Saving…" : "Record delivery"}
+            {pending ? "Saving…" : saveLabel}
           </Button>
         </div>
       </form>

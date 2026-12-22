@@ -2,13 +2,17 @@ import { CheckIcon, XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { statusLabels, type InvoiceStatus, type InvoiceSummary } from "./types"
 
-// Where an invoice sits on the Draft → Finalized line, and its colours. A cancelled invoice stops in red at the step it
+// Where an invoice sits on the Draft → Prepared → Finalized line, and its colours. A cancelled invoice stops in red at the step it
 // had reached.
 function progressOf({ status }: Pick<InvoiceSummary, "status">) {
   switch (status) {
     case "finalized":
-      return { reached: 1, stopped: false, fill: "bg-status-done", text: "text-status-done", ring: "ring-status-done/25" }
+      return { reached: 2, stopped: false, fill: "bg-status-done", text: "text-status-done", ring: "ring-status-done/25" }
+    case "prepared":
+      return { reached: 1, stopped: false, fill: "bg-status-confirmed", text: "text-status-confirmed", ring: "ring-status-confirmed/25" }
     case "cancelledAfterFinalized":
+      return { reached: 2, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
+    case "cancelledAfterPrepared":
       return { reached: 1, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
     case "cancelled":
       return { reached: 0, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
@@ -19,14 +23,16 @@ function progressOf({ status }: Pick<InvoiceSummary, "status">) {
 
 const statusColours: Record<InvoiceStatus, string> = {
   draft: "text-status-open",
+  prepared: "text-status-confirmed",
   paymentConfirmed: "text-status-confirmed",
   creditConfirmed: "text-status-confirmed",
   finalized: "text-status-done",
   cancelled: "text-destructive",
+  cancelledAfterPrepared: "text-destructive",
   cancelledAfterFinalized: "text-destructive",
 }
 
-const progressSteps = ["Draft", "Finalized"]
+const progressSteps = ["Draft", "Prepared", "Finalized"]
 
 export function InvoiceStatusLabel({ invoice }: { invoice: Pick<InvoiceSummary, "status"> }) {
   return <span className={cn("font-medium", statusColours[invoice.status])}>{statusLabels[invoice.status]}</span>

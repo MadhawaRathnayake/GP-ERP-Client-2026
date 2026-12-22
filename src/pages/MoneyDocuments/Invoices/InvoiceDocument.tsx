@@ -153,7 +153,7 @@ export function InvoiceDocument({ invoice, invoiceDate, countryName }: InvoiceDo
           </View>
         </View>
         <View style={styles.taxInvoiceHeaderContainer}>
-          <Text style={styles.taxInvoiceTitle}>{invoice.status === "draft" ? "DRAFT INVOICE" : "TAX INVOICE"}</Text>
+          <Text style={styles.taxInvoiceTitle}>{invoice.status === "draft" || invoice.status === "prepared" ? "DRAFT INVOICE" : "TAX INVOICE"}</Text>
         </View>
         <View style={styles.topRow}>
           <View style={styles.topField}>

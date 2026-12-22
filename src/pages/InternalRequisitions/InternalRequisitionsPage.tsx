@@ -16,10 +16,15 @@ import { cn } from "@/lib/utils"
 import { useInternalRequisitions, useInternalRequisitionCount, useInternalRequisitionSearch } from "./api"
 import { isCancelled, statusLabels, type InternalRequisitionStatus, type InternalRequisitionSummary } from "./types"
 
-// Where an IR sits on the Created → Approved line, and its colours. A rejected or cancelled IR stops in red at the step
-// it had reached.
+// Where an IR sits on the Created → Approved → Finalized (its PO or GRN made) line, and its colours. A rejected or
+// cancelled IR stops in red at the step it had reached.
 function progressOf(status: InternalRequisitionStatus) {
   switch (status) {
+    case "poCreated":
+    case "grnCreated":
+      return { reached: 2, stopped: false, fill: "bg-status-done", text: "text-status-done", ring: "ring-status-done/25" }
+    case "cancelledAfterFinalized":
+      return { reached: 2, stopped: true, fill: "bg-destructive", text: "text-destructive", ring: "ring-destructive/25" }
     case "approved":
       return { reached: 1, stopped: false, fill: "bg-status-confirmed", text: "text-status-confirmed", ring: "ring-status-confirmed/25" }
     case "cancelledAfterApproved":
@@ -36,16 +41,20 @@ const statusColours: Record<InternalRequisitionStatus, string> = {
   pending: "text-status-open",
   approved: "text-status-confirmed",
   rejected: "text-destructive",
+  poCreated: "text-status-done",
+  grnCreated: "text-status-done",
   cancelled: "text-destructive",
   cancelledAfterApproved: "text-destructive",
+  cancelledAfterFinalized: "text-destructive",
 }
 
-const progressSteps = ["Created", "Approved"]
+const allSteps = ["Created", "Approved", "Finalized"]
 const columnHelper = createColumnHelper<GridFeatures, InternalRequisitionSummary>()
 
 const groups = {
   pending: { label: "Pending", has: (status: InternalRequisitionStatus) => status === "pending" },
   approved: { label: "Approved", has: (status: InternalRequisitionStatus) => status === "approved" },
+  finalized: { label: "Finalized", has: (status: InternalRequisitionStatus) => status === "poCreated" || status === "grnCreated" },
   rejected: { label: "Rejected", has: (status: InternalRequisitionStatus) => status === "rejected" },
   cancelled: { label: "Cancelled", has: isCancelled },
 }
@@ -233,10 +242,21 @@ export function InternalRequisitionStatusLabel({ status }: { status: InternalReq
 }
 
 // Milestone bar for an IR's status, like QuotationProgress. compact = one line for the list; otherwise step names and
-// the status below.
-export function InternalRequisitionProgress({ status, compact = false }: { status: InternalRequisitionStatus; compact?: boolean }) {
-  const { reached, stopped, fill, text, ring } = progressOf(status)
+// the status below. An IR saved while approval was off (approvedAutomatically, known on the detail) has no Approved step.
+export function InternalRequisitionProgress({
+  status,
+  compact = false,
+  approvedAutomatically = false,
+}: {
+  status: InternalRequisitionStatus
+  compact?: boolean
+  approvedAutomatically?: boolean
+}) {
+  const progress = progressOf(status)
+  const { stopped, fill, text, ring } = progress
   const label = statusLabels[status]
+  const progressSteps = approvedAutomatically ? allSteps.filter((step) => step !== "Approved") : allSteps
+  const reached = approvedAutomatically && progress.reached > 0 ? progress.reached - 1 : progress.reached
 
   const pending = stopped ? "bg-destructive/25" : "bg-muted-foreground/25"
 

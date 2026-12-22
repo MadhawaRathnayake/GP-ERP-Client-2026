@@ -35,7 +35,7 @@ export function InvoiceUnitsScanner({ invoice, documentName, scan, release, rele
     room: product.quantity - product.picks.length,
   }))
 
-  const isDraft = invoice.status === "draft"
+  const isDraft = invoice.status === "draft" || invoice.status === "prepared"
 
   // Once a unit is scanned, the rest must come from the same warehouse (the server refuses others).
   const scannedIn = invoice.serialPicks.find((pick) => pick.serialItem.warehouseId !== null)?.serialItem.warehouseId ?? null

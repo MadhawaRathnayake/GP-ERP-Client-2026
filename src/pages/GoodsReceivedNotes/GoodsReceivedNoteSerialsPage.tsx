@@ -32,7 +32,7 @@ export function GoodsReceivedNoteSerialsPage() {
 
   if (isError) return <QueryError error={error} />
 
-  const lines = note.items.filter((item) => item.product.trackingType === "serial" && item.receivedQuantity > 0)
+  const lines = note.items.filter((item) => item.product.trackingType === "serial" && item.stockedQuantity > 0)
 
   const open = lines.filter((item) => item.serialsMissing > 0)
 
@@ -69,7 +69,7 @@ export function GoodsReceivedNoteSerialsPage() {
           >
             <span>{item.product.sku}</span>
             <span className={cn("text-xs", item.serialsMissing > 0 ? "opacity-90" : "opacity-60")}>
-              {item.serialsEntered} / {item.receivedQuantity} scanned
+              {item.serialsEntered} / {item.stockedQuantity} scanned
             </span>
           </Button>
         ))}

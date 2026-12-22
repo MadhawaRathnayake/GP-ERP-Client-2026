@@ -1,3 +1,5 @@
+import type { PillTone } from "@/components/StatusPill"
+import type { Approval } from "@/pages/InternalRequisitions/types"
 import type { UnitInput } from "@/pages/SerialItems/types"
 
 // Stock is always counted. quantity: a sale may record serial numbers, but needn't; serial: every unit sold or used on a
@@ -181,4 +183,65 @@ export type StockAdjustment = { id: string; warehouseId: number; reason: string 
   | { remove: number[] }
   | { register: UnitInput[] }
 )
+// A saved stock adjustment: pending until approved when Admin → Approvals asks for it, else approved at once (stock
+// changes only then). stockChange: what it does to stock (+ adds, - takes; 0 for registering serials).
+export type StockAdjustmentStatus = "pending" | "approved" | "rejected" | "cancelled"
+
+export const stockAdjustmentStatusLabels: Record<StockAdjustmentStatus, string> = {
+  pending: "Waiting for approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+}
+
+export const stockAdjustmentStatusTones: Record<StockAdjustmentStatus, PillTone> = {
+  pending: "warn",
+  approved: "good",
+  rejected: "bad",
+  cancelled: "neutral",
+}
+
+export interface SavedStockAdjustment {
+  id: number
+  status: StockAdjustmentStatus
+  product: { id: string; sku: string; title: string }
+  warehouseId: number
+  reason: string
+  stockChange: number
+  // What was asked, as sent: exactly one of these.
+  change: { quantity?: number; add?: UnitInput[]; remove?: number[]; register?: UnitInput[] }
+  createdAt: string
+  creator: { id: string; name: string } | null
+}
+
+/** What the adjustment does, in words: "Add 3", "Remove 2 by serial", "Register 4 serials". */
+export function changeWords({ change, stockChange }: SavedStockAdjustment) {
+  if (change.add) return `Add ${change.add.length} by serial`
+  if (change.remove) return `Remove ${change.remove.length} by serial`
+  if (change.register) return `Register ${change.register.length} serials`
+  return stockChange > 0 ? `Add ${stockChange}` : `Remove ${-stockChange}`
+}
+
+export interface StockAdjustmentResult {
+  adjustment: SavedStockAdjustment
+  // Every decision on it, oldest first.
+  approvals: Approval[]
+  // Only the product's stock as it is now; cost and price are not sent.
+  product: Pick<Product, "id" | "stockAvailable" | "stockCommitted" | "stockInTransit" | "stockOnHand" | "stockVersion">
+}
+
+// The list's filters. q: words of at least 3 characters, found in the product's SKU or title, or the reason. Users with
+// PRODUCTS.ADJUST_STOCK but not STOCK_ADJUSTMENTS.VIEW get only their own adjustments.
+export interface StockAdjustmentQuery {
+  q?: string
+  status?: StockAdjustmentStatus
+  page: number
+  limit: number
+}
+
+export interface StockAdjustmentPage {
+  data: SavedStockAdjustment[]
+  total: number
+}
+
 export type ProductUpdate = Partial<NewProduct & { isDeleted: boolean }> & { id: string }

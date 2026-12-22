@@ -1,4 +1,4 @@
-import { BanIcon, CheckIcon, PencilIcon, XIcon } from "lucide-react"
+import { BanIcon, CheckIcon, PackageOpenIcon, PencilIcon, XIcon } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { company } from "@/app/company"
@@ -17,7 +17,7 @@ import { ReasonButton } from "@/components/ReasonButton"
 import { supplierAddress, supplierTelephone } from "@/pages/InternalRequisitions/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
-import { CreateGoodsReceivedNoteButton, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
+import { CreateGoodsReceivedNoteButtons, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import { useApprovePurchaseOrder, useCancelPurchaseOrder, usePurchaseOrder, useRejectPurchaseOrder } from "./api"
 import { PurchaseOrderProgress, PurchaseOrderStatusLabel } from "./PurchaseOrderStatus"
@@ -26,7 +26,7 @@ import { deliverTo, isCancelled, isEditable, isPrintable, type PurchaseOrderItem
 // Same colours as the status progress bar.
 function statusBand(status: PurchaseOrderStatus) {
   if (isCancelled(status) || status === "rejected") return "bg-destructive"
-  if (status === "completed") return "bg-status-done"
+  if (status === "grnCreated") return "bg-status-done"
   if (status === "approved") return "bg-status-confirmed"
   return "bg-status-open"
 }
@@ -55,11 +55,9 @@ export function PurchaseOrderPage() {
   const approve = useApprovePurchaseOrder()
   const reject = useRejectPurchaseOrder()
   const cancel = useCancelPurchaseOrder()
-  // Goods are received on an approved PO; once some have been, it can't be cancelled.
-  const showsReceipt = can("GOODS_RECEIVED_NOTES.VIEW") && (order?.status === "approved" || order?.status === "completed")
+  // An approved PO gets its GRN; from then on the GRN holds what was received.
+  const showsReceipt = can("GOODS_RECEIVED_NOTES.VIEW") && (order?.status === "approved" || order?.status === "grnCreated")
   const receipt = useOrderReceipt(String(order?.internalRequisitionId), showsReceipt)
-
-  const goodsReceived = receipt.data?.lines.some((line) => line.receivedQuantity > 0) ?? false
 
   if (isPending || isError) {
     return (
@@ -81,6 +79,17 @@ export function PurchaseOrderPage() {
     at ? `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}` : ""
 
   const vatRate = order.items[0]?.taxRate ?? 0
+
+  const receivedNote = receipt.data?.goodsReceivedNote
+
+  const liveNote = receivedNote && receivedNote.status !== "cancelled" ? receivedNote : undefined
+
+  // Only a draft GRN can be cancelled; goods that were received are corrected by a supplier return (not built yet).
+  const cancelBlocked = !liveNote
+    ? null
+    : liveNote.status === "draft"
+      ? `Cancel GRN ${liveNote.grnNumber} first.`
+      : `GRN ${liveNote.grnNumber} has received goods, so this can't be cancelled. That needs a supplier return (not built yet).`
 
   const info: [string, ReactNode][] = [
     ["Date", format.date(order.purchaseOrderDate)],
@@ -109,7 +118,7 @@ export function PurchaseOrderPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <TopBarActions>
         <BackButton to="/purchase-orders" label="Purchase orders" />
-        <CreateGoodsReceivedNoteButton receipt={receipt.data} />
+        <CreateGoodsReceivedNoteButtons receipt={receipt.data} />
         {status === "pending" && can("PURCHASE_ORDERS.APPROVE") && (
           <ConfirmButton
             icon={CheckIcon}
@@ -132,12 +141,25 @@ export function PurchaseOrderPage() {
             onConfirm={(reason, close) => reject.mutate({ id: order.id, reason }, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && status !== "completed" && !goodsReceived && can("PURCHASE_ORDERS.CANCEL") && (
+        {/* The server refuses too while its GRN is alive. */}
+        {!isCancelled(status) && can("PURCHASE_ORDERS.CANCEL") && cancelBlocked && (
+          <span title={cancelBlocked}>
+            <TopBarButton tone="danger" icon={BanIcon} label="Cancel PO" disabled />
+          </span>
+        )}
+        {!isCancelled(status) && can("PURCHASE_ORDERS.CANCEL") && liveNote?.status === "draft" && (
+          <TopBarButton to={`/goods-received-notes/${liveNote.id}`} icon={PackageOpenIcon} label={`Open ${liveNote.grnNumber}`} />
+        )}
+        {!isCancelled(status) && can("PURCHASE_ORDERS.CANCEL") && !cancelBlocked && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel PO"
             title={`Cancel ${number}?`}
-            description={`Internal requisition ${irNumber} and an open GRN are cancelled too, with the same reason. This can't be undone.`}
+            description={
+              receivedNote?.status === "cancelled"
+                ? `Its GRN ${receivedNote.grnNumber} is cancelled. Internal requisition ${irNumber} stays as it is: cancel it too if it's no longer needed. This can't be undone.`
+                : `Internal requisition ${irNumber} stays as it is: cancel it too if it's no longer needed. This can't be undone.`
+            }
             destructive
             pending={cancel.isPending}
             onConfirm={(reason, close) => cancel.mutate({ id: order.id, reason }, { onSuccess: close })}
@@ -161,7 +183,7 @@ export function PurchaseOrderPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Purchase order {number}</h1>
         <div className="w-full max-w-md">
-          <PurchaseOrderProgress status={status} />
+          <PurchaseOrderProgress status={status} approvedAutomatically={order.approvedAutomatically} />
         </div>
       </div>
       <div className="relative pt-3">

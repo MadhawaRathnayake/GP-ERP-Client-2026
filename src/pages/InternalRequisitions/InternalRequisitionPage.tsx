@@ -15,10 +15,11 @@ import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { PurchaseOrderStatusLabel } from "@/pages/MoneyDocuments/PurchaseOrders/PurchaseOrderStatus"
-import { isCancelled as isCancelledOrder } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
+import { isCancelled as isCancelledOrder } from "@/pages/MoneyDocuments/PurchaseOrders/types"
 import { useOrderReceipt } from "@/pages/GoodsReceivedNotes/api"
-import { CreateGoodsReceivedNoteButton, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
+import { GoodsReceivedNoteStatusLabel } from "@/pages/GoodsReceivedNotes/GoodsReceivedNotesPage"
+import { CreateGoodsReceivedNoteButtons, OrderReceiptSection } from "@/pages/GoodsReceivedNotes/OrderReceiptSection"
 import { ConfirmButton } from "@/components/ConfirmButton"
 import {
   useApproveInternalRequisition,
@@ -27,13 +28,24 @@ import {
   useRejectInternalRequisition,
 } from "./api"
 import { InternalRequisitionProgress, InternalRequisitionStatusLabel } from "./InternalRequisitionsPage"
-import { isCancelled, isEditable, supplierAddress, supplierTelephone, type InternalRequisitionStatus } from "./types"
+import { isCancelled, isEditable, supplierAddress, supplierTelephone, type InternalRequisition, type InternalRequisitionStatus } from "./types"
 
 // Same colours as the status progress bar.
 function statusBand(status: InternalRequisitionStatus) {
   if (isCancelled(status) || status === "rejected") return "bg-destructive"
+  if (status === "poCreated" || status === "grnCreated") return "bg-status-done"
   if (status === "approved") return "bg-status-confirmed"
   return "bg-status-open"
+}
+
+// Cancelling never reaches the IR's PO or GRN: the one made from it is cancelled first (the server refuses otherwise).
+// Only a draft GRN can be cancelled; goods that were received are corrected by a supplier return (not built yet).
+function cancelBlockedReason({ purchaseOrder, goodsReceivedNotes }: InternalRequisition) {
+  const note = goodsReceivedNotes.find((row) => row.status !== "cancelled")
+  if (purchaseOrder && !isCancelledOrder(purchaseOrder.status)) return `Cancel purchase order ${purchaseOrder.purchaseOrderNumber} first.`
+  if (note?.status === "draft") return `Cancel GRN ${note.grnNumber} first.`
+  if (note) return `GRN ${note.grnNumber} has received goods, so this can't be cancelled. That needs a supplier return (not built yet).`
+  return null
 }
 
 const backCardClass = "absolute inset-x-0 top-0 h-14 overflow-hidden rounded-2xl shadow-md shadow-primary/20"
@@ -54,13 +66,11 @@ export function InternalRequisitionPage() {
   const reject = useRejectInternalRequisition()
   const cancel = useCancelInternalRequisition()
 
-  // Goods are received on an approved IR's order (its PO, or the IR itself when international); once some have been,
-  // it can't be cancelled.
-  const canViewReceipt = can("GOODS_RECEIVED_NOTES.VIEW") && requisition?.status === "approved"
-
+  // An approved international IR gets its GRN; from then on the GRN holds what was received. A local IR's goods are
+  // received on its purchase order.
+  const canViewReceipt =
+    can("GOODS_RECEIVED_NOTES.VIEW") && requisition?.isInternational === true && (requisition.status === "approved" || requisition.status === "grnCreated")
   const receipt = useOrderReceipt(id, canViewReceipt)
-
-  const goodsReceived = receipt.data?.lines.some((line) => line.receivedQuantity > 0) ?? false
 
   if (isPending || isError) {
     return (
@@ -77,6 +87,8 @@ export function InternalRequisitionPage() {
 
   // Who did it and when, e.g. "9 Nov 2026, 10:15 by Nimal".
   const when = (at: string | null, by: { name: string } | null) => (at ? `${format.dateTime(at)}${by ? ` by ${by.name}` : ""}` : "")
+
+  const cancelBlocked = cancelBlockedReason(requisition)
 
   const info: [string, string][] = [
     ["Date", format.date(requisition.createdAt)],
@@ -104,7 +116,7 @@ export function InternalRequisitionPage() {
             />
           )}
         {/* A local IR's goods are received on its purchase order, which has this button. */}
-        {requisition.isInternational && <CreateGoodsReceivedNoteButton receipt={receipt.data} />}
+        {canViewReceipt && <CreateGoodsReceivedNoteButtons receipt={receipt.data} />}
         {requisition.isInternational && status === "pending" && can("INTERNAL_REQUISITIONS.APPROVE") && (
           <ConfirmButton
             icon={CheckIcon}
@@ -127,16 +139,18 @@ export function InternalRequisitionPage() {
             onConfirm={(reason, close) => reject.mutate({ id: requisition.id, reason }, { onSuccess: close })}
           />
         )}
-        {!isCancelled(status) && !goodsReceived && can("INTERNAL_REQUISITIONS.CANCEL") && (
+        {/* The server refuses, with the reason, while its PO or GRN is alive. */}
+        {!isCancelled(status) && can("INTERNAL_REQUISITIONS.CANCEL") && cancelBlocked && (
+          <span title={cancelBlocked}>
+            <TopBarButton tone="danger" icon={BanIcon} label="Cancel IR" disabled />
+          </span>
+        )}
+        {!isCancelled(status) && can("INTERNAL_REQUISITIONS.CANCEL") && !cancelBlocked && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel IR"
             title={`Cancel ${number}?`}
-            description={
-              requisition.purchaseOrder && !isCancelledOrder(requisition.purchaseOrder.status)
-                ? `Its purchase order ${requisition.purchaseOrder.purchaseOrderNumber} and an open GRN are cancelled too. This can't be undone.`
-                : "An open GRN is cancelled too. This can't be undone."
-            }
+            description="This can't be undone."
             destructive
             pending={cancel.isPending}
             onConfirm={(reason, close) => cancel.mutate({ id: requisition.id, reason }, { onSuccess: close })}
@@ -157,7 +171,7 @@ export function InternalRequisitionPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Internal requisition {number}</h1>
         <div className="w-full max-w-md">
-          <InternalRequisitionProgress status={status} />
+          <InternalRequisitionProgress status={status} approvedAutomatically={requisition.approvedAutomatically} />
         </div>
       </div>
       <div className="relative pt-3">
@@ -268,6 +282,23 @@ export function InternalRequisitionPage() {
               )}
             </Info>
           )}
+          {requisition.isInternational && (
+            <Info label="GRN">
+              {requisition.goodsReceivedNotes.map((note) => (
+                <span key={note.id}>
+                  {can("GOODS_RECEIVED_NOTES.VIEW") ? (
+                    <Link to={`/goods-received-notes/${note.id}`} className="text-primary hover:underline">
+                      {note.grnNumber}
+                    </Link>
+                  ) : (
+                    note.grnNumber
+                  )}{" "}
+                  (<GoodsReceivedNoteStatusLabel status={note.status} />)
+                </span>
+              ))}
+              {requisition.goodsReceivedNotes.length === 0 && "Not created yet"}
+            </Info>
+          )}
           <Info label="Branch">{branchName}</Info>
           <Info label="Created">{when(requisition.createdAt, requisition.creator)}</Info>
           {isCancelled(status) && (
@@ -279,7 +310,7 @@ export function InternalRequisitionPage() {
         </dl>
       </Card>
       {/* A local IR's goods are received on its purchase order, which shows them. */}
-      {canViewReceipt && requisition.isInternational && <OrderReceiptSection internalRequisitionId={requisition.id} />}
+      {canViewReceipt && <OrderReceiptSection internalRequisitionId={requisition.id} />}
       <ApprovalHistory approvals={requisition.approvals} />
     </div>
   )

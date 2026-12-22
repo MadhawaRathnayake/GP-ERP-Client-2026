@@ -45,20 +45,24 @@ const glassEdgeClass =
 
 const statusTones: Record<InvoiceStatus, PillTone> = {
   draft: "info",
+  prepared: "info",
   paymentConfirmed: "good",
   creditConfirmed: "good",
   finalized: "good",
   cancelled: "bad",
+  cancelledAfterPrepared: "bad",
   cancelledAfterFinalized: "bad",
 }
 
 // Same colours as the sales invoice page.
 const statusBand: Record<InvoiceStatus, string> = {
   draft: "bg-status-open",
+  prepared: "bg-status-open",
   paymentConfirmed: "bg-status-confirmed",
   creditConfirmed: "bg-status-confirmed",
   finalized: "bg-status-done",
   cancelled: "bg-destructive",
+  cancelledAfterPrepared: "bg-destructive",
   cancelledAfterFinalized: "bg-destructive",
 }
 

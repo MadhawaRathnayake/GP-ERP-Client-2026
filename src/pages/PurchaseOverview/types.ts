@@ -16,9 +16,11 @@ export type ProcurementStage =
   | "purchaseOrderCancelled"
   | "purchaseOrderApproved"
   | "cancelledAfterApproval"
+  | "goodsReceivedNoteDraft"
+  | "goodsReceivedNoteCancelled"
   | "partiallyReceived"
-  | "finalizedWithoutSerials"
   | "completed"
+  | "completedIncomplete"
 
 export const stageLabels: Record<ProcurementStage, string> = {
   requisitionPending: "Requisition awaiting approval",
@@ -30,20 +32,23 @@ export const stageLabels: Record<ProcurementStage, string> = {
   purchaseOrderCancelled: "Purchase order cancelled",
   purchaseOrderApproved: "Purchase order approved",
   cancelledAfterApproval: "Cancelled after approval",
+  goodsReceivedNoteDraft: "Draft GRN",
+  goodsReceivedNoteCancelled: "GRN cancelled",
   partiallyReceived: "Partly received",
-  finalizedWithoutSerials: "Received, without some serial numbers",
   completed: "Completed",
+  completedIncomplete: "Completed (incomplete delivery)",
 }
 
-export type ProcurementStepKey = "requisition" | "approved" | "purchaseOrder" | "poApproved" | "receiving" | "received" | "completed"
+// An Approved or PO approved step is left out by the server when that document was approved automatically.
+export type ProcurementStepKey = "requisition" | "approved" | "purchaseOrder" | "poApproved" | "goodsReceivedNote" | "receiving" | "completed"
 
 export const stepLabels: Record<ProcurementStepKey, string> = {
   requisition: "Requisition",
   approved: "Approved",
   purchaseOrder: "Purchase order",
   poApproved: "PO approved",
+  goodsReceivedNote: "GRN created",
   receiving: "Receiving",
-  received: "Received",
   completed: "Completed",
 }
 

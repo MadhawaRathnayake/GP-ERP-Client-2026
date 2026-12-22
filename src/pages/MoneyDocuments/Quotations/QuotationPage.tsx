@@ -17,17 +17,24 @@ import { cn } from "@/lib/utils"
 import { useBranchName } from "@/pages/Admin/api"
 import { useAddressCountry } from "@/app/countries"
 import { useQuotationInvoices } from "@/pages/MoneyDocuments/Invoices/api"
-import { invoiceNumberOf, statusLabels as invoiceStatusLabels, type InvoiceSummary } from "@/pages/MoneyDocuments/Invoices/types"
+import {
+  invoiceNumberOf,
+  isCancelled as isInvoiceCancelled,
+  statusLabels as invoiceStatusLabels,
+  type InvoiceSummary,
+} from "@/pages/MoneyDocuments/Invoices/types"
 import { useDeleteQuotation, useQuotation, useUpdateQuotation } from "./api"
 import { ProductThumbnail } from "@/pages/Products/ProductPicker"
 import { QuotationProgress } from "./QuotationsPage"
 import { fromCents, toCents } from "@/pages/MoneyDocuments/preview"
-import { hasSpecialPrice, isCancelled, type Quotation, 
+import { hasSpecialPrice, isCancelled, isConfirmedCancel, type Quotation, 
   type QuotationStatus, type SettableStatus } from "./types"
 
 // Same colours as the status progress bar: open blue, confirmed green, invoiced teal, cancelled red.
 function statusBand(status: QuotationStatus) {
   if (isCancelled(status)) return "bg-destructive"
+
+  if (status === "expired") return "bg-chart-3"
 
   if (status === "paymentConfirmed" || status === "creditConfirmed") return "bg-status-confirmed"
 
@@ -83,17 +90,27 @@ export function QuotationPage() {
 
   const number = quotation.quotationNumber
 
-  const isActive = status === "active" && !isDeleted
+  // Expired is only a mark: an expired quotation is edited, confirmed and cancelled like an active one.
+  const isOpen = status === "active" || status === "expired"
+
+  const isActive = isOpen && !isDeleted
 
   const isConfirmed = status === "paymentConfirmed" || status === "creditConfirmed"
 
-  // Each status change has its own permission, as the server checks. Once invoiced nothing can change; a deleted
-  // quotation has to be restored first.
+  // Each status change has its own permission, as the server checks. Once invoiced it can only be cancelled (below); a
+  // deleted quotation has to be restored first.
   const canChangeStatus = (permission: PermissionKey) => can(permission) && status !== "invoiceCreated" && !isDeleted
 
-  // Reopening a quotation cancelled after a confirmation also undoes that confirmation.
+  // Reopening a quotation cancelled after a confirmation also undoes that confirmation. One cancelled after invoiced
+  // never reopens.
   const canReopen =
-    canChangeStatus("QUOTATIONS.REOPEN") && (status === "cancelled" || can("QUOTATIONS.UNDO_CONFIRMATION"))
+    canChangeStatus("QUOTATIONS.REOPEN") &&
+    (status === "cancelled" || status === "expired" || (isConfirmedCancel(status) && can("QUOTATIONS.UNDO_CONFIRMATION")))
+
+  // Only once its invoice is cancelled. When the invoices can't be read, the server refuses and says so.
+  const canCancelInvoiced = can("QUOTATIONS.CANCEL") && status === "invoiceCreated" && !isDeleted
+
+  const liveInvoice = invoices.data?.find((invoice) => !isInvoiceCancelled(invoice.status))
 
   const setStatus = (next: SettableStatus) => (close: () => void) =>
     updateQuotation.mutate({ id: quotation.id, status: next }, { onSuccess: close })
@@ -106,7 +123,7 @@ export function QuotationPage() {
         {isConfirmed && !isDeleted && can("INVOICES.CREATE") && (
           <TopBarButton tone="main" to={`/invoices/create?quotationId=${quotation.id}`} icon={FileTextIcon} label="Create invoice" />
         )}
-        {canChangeStatus("QUOTATIONS.CONFIRM_PAYMENT") && status === "active" && (
+        {canChangeStatus("QUOTATIONS.CONFIRM_PAYMENT") && isOpen && (
           <ConfirmButton
             icon={CheckIcon}
             label="Confirm payment"
@@ -117,7 +134,7 @@ export function QuotationPage() {
             onConfirm={setStatus("paymentConfirmed")}
           />
         )}
-        {canChangeStatus("QUOTATIONS.CONFIRM_CREDIT") && status === "active" && (
+        {canChangeStatus("QUOTATIONS.CONFIRM_CREDIT") && isOpen && (
           <ConfirmButton
             icon={CheckIcon}
             label="Confirm credit"
@@ -138,7 +155,7 @@ export function QuotationPage() {
             onConfirm={setStatus("active")}
           />
         )}
-        {canReopen && isCancelled(status) && (
+        {canReopen && (
           <ConfirmButton
             icon={RotateCcwIcon}
             label="Reopen"
@@ -148,12 +165,34 @@ export function QuotationPage() {
             onConfirm={setStatus("active")}
           />
         )}
-        {canChangeStatus("QUOTATIONS.CANCEL") && (status === "active" || isConfirmed) && (
+        {canChangeStatus("QUOTATIONS.CANCEL") && (isOpen || isConfirmed) && (
           <ReasonButton
             icon={BanIcon}
             label="Cancel quotation"
             title={`Cancel ${number}?`}
             description="It stays in the list as Cancelled. You can reopen it later. Say why it is cancelled."
+            destructive
+            pending={updateQuotation.isPending}
+            onConfirm={(reason, close) =>
+              updateQuotation.mutate({ id: quotation.id, status: "cancelled", cancelReason: reason }, { onSuccess: close })
+            }
+          />
+        )}
+        {canCancelInvoiced && liveInvoice && (
+          <TopBarButton
+            tone="danger"
+            icon={BanIcon}
+            label="Cancel quotation"
+            disabled
+            title={`Cancel invoice ${invoiceNumberOf(liveInvoice)} first`}
+          />
+        )}
+        {canCancelInvoiced && !liveInvoice && (
+          <ReasonButton
+            icon={BanIcon}
+            label="Cancel quotation"
+            title={`Cancel ${number}?`}
+            description="Only once its invoice is cancelled. It stays in the list as Cancelled after invoiced and can't be reopened. Say why it is cancelled."
             destructive
             pending={updateQuotation.isPending}
             onConfirm={(reason, close) =>
@@ -245,6 +284,13 @@ function QuotationSheet({ quotation, invoices }: { quotation: Quotation; invoice
           <QuotationProgress status={quotation.status} isDeleted={quotation.isDeleted} />
         </div>
       </div>
+      {quotation.status === "expired" && quotation.cancelReason && (
+        <p className="rounded-md border border-chart-3/40 bg-chart-3/10 px-3 py-2 text-sm">
+          <span className="font-medium text-chart-3">Expired: </span>
+          {quotation.cancelReason}
+          {quotation.cancelledAt && <span className="text-muted-foreground"> · {format.dateTime(quotation.cancelledAt)}</span>}
+        </p>
+      )}
       {isCancelled(quotation.status) && quotation.cancelReason && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
           <span className="font-medium text-destructive">Cancelled: </span>

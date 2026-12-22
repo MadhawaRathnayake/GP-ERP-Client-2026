@@ -2,8 +2,9 @@ import type { VatMethod } from "@/pages/MoneyDocuments/documentAmounts"
 
 // Mirrors QuotationStatus in GP-ERP-Server/prisma/schema.prisma. Every saved quotation is active; users move it to
 // cancelled, creditConfirmed or paymentConfirmed and back. Cancelling a confirmed one makes the server store
-// cancelledAfterCredit / cancelledAfterPayment. invoiceCreated is set by invoicing and locks it. autoCancelled is set by
-// the server on an active quotation nobody has dated or changed in 3 months; it reopens like cancelled.
+// cancelledAfterCredit / cancelledAfterPayment. invoiceCreated is set by invoicing; once its invoice is cancelled it can
+// only be cancelled (cancelledAfterFinalized, which never reopens). expired is set by the server on an active quotation
+// nobody has dated or changed in 3 days; it is only a mark, and the quotation is edited and confirmed as if active.
 // The rest are reserved by the server and not used yet.
 export type QuotationStatus =
   | "draft"
@@ -20,7 +21,7 @@ export type QuotationStatus =
   | "creditConfirmed"
   | "paymentConfirmed"
   | "invoiceCreated"
-  | "autoCancelled"
+  | "cancelledAfterFinalized"
 // The statuses a user can set.
 export type SettableStatus = Extract<QuotationStatus, "active" | "cancelled" | "creditConfirmed" | "paymentConfirmed">
 
@@ -28,7 +29,10 @@ export const isCancelled = (status: QuotationStatus) =>
   status === "cancelled" ||
   status === "cancelledAfterCredit" ||
   status === "cancelledAfterPayment" ||
-  status === "autoCancelled"
+  status === "cancelledAfterFinalized"
+
+export const isConfirmedCancel = (status: QuotationStatus) =>
+  status === "cancelledAfterCredit" || status === "cancelledAfterPayment"
 
 // percentage = % of the line subtotal; fixed = an amount off the whole line, not per unit.
 export type DiscountType = "none" | "percentage" | "fixed"
@@ -80,7 +84,7 @@ export interface QuotationSummary {
   deliveryLocation: string | null
   isPreOrdered: boolean
   status: QuotationStatus
-  // Why it was last cancelled, by whom and when (the server's reason when autoCancelled); kept when it is reopened.
+  // Why it was last cancelled, by whom and when (the server's reason when expired); kept when it is reopened.
   cancelReason: string | null
   cancelledBy: string | null
   cancelledAt: string | null

@@ -21,7 +21,7 @@ export function EditInvoicePage() {
         <PageLoader />
       ) : invoice.isError ? (
         <QueryError error={invoice.error} />
-      ) : invoice.data.status !== "draft" ? (
+      ) : invoice.data.status !== "draft" && invoice.data.status !== "prepared" ? (
         // The server refuses the edit too; say why instead of showing a form that can't be saved.
         <p className="text-sm text-muted-foreground">Only a draft invoice can be edited.</p>
       ) : (

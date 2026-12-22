@@ -38,6 +38,11 @@ export async function confirmDelivered(id: number): Promise<DeliveryNote> {
   return data
 }
 
+export async function cancelDeliveryNote({ id, reason }: { id: number; reason: string }): Promise<DeliveryNote> {
+  const { data } = await http.post<DeliveryNote>(`/delivery-notes/${id}/cancel`, { reason })
+  return data
+}
+
 export async function fetchItemVerifiers(): Promise<DropdownUser[]> {
   const { data } = await http.get<DropdownUser[]>("/delivery-notes/item-verifiers")
   return data
@@ -167,6 +172,24 @@ export function useConfirmDelivered() {
     },
     onError: (error) => {
       toast.error(`Could not confirm the delivery: ${error.message}`)
+    },
+  })
+}
+
+export function useCancelDeliveryNote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: cancelDeliveryNote,
+    onSuccess: (note) => {
+      queryClient.setQueryData<DeliveryNoteSummary[]>(["delivery-notes", "list"], (list) => list && mergeRows(list, [note], madeSinceWindow))
+      void queryClient.invalidateQueries({ queryKey: ["delivery-notes", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "detail"] })
+      void queryClient.invalidateQueries({ queryKey: ["invoices", "list"] })
+      toast.success(`Cancelled delivery note ${note.deliveryNoteNumber}`)
+    },
+    onError: (error) => {
+      toast.error(`Could not cancel the delivery note: ${error.message}`)
     },
   })
 }

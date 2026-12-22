@@ -30,6 +30,7 @@ const columnHelper = createColumnHelper<GridFeatures, InvoiceSummary>()
 // The status tabs: each groups the statuses that belong together. Cancel requested: the ones waiting for an approver.
 const groups = {
   draft: { label: "Draft", has: ({ status }: InvoiceSummary) => status === "draft" },
+  prepared: { label: "Prepared", has: ({ status }: InvoiceSummary) => status === "prepared" },
   confirmed: {
     label: "Confirmed",
     has: ({ status }: InvoiceSummary) => status === "paymentConfirmed" || status === "creditConfirmed",

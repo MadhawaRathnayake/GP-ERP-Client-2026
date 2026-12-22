@@ -8,7 +8,8 @@ export const quotationStatusLabels = {
   cancelled: "Cancelled",
   cancelledAfterCredit: "Cancelled after credit",
   cancelledAfterPayment: "Cancelled after payment",
-  autoCancelled: "Automatically cancelled",
+  cancelledAfterFinalized: "Cancelled after invoiced",
+  expired: "Expired",
 } as const
 
 export type QuotationReportStatus = keyof typeof quotationStatusLabels
@@ -21,7 +22,8 @@ export const quotationStatusTones: Record<QuotationReportStatus, PillTone> = {
   cancelled: "bad",
   cancelledAfterCredit: "bad",
   cancelledAfterPayment: "bad",
-  autoCancelled: "warn",
+  cancelledAfterFinalized: "bad",
+  expired: "warn",
 }
 
 export const quotationStatusPills: Record<QuotationReportStatus, string> = {
@@ -32,7 +34,8 @@ export const quotationStatusPills: Record<QuotationReportStatus, string> = {
   cancelled: "bg-destructive",
   cancelledAfterCredit: "bg-destructive",
   cancelledAfterPayment: "bg-destructive",
-  autoCancelled: "bg-chart-3",
+  cancelledAfterFinalized: "bg-destructive",
+  expired: "bg-chart-3",
 }
 
 export interface QuotationReportFilters {
